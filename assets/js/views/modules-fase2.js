@@ -469,20 +469,20 @@
      reuniones, acuerdos, colaboraciones, articulación, solicitudes y documentos.
      No elimina datos: solo agrupa colecciones ya existentes en un solo módulo. */
   const M5_TABS = [
+    { key: "entrenamiento", label: "Entrenamiento BPSO" },
     { key: "reuniones", label: "Reuniones y acuerdos" },
     { key: "colaboraciones", label: "Colaboraciones y red" },
-    { key: "entrenamiento", label: "Entrenamiento BPSO" },
     { key: "respaldos", label: "Documentos y respaldos" }
   ];
   function m5(params) {
-    const tab = (params && params.tab) || "reuniones";
-    return `<div class="page-head"><h1>Articulación y Respaldo Institucional</h1>
-      <p>Reuniones, acuerdos, colaboraciones y articulación, entrenamiento BPSO y documentos de respaldo, en un solo lugar.</p></div>
+    const tab = (params && params.tab) || "entrenamiento";
+    return `<div class="page-head"><h1>Entrenamiento BPSO y Gestión Institucional</h1>
+      <p>Entrenamiento BPSO del Referente Técnico, reuniones y acuerdos, colaboraciones y articulación, y documentos de respaldo.</p></div>
       ${R().tabsBar("coord", "m5", M5_TABS, tab)}
       <div id="m5-body"></div>`;
   }
   function m5Bind(main, params) {
-    const tab = (params && params.tab) || "reuniones";
+    const tab = (params && params.tab) || "entrenamiento";
     const box = document.getElementById("m5-body");
     // "acuerdos" quedó fusionado dentro de "reuniones" (son actas de la misma reunión).
     if (tab === "reuniones" || tab === "acuerdos") return m5ReunionesAcuerdos(box);

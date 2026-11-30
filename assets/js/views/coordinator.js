@@ -17,7 +17,7 @@
       { key: "m2", label: "Gestión Documental", ico: "📄" },
       { key: "m3", label: "Programa RNAO / BPSO", ico: "🧭" },
       { key: "m4", label: "Fortalecimiento BP", ico: "💪" },
-      { key: "m5", label: "Articulación y Respaldo Institucional", ico: "🤝" },
+      { key: "m5", label: "Entrenamiento BPSO y Gestión Institucional", ico: "🎯" },
       { key: "indicadores", label: "Indicadores UBPC", ico: "📏" }
     ]},
     { label: "Administración", items: [

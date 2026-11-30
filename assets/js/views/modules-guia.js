@@ -68,7 +68,7 @@
       "Usa los códigos automáticos (UBPC-DOC, UBPC-REU, etc.) como referencia oficial.",
       "Exporta respaldos periódicos de los datos del portal (Configuración)." ],
       ej: "Antes de un comité, exporta un respaldo del portal y adjunta los códigos de los documentos y reuniones que citarás.",
-      link: { label: "Ir a Gestión y Respaldo", route: "#/coord/m5" } }
+      link: { label: "Ir a Reuniones y acuerdos", route: "#/coord/m5?tab=reuniones" } }
   ];
 
   // Caja de herramientas para implementar el Programa RNAO / BPSO
