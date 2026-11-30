@@ -21,7 +21,7 @@
       "Endoscopía", "Capacitación",
       "Departamento de Gestión en Procesos Clínicos y Asistenciales",
       "Comunicaciones y Relaciones Públicas", "Desarrollo Organizacional",
-      "Nutrición", "Rehabilitación y Gestión Funcional",
+      "Nutrición", "Rehabilitación y Gestión Funcional", "Comité Directivo",
       "Todas las unidades"
     ],
     estamentos: ["Enfermería", "TENS", "Auxiliar de servicio", "Médico", "Kinesiología", "Multiestamento", "Otro"],
