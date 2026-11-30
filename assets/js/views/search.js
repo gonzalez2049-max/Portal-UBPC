@@ -23,6 +23,8 @@
     { col: "nt234", ic: "📊", mod: "Norma Técnica 234", route: "#/coord/m1?tab=nt234" },
     { col: "planesNT234", ic: "🛠️", mod: "Planes de mejora NT 234", route: "#/coord/m1?tab=nt234&sub=planes" },
     { col: "colaboraciones", ic: "🌐", mod: "Articulación y Respaldo", route: "#/coord/m5?tab=colaboraciones" },
+    { col: "articulaciones", ic: "🏛️", mod: "Colaboraciones · Articulación", route: "#/coord/m5?tab=colaboraciones" },
+    { col: "entrenamientoBPSO", ic: "🎯", mod: "Entrenamiento BPSO", route: "#/coord/m5?tab=entrenamiento" },
     { col: "solicitudes", ic: "📨", mod: "Enlace con el Referente", route: "#/coord/enlace" },
     { col: "hitos", ic: "⭐", mod: "Línea de tiempo", route: "#/coord/home" }
   ];

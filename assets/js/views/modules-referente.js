@@ -296,14 +296,17 @@
     { key: "evi", label: "EVI", color: "#7a5cd0" },
     { key: "biblioteca", label: "Biblioteca", color: "#1554b8" },
     { key: "capacitacion", label: "Capacitación", color: "#e0912f" },
-    { key: "reunion", label: "Reuniones", color: "#0d6ea8" }
+    { key: "reunion", label: "Reuniones", color: "#0d6ea8" },
+    { key: "entrenamiento", label: "Entrenamiento BPSO", color: "#c86a1f" }
   ];
   function gestion(params) {
-    return hubView("Mi trabajo", "Tus registros operativos en un solo lugar: evidencia, EVI, biblioteca, capacitación y reuniones.", "gestion", TRB_TABS, params);
+    return hubView("Mi trabajo", "Tus registros operativos en un solo lugar: evidencia, EVI, biblioteca, capacitación, reuniones y entrenamiento BPSO.", "gestion", TRB_TABS, params);
   }
   function gestionBind(main, params) {
     const box = document.getElementById("ref-hub"); if (!box) return;
-    mountSub(box, hubTab(TRB_TABS, params));
+    const t = hubTab(TRB_TABS, params);
+    if (t === "entrenamiento") { if (U.entrenamientoBPSO) U.entrenamientoBPSO.mount(box); return; }
+    mountSub(box, t);
   }
 
   /* ---------- Mi seguimiento (todo lo que hay que seguir) ---------- */

@@ -471,13 +471,13 @@
   const M5_TABS = [
     { key: "reuniones", label: "Reuniones y acuerdos" },
     { key: "colaboraciones", label: "Colaboraciones y red" },
-    { key: "articulacion", label: "Articulación y posicionamiento" },
+    { key: "entrenamiento", label: "Entrenamiento BPSO" },
     { key: "respaldos", label: "Documentos y respaldos" }
   ];
   function m5(params) {
     const tab = (params && params.tab) || "reuniones";
     return `<div class="page-head"><h1>Articulación y Respaldo Institucional</h1>
-      <p>Reuniones, acuerdos, colaboraciones, articulación institucional y documentos de respaldo, en un solo lugar.</p></div>
+      <p>Reuniones, acuerdos, colaboraciones y articulación, entrenamiento BPSO y documentos de respaldo, en un solo lugar.</p></div>
       ${R().tabsBar("coord", "m5", M5_TABS, tab)}
       <div id="m5-body"></div>`;
   }
@@ -487,8 +487,13 @@
     // "acuerdos" quedó fusionado dentro de "reuniones" (son actas de la misma reunión).
     if (tab === "reuniones" || tab === "acuerdos") return m5ReunionesAcuerdos(box);
     if (tab === "respaldos") return m5Respaldos(box);
-    if (tab === "articulacion") return m5Articulacion(box);
-    if (tab === "colaboraciones") return U.coord.colabPanel && U.coord.colabPanel(box);
+    if (tab === "entrenamiento") return entrenamientoMount(box);
+    // La articulación institucional ahora vive junto a Colaboraciones (mismos registros de siempre).
+    if (tab === "colaboraciones" || tab === "articulacion") {
+      box.innerHTML = `<div id="m5-colab"></div>${R().secHead("🏛️", "Articulación institucional", "Instituciones o espacios donde la UBPC aporta técnicamente")}<div id="m5-art"></div>`;
+      if (U.coord.colabPanel) U.coord.colabPanel(document.getElementById("m5-colab"));
+      return m5Articulacion(document.getElementById("m5-art"));
+    }
   }
 
   // Vista combinada: las reuniones (actas) y los acuerdos que salen de ellas,
@@ -722,6 +727,63 @@
       defaults: () => ({ continuidad: "Por definir" })
     });
   }
+
+  /* ---------- ENTRENAMIENTO BPSO ----------
+     Intervenciones, microintervenciones y actividades del Referente Técnico.
+     Un solo registro (colección "entrenamientoBPSO") que ven Coordinación y Referente. */
+  const ENT_TIPOS = ["Intervención", "Microintervención", "Capacitación en servicio", "Acompañamiento en terreno", "Retroalimentación al equipo",
+    "Simulación / taller práctico", "Ronda / auditoría breve", "Educación a paciente o familia", "Difusión de evidencia", "Otra"];
+  function entrenamientoMount(box, opts) {
+    opts = opts || {};
+    const me = U.auth.current();
+    R().mount(box, {
+      collection: "entrenamientoBPSO", title: "Entrenamiento BPSO", icon: "🎯", withCode: true, wideForm: true,
+      dash: { date: "fecha", dateLabel: "fecha", estado: "estado", tipo: "tipo", tipoLabel: "tipo de actividad", unidad: "unidad",
+        charts: ["mes", "avance", "tipo", "unidad"], avanceTitle: "Actividades realizadas", finLab: "realizadas",
+        labels: { fin: "Realizadas", curso: "En curso", pend: "Programadas", out: "Suspendidas" }, title: "Evolución del entrenamiento BPSO",
+        intro: "Intervenciones, microintervenciones y actividades del Referente Técnico" },
+      hint: "Registra cada intervención o microintervención: qué se hizo, dónde, con quién y cuánto duró.",
+      newLabel: "Nueva actividad",
+      filters: [{ key: "tipo", label: "Tipo" }, { key: "guia", label: "Guía" }, { key: "unidad", label: "Unidad" }, { key: "estado", label: "Estado" }],
+      emptyMsg: "Aún no hay actividades de entrenamiento registradas.",
+      emptySub: "Registra la primera intervención o microintervención.",
+      columns: [
+        { key: "codigo", label: "Código", mono: true, width: "150px" },
+        { key: "fecha", label: "Fecha", date: true },
+        { key: "actividad", label: "Actividad / tema" },
+        { key: "tipo", label: "Tipo" },
+        { key: "guia", label: "Guía BPSO", render: r => r.guia && r.guia !== "—" ? U.data.guiaChip(r.guia) : `<span class="muted">—</span>`, exportVal: r => r.guia || "" },
+        { key: "participantes", label: "Participantes", center: true, render: r => r.participantes !== "" && r.participantes != null ? `<b>${ui().esc(r.participantes)}</b>` : "—", exportVal: r => r.participantes || "" },
+        { key: "minutos", label: "Duración", center: true, render: r => Number(r.minutos) > 0 ? ui().esc(r.minutos) + " min" : "—", exportVal: r => r.minutos || "" },
+        { key: "estado", label: "Estado", badge: true },
+        { key: "unidad", label: "Unidad" },
+        { key: "responsable", label: "Realizado por" }
+      ],
+      fields: [
+        { name: "fecha", label: "Fecha", type: "date", required: true },
+        { name: "tipo", label: "Tipo de actividad", type: "select", options: ENT_TIPOS, required: true },
+        { name: "actividad", label: "Actividad o tema", required: true, full: true, hint: "Ej.: Microintervención en cambios de posición · Retroalimentación de la valoración de riesgo." },
+        { name: "guia", label: "Guía BPSO", type: "select", options: ["—"].concat(CAT().guiasArea) },
+        { name: "unidad", label: "Unidad", type: "select", options: CAT().unidades, placeholder: "Seleccionar…" },
+        { name: "estamento", label: "Dirigido a (estamento)", type: "select", options: CAT().estamentos, placeholder: "Seleccionar…" },
+        { name: "participantes", label: "N° de participantes", type: "number", attrs: 'min="0"' },
+        { name: "minutos", label: "Duración (minutos)", type: "number", attrs: 'min="0" step="5"' },
+        { name: "responsable", label: "Realizado por" },
+        { name: "estado", label: "Estado", type: "select", options: ["Realizada", "Programada", "En curso", "Suspendida"] },
+        { name: "descripcion", label: "Qué se hizo", type: "textarea", full: true },
+        { name: "resultado", label: "Resultado / compromiso del equipo", type: "textarea", full: true },
+        { name: "evidencia", label: "Evidencia o enlace (opcional)", full: true }
+      ],
+      defaults: () => ({ fecha: ui().hoyISO(), estado: "Realizada", responsable: me ? me.nombre : "" }),
+      detail: (rec) => detalleGenerico("Entrenamiento BPSO", rec, [
+        ["Fecha", ui().fechaCL(rec.fecha)], ["Tipo", rec.tipo], ["Actividad", rec.actividad, true], ["Guía BPSO", rec.guia],
+        ["Unidad", rec.unidad], ["Dirigido a", rec.estamento], ["Participantes", rec.participantes], ["Duración", rec.minutos ? rec.minutos + " min" : ""],
+        ["Realizado por", rec.responsable], ["Estado", ui().estadoBadge(rec.estado), true], ["Qué se hizo", rec.descripcion, true],
+        ["Resultado / compromiso", rec.resultado, true], ["Evidencia", rec.evidencia, true]
+      ])
+    });
+  }
+  U.entrenamientoBPSO = { mount: entrenamientoMount };
 
   /* ---------- Detalle genérico reutilizable ---------- */
   function detalleGenerico(titulo, rec, filas, extraHTML) {

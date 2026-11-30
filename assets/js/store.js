@@ -16,14 +16,14 @@
     "planesNT234", "colaboraciones", "notificaciones", "hitos", "kanban",
     "bibliotecaBitacora", "evidenciaRef", "capacitacionRef", "monitoreoRef",
     "indicadores", "capacidadOperativa", "planesIntervencion", "protocolosEnf", "evidenciaSemana", "actividadReciente", "docsTrabajo", "agendaEventos", "recursosGuia",
-    "participacionChampion", "convocatoriaChampion", "codigosInternos", "epiLPP", "masaCritica", "config"
+    "participacionChampion", "convocatoriaChampion", "codigosInternos", "epiLPP", "masaCritica", "entrenamientoBPSO", "config"
   ];
 
   // Prefijos de códigos automáticos por colección
   const CODE_PREFIX = {
     solicitudes: "SOL", reuniones: "REU", acuerdos: "ACU", kanban: "TAR",
     documentos: "DOC", edicionesEVI: "EVI", edicionesEVIClinico: "EVIC", colaboraciones: "COL",
-    actividades: "CAP", articulaciones: "ART", accionesRNAO: "ACC",
+    actividades: "CAP", articulaciones: "ART", accionesRNAO: "ACC", entrenamientoBPSO: "ENT",
     evidenciaSemana: "EVA", docsTrabajo: "DOC", planesIntervencion: "PIN", protocolosEnf: "PRO",
     // Familias del "Generador de código interno" (documentos trabajados fuera del portal)
     informesTec: "INF", auditorias: "AUD", recursosEdu: "EDU", fichasTec: "FIC", presentaciones: "PPT"
@@ -219,7 +219,7 @@
     apoyoMejora: "Apoyo y Mejora", documentos: "Gestión Documental",
     evaluacionesRNAO: "Evaluación RNAO", accionesRNAO: "Acción de mejora RNAO",
     actividades: "Capacitación", edicionesEVI: "EVI", reconocimientos: "Reconocimiento",
-    reuniones: "Reunión", acuerdos: "Acuerdo", articulaciones: "Articulación",
+    reuniones: "Reunión", acuerdos: "Acuerdo", articulaciones: "Articulación", entrenamientoBPSO: "Entrenamiento BPSO",
     solicitudes: "Solicitud de apoyo", colaboraciones: "Colaboración",
     guiasBPSO: "Guía BPSO", hitos: "Hito", kanban: "Tablero",
     bibliotecaBitacora: "Biblioteca Digital", evidenciaRef: "Evidencia",
