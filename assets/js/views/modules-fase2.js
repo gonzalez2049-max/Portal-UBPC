@@ -501,7 +501,7 @@
   function m5ReunionesAcuerdos(box) {
     box.innerHTML = `
       <div class="section__head"><div><h3 class="section__title" style="margin:0">Reuniones y actas</h3>
-        <p class="section__hint">Tema, fecha, N° de participantes y unidades, responsable y acta. Para registrar compromisos usa <strong>🤝</strong> en la fila.</p></div></div>
+        <p class="section__hint">Tema, fecha, N° de participantes y unidades, responsable y si hay acta en papel. Para registrar compromisos usa <strong>🤝</strong> en la fila.</p></div></div>
       <div id="m5-reuniones"></div>
       <div class="section__head" style="margin-top:1.6rem"><div><h3 class="section__title" style="margin:0">Acuerdos y acciones</h3>
         <p class="section__hint">Compromisos derivados de las reuniones. Código UBPC-ACU.</p></div></div>
@@ -560,6 +560,7 @@
           <p class="narrativo">${u.esc(rec.tema || "—")}</p></div>
         ${rec.nParticipantes || rec.unidadesParticipantes ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Participación</span><p class="narrativo">${rec.nParticipantes ? u.esc(rec.nParticipantes) + " participante(s)" : ""}${rec.nParticipantes && rec.unidadesParticipantes ? " · " : ""}${u.esc(rec.unidadesParticipantes || "")}</p></div>` : ""}
         ${rec.participantes ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Participantes</span><p class="narrativo">${u.esc(rec.participantes)}</p></div>` : ""}
+        ${rec.respaldoPapel && rec.respaldoPapel !== "—" ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Respaldo en papel</span><p class="narrativo">${u.esc(rec.respaldoPapel)}</p></div>` : ""}
         ${rec.respaldo ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Documento / acta</span><p><a class="btn btn--ghost btn--sm" href="${u.esc(rec.respaldo)}" target="_blank" rel="noopener">📎 Abrir documento</a></p></div>` : ""}
         ${rec.objetivo ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Temas tratados / notas</span><p class="narrativo">${u.esc(rec.objetivo)}</p></div>` : ""}
         ${rec.resultado ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Resultado / próxima acción</span><p class="narrativo">${u.esc(rec.resultado)}</p></div>` : ""}`,
@@ -577,7 +578,14 @@
       return t ? `<span class="muted" title="${u.esc(t)}">${u.esc(t.length > 40 ? t.slice(0, 40) + "…" : t)}</span>` : `<span class="muted">—</span>`;
     }
     const chips = uds.slice(0, 3).map(x => `<span class="reu-ud">${u.esc(x)}</span>`).join("") + (uds.length > 3 ? `<span class="reu-ud reu-ud--more" title="${u.esc(uds.slice(3).join(", "))}">+${uds.length - 3}</span>` : "");
-    return `<div class="reu-part"><strong class="reu-part__n">${n === null ? "—" : n}</strong>${chips ? `<div class="reu-part__uds">${chips}</div>` : ""}</div>`;
+    return `<div class="reu-part">${n === null ? `<span class="reu-part__sin" title="Edita la reunión (✏️) para ingresar el N° de participantes">Sin N°</span>` : `<strong class="reu-part__n">${n}</strong>`}${chips ? `<div class="reu-part__uds">${chips}</div>` : ""}</div>`;
+  }
+  // Celda "Respaldo en papel": Sí / No / sin registrar (+ 📎 si hay acta digital).
+  function reuPapelCell(r, u) {
+    const v = r.respaldoPapel;
+    const b = v === "Sí" ? `<span class="badge badge--ok">Sí</span>` : v === "No" ? `<span class="badge badge--danger">No</span>` : `<span class="muted" title="Edita la reunión para indicar si existe acta en papel">Sin registrar</span>`;
+    const l = r.respaldo ? ` <a class="btn-icon" style="display:inline-flex" href="${u.esc(r.respaldo)}" target="_blank" rel="noopener" title="Abrir acta digital">📎</a>` : "";
+    return `<span style="display:inline-flex;align-items:center;gap:.35rem">${b}${l}</span>`;
   }
   function m5Reuniones(box, onAcuerdo) {
     R().mount(box, {
@@ -592,7 +600,7 @@
         { key: "tema", label: "Tema o título", render: (r, u) => `<div style="font-weight:700;line-height:1.25">${u.esc(r.tema || "—")}</div>${r.codigo ? `<div class="kpi__sub mono">${u.esc(r.codigo)}</div>` : ""}` },
         { key: "nParticipantes", label: "N° participantes", center: true, width: "210px", render: (r, u) => reuParticipantesCell(r, u), exportVal: r => [r.nParticipantes || "", r.unidadesParticipantes || ""].filter(Boolean).join(" · ") },
         { key: "responsable", label: "Responsable", center: true, render: (r, u) => r.responsable ? u.esc(r.responsable) : `<span class="muted">—</span>` },
-        { key: "respaldo", label: "Documento / acta", center: true, width: "130px", render: (r, u) => r.respaldo ? `<a class="btn btn--ghost btn--sm" href="${u.esc(r.respaldo)}" target="_blank" rel="noopener">📎 Abrir</a>` : `<span class="muted">—</span>`, exportVal: r => r.respaldo || "" }
+        { key: "respaldoPapel", label: "Respaldo en papel", center: true, width: "140px", render: (r, u) => reuPapelCell(r, u), exportVal: r => r.respaldoPapel || "" }
       ],
       fields: [
         { name: "tema", label: "Tema o título", required: true, full: true, hint: "De qué trató la reunión o acta." },
@@ -601,8 +609,9 @@
         { name: "nParticipantes", label: "N° de participantes", type: "number", min: 0, hint: "Cantidad total de asistentes." },
         { name: "unidadesParticipantes", label: "Unidades participantes", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", full: true, hint: "Agrega todas las unidades que participaron." },
         { name: "participantes", label: "Participantes (detalle, opcional)", type: "textarea", full: true, hint: "Nombres o equipos, si quieres dejarlos registrados." },
-        { name: "respaldo", label: "Documento / acta (enlace)", full: true, hint: "Pega el enlace al acta o documento de respaldo (Drive, SharePoint, etc.)." },
+        { name: "respaldoPapel", label: "¿Tiene respaldo en papel (acta)?", type: "select", options: ["—", "Sí", "No"] },
         { name: "tipo", label: "Tipo", type: "select", options: ["Reunión interna", "Reunión institucional", "Comité", "Mesa técnica", "Participación", "Otra"] },
+        { name: "respaldo", label: "Enlace al acta digital (opcional)", full: true, hint: "Si además está escaneada o en Drive/SharePoint, pega el enlace." },
         { name: "objetivo", label: "Temas tratados / notas", type: "textarea", full: true, hint: "Opcional: puntos tratados o acuerdos clave." },
         { name: "resultado", label: "Resultado / próxima acción", type: "textarea", full: true }
       ],

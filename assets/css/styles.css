@@ -3069,3 +3069,4 @@ body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d;
 .reu-part__uds{display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem}
 .reu-ud{font-size:.66rem;line-height:1.2;padding:.08rem .4rem;border-radius:999px;background:#e8f0fb;color:#1f4e79;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
 .reu-ud--more{background:#eef1f5;color:#5b6577}
+.reu-part__sin{font-size:.72rem;color:#b06a00;background:#fff4e0;border-radius:999px;padding:.05rem .45rem}
