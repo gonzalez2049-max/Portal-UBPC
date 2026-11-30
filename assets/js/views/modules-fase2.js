@@ -588,6 +588,11 @@
     return `<span style="display:inline-flex;align-items:center;gap:.35rem">${b}${l}</span>`;
   }
   function m5Reuniones(box, onAcuerdo) {
+    // Si en "participantes" quedó solo un número, pasarlo a N° de participantes.
+    S().all("reuniones").forEach(r => {
+      const t = String(r.participantes || "").trim();
+      if ((r.nParticipantes === undefined || r.nParticipantes === "") && /^\d+$/.test(t)) S().update("reuniones", r.id, { nParticipantes: t });
+    });
     R().mount(box, {
       dash: { date: "fecha", dateLabel: "fecha de la reunión", tipo: "tipo", tipoLabel: "tipo de reunión", unidad: "unidadesParticipantes", charts: ["mes", "tipo", "unidad"] },
       collection: "reuniones", title: "Reunión / acta", icon: "📅", withCode: true, wideForm: true,
@@ -608,7 +613,6 @@
         { name: "responsable", label: "Responsable de la reunión", hint: "Quién convocó o dirigió la reunión." },
         { name: "nParticipantes", label: "N° de participantes", type: "number", min: 0, hint: "Cantidad total de asistentes." },
         { name: "unidadesParticipantes", label: "Unidades participantes", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", full: true, hint: "Agrega todas las unidades que participaron." },
-        { name: "participantes", label: "Participantes (detalle, opcional)", type: "textarea", full: true, hint: "Nombres o equipos, si quieres dejarlos registrados." },
         { name: "respaldoPapel", label: "¿Tiene respaldo en papel (acta)?", type: "select", options: ["—", "Sí", "No"] },
         { name: "tipo", label: "Tipo", type: "select", options: ["Reunión interna", "Reunión institucional", "Comité", "Mesa técnica", "Participación", "Otra"] },
         { name: "respaldo", label: "Enlace al acta digital (opcional)", full: true, hint: "Si además está escaneada o en Drive/SharePoint, pega el enlace." },
