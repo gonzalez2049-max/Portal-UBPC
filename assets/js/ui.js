@@ -176,6 +176,17 @@
             return `<option value="${esc(val)}" ${String(v) === String(val) ? "selected" : ""}>${esc(lab)}</option>`;
           }).join("")}
         </select>`;
+      } else if (f.type === "multi") {
+        // Varios valores (p. ej. varias unidades). Se guarda como "A, B, C" para que los
+        // registros antiguos con un solo valor sigan funcionando igual.
+        const vals = String(v || "").split(/\s*,\s*/).filter(x => x && x !== "—");
+        control = `<div class="msel" data-msel>
+          <input type="hidden" name="${f.name}" value="${esc(vals.join(", "))}">
+          <div class="msel__chips">${vals.map(x => `<span class="msel__chip">${esc(x)}<button type="button" data-msel-rm="${esc(x)}" aria-label="Quitar ${esc(x)}">×</button></span>`).join("")}</div>
+          <select class="select msel__add" id="${id}" aria-label="${esc(f.label)}"><option value="">${esc(f.placeholder || "+ Agregar…")}</option>
+            ${(f.options || []).filter(o => (typeof o === "object" ? o.value : o) !== "—").map(o => { const val = typeof o === "object" ? o.value : o; const lab = typeof o === "object" ? o.label : o;
+              return `<option value="${esc(val)}"${vals.includes(String(val)) ? " disabled" : ""}>${esc(lab)}</option>`; }).join("")}</select>
+        </div>`;
       } else if (f.type === "textarea") {
         control = `<textarea class="textarea" id="${id}" name="${f.name}" rows="${f.rows || 3}">${esc(v)}</textarea>`;
       } else {
@@ -187,6 +198,27 @@
         ${f.hint ? `<div class="kpi__sub">${esc(f.hint)}</div>` : ""}
       </div>`;
     }).join("") + `</div>`;
+  }
+  // Comportamiento del selector múltiple (delegado: funciona en cualquier formulario)
+  function mselSync(box, list) {
+    const hid = box.querySelector('input[type="hidden"]'); hid.value = list.join(", ");
+    box.querySelector(".msel__chips").innerHTML = list.map(x => `<span class="msel__chip">${esc(x)}<button type="button" data-msel-rm="${esc(x)}" aria-label="Quitar ${esc(x)}">×</button></span>`).join("");
+    box.querySelectorAll(".msel__add option").forEach(o => { if (o.value) o.disabled = list.includes(o.value); });
+  }
+  const mselList = box => String(box.querySelector('input[type="hidden"]').value || "").split(/\s*,\s*/).filter(Boolean);
+  if (typeof document !== "undefined" && !window.__mselBound) {
+    window.__mselBound = true;
+    document.addEventListener("change", e => {
+      const sel = e.target.closest && e.target.closest(".msel__add"); if (!sel || !sel.value) return;
+      const box = sel.closest("[data-msel]"); const list = mselList(box);
+      if (!list.includes(sel.value)) list.push(sel.value);
+      sel.value = ""; mselSync(box, list);
+    });
+    document.addEventListener("click", e => {
+      const b = e.target.closest && e.target.closest("[data-msel-rm]"); if (!b) return;
+      e.preventDefault(); const box = b.closest("[data-msel]");
+      mselSync(box, mselList(box).filter(x => x !== b.dataset.mselRm));
+    });
   }
   function readForm(rootEl) {
     const data = {};

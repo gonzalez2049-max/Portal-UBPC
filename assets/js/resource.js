@@ -132,9 +132,14 @@
       <span class="dash-hb__t"><i style="width:${Math.max(3, i.n / max * 100)}%;background:${i.c || DASH_PAL[k % DASH_PAL.length]}"></i></span>
       <b>${i.n}${total ? `<small> ${Math.round(i.n / total * 100)}%</small>` : ""}</b></div>`).join("")}</div>`;
   }
+  const MULTI_KEYS = ["unidad", "unidades", "unidadesParticipantes"];
+  const partes = v => String(v).split(/\s*,\s*/).filter(Boolean);
   function contar(list, key, top) {
     const m = {};
-    list.forEach(r => { const v = (typeof key === "function" ? key(r) : r[key]); const k = (v == null || String(v).trim() === "") ? "Sin dato" : String(v).trim(); m[k] = (m[k] || 0) + 1; });
+    const multi = typeof key === "string" && MULTI_KEYS.includes(key);
+    list.forEach(r => { const v = (typeof key === "function" ? key(r) : r[key]);
+      if (v == null || String(v).trim() === "") { m["Sin dato"] = (m["Sin dato"] || 0) + 1; return; }
+      (multi ? partes(v) : [String(v).trim()]).forEach(k => { m[k] = (m[k] || 0) + 1; }); });
     let arr = Object.keys(m).map(l => ({ l, n: m[l] })).sort((a, b) => b.n - a.n);
     if (top && arr.length > top) { const rest = arr.slice(top).reduce((a, x) => a + x.n, 0); arr = arr.slice(0, top).concat([{ l: "Otras (" + (arr.length - top) + ")", n: rest, c: "#b7c1cc" }]); }
     return arr;
@@ -272,7 +277,8 @@
     }
     function records() {
       let list = baseRecords();
-      (cfg.filters || []).forEach(f => { const v = state.f[f.key]; if (v) list = list.filter(r => String(r[f.key] || "") === v); });
+      (cfg.filters || []).forEach(f => { const v = state.f[f.key]; if (!v) return;
+        list = list.filter(r => MULTI_KEYS.includes(f.key) ? partes(r[f.key] || "").includes(v) : String(r[f.key] || "") === v); });
       if (state.per) list = list.filter(r => String(dateOf(r) || "").indexOf(state.per) === 0);
       const q = state.q.trim().toLowerCase();
       if (q) list = list.filter(r => searchText(r).includes(q));
@@ -283,7 +289,7 @@
     function render() {
       const base = baseRecords();
       const filtersHTML = (cfg.filters || []).map(f => {
-        const opts = f.options || [...new Set(base.map(r => r[f.key]).filter(x => x != null && x !== ""))];
+        const opts = f.options || [...new Set([].concat(...base.map(r => r[f.key]).filter(x => x != null && x !== "").map(x => MULTI_KEYS.includes(f.key) ? partes(x) : [x])))].sort();
         return `<select class="select res-filter" data-fkey="${f.key}" aria-label="${u.esc(f.label)}">
           <option value="">${u.esc(f.label)}: todos</option>
           ${opts.map(o => `<option value="${u.esc(o)}">${u.esc(o)}</option>`).join("")}</select>`;

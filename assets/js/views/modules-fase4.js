@@ -294,7 +294,7 @@
         { name: "actividad", label: "Actividad", required: true, full: true },
         { name: "tipo", label: "Tipo", type: "select", options: ["Capacitación", "Taller", "Curso", "Charla", "Inducción", "Simulación", "Otro"] },
         { name: "unidadResp", label: "Unidad responsable", type: "select", options: CAT().unidades, placeholder: "Seleccionar…" },
-        { name: "unidadesParticipantes", label: "Unidades participantes", full: true },
+        { name: "unidadesParticipantes", label: "Unidades participantes", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", full: true },
         { name: "estamento", label: "Estamento", type: "select", options: CAT().estamentos },
         { name: "personasCapacitadas", label: "Personas capacitadas", type: "number" },
         { name: "poblacionObjetivo", label: "Población objetivo", type: "number" },

@@ -1503,7 +1503,7 @@
         { name: "fecha", label: "Fecha", type: "date", value: u.hoyISO(), required: true },
         { name: "tipo", label: "Tipo", type: "select", options: CH_CONV_TIPOS, required: true },
         { name: "tema", label: "Tema / motivo", full: true },
-        { name: "unidad", label: "Unidad", type: "select", options: ["—"].concat(CAT().unidades) },
+        { name: "unidad", label: "Unidad(es)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…" },
         { name: "guia", label: "Guía", type: "select", options: ["—"].concat(CAT().guiasArea) },
         { name: "minutos", label: "Duración (minutos)", type: "number", attrs: 'min="0" step="5" placeholder="Ej: 30"' }
       ],

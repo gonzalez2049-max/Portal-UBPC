@@ -38,7 +38,7 @@
   function procesosApoyo() {
     const list = S().all("apoyoMejora");
     const fin = list.filter(a => /finaliz/i.test(a.estado || "")).length;
-    const unidades = new Set(list.map(a => a.unidad).filter(Boolean)).size;
+    const unidades = new Set([].concat(...list.map(a => String(a.unidad || "").split(/\s*,\s*/).filter(Boolean)))).size;
     document.getElementById("m1-kpi").innerHTML = R().secHead("📌", "Resumen de indicadores", "Procesos de apoyo técnico de la UBPC") + kpiStrip([
       { label: "Procesos apoyados", value: list.length, sub: list.length ? "Registrados en total" : "Aún sin procesos", kind: "info" },
       { label: "Unidades apoyadas", value: unidades, sub: unidades ? "Con apoyo registrado" : "Sin unidades aún", kind: "ok" },
@@ -61,7 +61,7 @@
       ],
       fields: [
         { name: "responsable", label: "Responsable", required: true },
-        { name: "unidad", label: "Unidad", type: "select", options: CAT().unidades, placeholder: "Seleccionar…", required: true },
+        { name: "unidad", label: "Unidad(es)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", required: true, hint: "Puedes agregar varias unidades." },
         { name: "problema", label: "Problema o necesidad", type: "textarea", full: true },
         { name: "intervencion", label: "Intervención realizada", type: "textarea", full: true },
         { name: "resultado", label: "Resultado", type: "textarea", full: true },
@@ -76,7 +76,7 @@
         ["Resultado", rec.resultado], ["Próxima acción", rec.proximaAccion], ["Respaldo", rec.respaldo]
       ]),
       rowActions: [solicitarAction("Apoyo y Mejora Continua", r => ({
-        titulo: "Apoyo en " + (r.unidad || "unidad"), unidad: r.unidad, descripcion: r.problema || "" }))],
+        titulo: "Apoyo en " + (r.unidad || "unidad"), unidad: String(r.unidad || "").split(/\s*,\s*/)[0], descripcion: r.problema || "" }))],
       afterSave: () => procesosApoyo()
     });
   }
@@ -298,7 +298,7 @@
       ],
       fields: [
         { name: "nombre", label: "Nombre del protocolo", required: true, full: true },
-        { name: "unidad", label: "Unidad", type: "select", options: CAT().unidades, placeholder: "Seleccionar…" },
+        { name: "unidad", label: "Unidad(es)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…" },
         { name: "version", label: "Versión", value: "1" },
         { name: "fecha", label: "Fecha (emisión / aprobación)", type: "date" },
         { name: "vigencia", label: "Vigencia", type: "select", options: VIGENCIAS },
@@ -764,7 +764,7 @@
         { name: "tipo", label: "Tipo de actividad", type: "select", options: ENT_TIPOS, required: true },
         { name: "actividad", label: "Actividad o tema", required: true, full: true, hint: "Ej.: Microintervención en cambios de posición · Retroalimentación de la valoración de riesgo." },
         { name: "guia", label: "Guía BPSO", type: "select", options: ["—"].concat(CAT().guiasArea) },
-        { name: "unidad", label: "Unidad", type: "select", options: CAT().unidades, placeholder: "Seleccionar…" },
+        { name: "unidad", label: "Unidad(es)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…" },
         { name: "estamento", label: "Dirigido a (estamento)", type: "select", options: CAT().estamentos, placeholder: "Seleccionar…" },
         { name: "participantes", label: "N° de participantes", type: "number", attrs: 'min="0"' },
         { name: "minutos", label: "Duración (minutos)", type: "number", attrs: 'min="0" step="5"' },

@@ -3054,3 +3054,12 @@ body.night .ixx-info[open] > div{ background:#16251f; } body.night .ixx-origen, 
 @media (max-width:900px){ .ixx-side2{ grid-template-columns:1fr; } }
 
 .ixx-h4sub{ display:block; font-size:11px; font-weight:600; color:var(--text-muted,#6b7a90); margin-top:1px; }
+
+/* Selector de varias unidades */
+.msel{ display:flex; flex-direction:column; gap:.35rem; }
+.msel__chips{ display:flex; flex-wrap:wrap; gap:.3rem; }
+.msel__chips:empty{ display:none; }
+.msel__chip{ display:inline-flex; align-items:center; gap:.3rem; background:#e6f4f1; color:#0b6b62; border:1px solid #bfe0d9; border-radius:999px; padding:.12rem .25rem .12rem .6rem; font-size:12.5px; font-weight:700; }
+.msel__chip button{ border:0; background:rgba(11,107,98,.12); color:#0b6b62; width:18px; height:18px; border-radius:50%; cursor:pointer; line-height:1; font-size:13px; padding:0; }
+.msel__chip button:hover{ background:#c62f3b; color:#fff; }
+body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d; }

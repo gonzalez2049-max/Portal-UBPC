@@ -1229,7 +1229,7 @@
           { name: "fecha", label: "Fecha", type: "date", required: true },
           { name: "institucion", label: "Institución", required: true },
           { name: "contacto", label: "Contacto institucional" },
-          { name: "unidad", label: "Unidad solicitante o beneficiaria", type: "select", options: CAT().unidades, placeholder: "Seleccionar…" },
+          { name: "unidad", label: "Unidad(es) solicitante(s) o beneficiaria(s)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…" },
           { name: "objetivo", label: "Objetivo", full: true },
           { name: "tipo", label: "Tipo de colaboración", type: "select", options: CAT().tiposColaboracion },
           { name: "rolUBPC", label: "Rol de la UBPC", type: "select", options: CAT().rolUBPC },

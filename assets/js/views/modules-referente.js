@@ -62,7 +62,7 @@
         { name: "fecha", label: "Fecha", type: "date", required: true },
         { name: "turno", label: "Turno", type: "select", options: ["Largo", "Día", "Noche", "Mañana", "Tarde", "Cuarto turno"] },
         { name: "tema", label: "Tema", required: true, full: true },
-        { name: "unidad", label: "Unidad", type: "select", options: CAT().unidades, placeholder: "Seleccionar…" },
+        { name: "unidad", label: "Unidad(es)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…" },
         { name: "estamento", label: "Estamento", type: "select", options: CAT().estamentos },
         { name: "participantes", label: "Participantes", type: "number" },
         { name: "guia", label: "Guía BPSO", type: "select", options: ["—"].concat(CAT().guiasArea) },
