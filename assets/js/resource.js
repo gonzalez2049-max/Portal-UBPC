@@ -147,16 +147,29 @@
     const last = dated.map(x => x.ym).sort().pop();
     const [ly, lm] = last.split("-").map(Number);
     const months = []; for (let i = 11; i >= 0; i--) { const d = new Date(ly, lm - 1 - i, 1); months.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
-    const grupos = ["fin", "curso", "pend", "out", "nd"];
+    // Segmentación de las barras: por ESTADO si el módulo lo tiene; si no, por TIPO
+    // (mismos colores que el gráfico «Por tipo» y los chips del listado); si no, un solo color.
+    let grupos, segOf, colOf, labOf;
+    if (D.estado || D.grupo) {
+      grupos = ["fin", "curso", "pend", "out", "nd"]; segOf = grupo; colOf = g => G_COL[g]; labOf = g => gLab(D, g);
+    } else if (D.tipo) {
+      const top = contar(dated.map(x => x.r), D.tipo).map(x => x.l);
+      const keep = top.slice(0, 6);
+      grupos = keep.concat(top.length > 6 ? ["__otras"] : []);
+      segOf = r => { const v = r[D.tipo]; const k = (v == null || String(v).trim() === "") ? "Sin dato" : String(v).trim(); return keep.includes(k) ? k : "__otras"; };
+      colOf = g => g === "__otras" ? "#b7c1cc" : g === "Sin dato" ? "#c9d1da" : tipoCol(D, g); labOf = g => g === "__otras" ? "Otras" : g;
+    } else {
+      grupos = ["__all"]; segOf = () => "__all"; colOf = () => "#0f8f83"; labOf = () => "Registros";
+    }
     const data = months.map(ym => { const o = { ym, t: 0 }; grupos.forEach(g => o[g] = 0);
-      dated.filter(x => x.ym === ym).forEach(x => { const g = grupo(x.r); o[g] = (o[g] || 0) + 1; o.t++; }); return o; });
+      dated.filter(x => x.ym === ym).forEach(x => { const g = segOf(x.r); o[g] = (o[g] || 0) + 1; o.t++; }); return o; });
     const max = Math.max.apply(null, data.map(d => d.t).concat([1]));
     const used = grupos.filter(g => data.some(d => d[g]));
     const W = 560, H = 150, pl = 22, pb = 20, bw = (W - pl) / 12;
     const yv = v => (H - pb) - v / max * (H - pb - 14);
     const bars = data.map((d, i) => { let y0 = H - pb; const x = pl + i * bw + bw * .18, w = bw * .64;
       const segs = used.map(g => { if (!d[g]) return ""; const h = d[g] / max * (H - pb - 14); y0 -= h;
-        return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${G_COL[g]}" rx="2"><title>${ymLong(d.ym)} · ${gLab(D, g)}: ${d[g]}</title></rect>`; }).join("");
+        return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${colOf(g)}" rx="2"><title>${ymLong(d.ym)} · ${u.esc(labOf(g))}: ${d[g]}</title></rect>`; }).join("");
       const sel = perSel && d.ym.indexOf(perSel) === 0 ? `<rect x="${pl + i * bw + 1}" y="2" width="${bw - 2}" height="${H - pb}" fill="rgba(15,143,131,.08)" rx="4"/>` : "";
       return sel + segs + (d.t ? `<text x="${x + w / 2}" y="${yv(d.t) - 3}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-2,#40536f)">${d.t}</text>` : "")
         + `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle" font-size="9.5" fill="var(--text-muted,#6b7a90)">${ymLabel(d.ym)}</text>`; }).join("");
@@ -164,7 +177,7 @@
     const dif = cur.t - prev.t;
     const cmp = `<span class="dash-cmp">${ymLong(cur.ym)}: <b>${cur.t}</b> · ${dif === 0 ? "igual que" : dif > 0 ? "▲ " + dif + " más que" : "▼ " + Math.abs(dif) + " menos que"} ${ymLong(prev.ym)}</span>`;
     return `<svg viewBox="0 0 ${W} ${H}" class="dash-svg" role="img" aria-label="Evolución mensual">${bars}</svg>
-      <div class="dash-leg">${used.map(g => `<span><i style="background:${G_COL[g]}"></i>${gLab(D, g)}</span>`).join("")}${cmp}</div>`;
+      <div class="dash-leg">${used.length > 1 || D.estado || D.grupo ? used.map(g => `<span><i style="background:${colOf(g)}"></i>${u.esc(labOf(g))}</span>`).join("") : ""}${cmp}</div>`;
   }
   function avanceHTML(list, D, grupo) {
     const n = list.length;
@@ -199,8 +212,12 @@
     if (!partes.length) return "";
     return `<div class="dash-ana">🔎 <b>Análisis:</b> ${perSel ? "En " + (perSel.length === 4 ? perSel : ymLong(perSel)) + ", " : "Del total registrado, "}${partes.join("; ")}.</div>`;
   }
+  // Color estable y DISTINTO por tipo: según su lugar en el ranking de todos los registros del módulo.
+  const TIPO_PAL = ["#0f8f83", "#1e6fd9", "#7a5cd0", "#e0912f", "#e0528f", "#37a04a", "#c62f3b", "#0891b2", "#8b5a2b", "#5f7d76"];
+  function tipoCol(D, label) { const i = (D._tipoRank || []).indexOf(label); return i >= 0 ? TIPO_PAL[i % TIPO_PAL.length] : chipColor(label); }
   function dashHTML(list, all, D, perSel) {
     const u = ui();
+    if (D.tipo) D._tipoRank = contar(all, D.tipo).map(x => x.l).filter(l => l !== "Sin dato");
     const grupo = D.grupo || (r => grupoDefault(D.estado ? r[D.estado] : r.estado));
     const panels = [];
     D.charts.forEach(ch => {
@@ -208,7 +225,7 @@
       if (ch === "avance") panels.push({ w: 1, t: "🎯 " + (D.avanceTitle || "Avance"), s: (D.labels && D.labels.fin ? D.labels.fin : "Realizados") + " / total (sin " + ((D.labels && D.labels.out) || "suspendidos").toLowerCase() + ")", h: avanceHTML(list, D, grupo) });
       if (ch === "estado" && D.estado) panels.push({ w: 1, t: "🏷️ Por estado", s: list.length + " registro(s)", h: hbarsHTML(contar(list, D.estado).map(x => Object.assign(x, { c: G_COL[grupoDefault(x.l)] })), list.length) });
       if (ch === "unidad" && D.unidad) panels.push({ w: 1, t: "🏥 Por unidad clínica", s: "Principales unidades", h: hbarsHTML(contar(list, D.unidad, 6), list.length) });
-      if (ch === "tipo" && D.tipo) panels.push({ w: 1, t: "🧩 Por " + (D.tipoLabel || "tipo"), s: "Distribución", h: hbarsHTML(contar(list, D.tipo, 6), list.length) });
+      if (ch === "tipo" && D.tipo) panels.push({ w: 1, t: "🧩 Por " + (D.tipoLabel || "tipo"), s: "Distribución", h: hbarsHTML(contar(list, D.tipo, 6).map(x => Object.assign(x, { c: x.c || (x.l === "Sin dato" ? "#c9d1da" : tipoCol(D, x.l)) })), list.length) });
       if (ch === "pendientes" && D.pendientes) panels.push({ w: 1, t: "⏳ " + (D.pendTitle || "Pendientes"), s: "Requieren gestión", h: `<div class="dash-pend">${D.pendientes.map(p => { const k = list.filter(p.fn).length;
         return `<div class="dash-pend__r ${k ? "is-on" : ""}"><b>${k}</b><span>${u.esc(p.lab)}</span></div>`; }).join("")}</div>` });
     });
