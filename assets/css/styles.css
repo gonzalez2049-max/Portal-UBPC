@@ -3063,3 +3063,9 @@ body.night .ixx-info[open] > div{ background:#16251f; } body.night .ixx-origen, 
 .msel__chip button{ border:0; background:rgba(11,107,98,.12); color:#0b6b62; width:18px; height:18px; border-radius:50%; cursor:pointer; line-height:1; font-size:13px; padding:0; }
 .msel__chip button:hover{ background:#c62f3b; color:#fff; }
 body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d; }
+/* Reuniones: N° participantes + unidades */
+.reu-part{display:flex;flex-direction:column;align-items:center;gap:.25rem}
+.reu-part__n{font-size:1.05rem;line-height:1;color:var(--primary,#1f4e79)}
+.reu-part__uds{display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem}
+.reu-ud{font-size:.66rem;line-height:1.2;padding:.08rem .4rem;border-radius:999px;background:#e8f0fb;color:#1f4e79;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.reu-ud--more{background:#eef1f5;color:#5b6577}

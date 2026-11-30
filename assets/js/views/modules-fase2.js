@@ -501,7 +501,7 @@
   function m5ReunionesAcuerdos(box) {
     box.innerHTML = `
       <div class="section__head"><div><h3 class="section__title" style="margin:0">Reuniones y actas</h3>
-        <p class="section__hint">Registro simple: tema, fecha, participantes y el documento/acta de respaldo. Si quedaron compromisos, usa <strong>🤝 Acuerdo</strong> en la fila.</p></div></div>
+        <p class="section__hint">Tema, fecha, N° de participantes y unidades, responsable y acta. Para registrar compromisos usa <strong>🤝</strong> en la fila.</p></div></div>
       <div id="m5-reuniones"></div>
       <div class="section__head" style="margin-top:1.6rem"><div><h3 class="section__title" style="margin:0">Acuerdos y acciones</h3>
         <p class="section__hint">Compromisos derivados de las reuniones. Código UBPC-ACU.</p></div></div>
@@ -558,6 +558,7 @@
         </div>
         <div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Tema</span>
           <p class="narrativo">${u.esc(rec.tema || "—")}</p></div>
+        ${rec.nParticipantes || rec.unidadesParticipantes ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Participación</span><p class="narrativo">${rec.nParticipantes ? u.esc(rec.nParticipantes) + " participante(s)" : ""}${rec.nParticipantes && rec.unidadesParticipantes ? " · " : ""}${u.esc(rec.unidadesParticipantes || "")}</p></div>` : ""}
         ${rec.participantes ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Participantes</span><p class="narrativo">${u.esc(rec.participantes)}</p></div>` : ""}
         ${rec.respaldo ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Documento / acta</span><p><a class="btn btn--ghost btn--sm" href="${u.esc(rec.respaldo)}" target="_blank" rel="noopener">📎 Abrir documento</a></p></div>` : ""}
         ${rec.objetivo ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Temas tratados / notas</span><p class="narrativo">${u.esc(rec.objetivo)}</p></div>` : ""}
@@ -567,24 +568,39 @@
   }
   U.reunionHelpers = { fields: reunionFields, detalle: reunionDetalle, temasCol: reunionTemasCol };
 
+  // Celda "N° participantes": número grande + unidades como chips compactos.
+  function reuParticipantesCell(r, u) {
+    const n = r.nParticipantes !== undefined && r.nParticipantes !== "" ? Number(r.nParticipantes) : null;
+    const uds = String(r.unidadesParticipantes || "").split(/\s*,\s*/).filter(x => x && x !== "—");
+    if (n === null && !uds.length) {
+      const t = r.participantes || "";
+      return t ? `<span class="muted" title="${u.esc(t)}">${u.esc(t.length > 40 ? t.slice(0, 40) + "…" : t)}</span>` : `<span class="muted">—</span>`;
+    }
+    const chips = uds.slice(0, 3).map(x => `<span class="reu-ud">${u.esc(x)}</span>`).join("") + (uds.length > 3 ? `<span class="reu-ud reu-ud--more" title="${u.esc(uds.slice(3).join(", "))}">+${uds.length - 3}</span>` : "");
+    return `<div class="reu-part"><strong class="reu-part__n">${n === null ? "—" : n}</strong>${chips ? `<div class="reu-part__uds">${chips}</div>` : ""}</div>`;
+  }
   function m5Reuniones(box, onAcuerdo) {
     R().mount(box, {
-      dash: { date: "fecha", dateLabel: "fecha de la reunión", tipo: "tipo", tipoLabel: "tipo de reunión", charts: ["mes", "tipo"] },
+      dash: { date: "fecha", dateLabel: "fecha de la reunión", tipo: "tipo", tipoLabel: "tipo de reunión", unidad: "unidadesParticipantes", charts: ["mes", "tipo", "unidad"] },
       collection: "reuniones", title: "Reunión / acta", icon: "📅", withCode: true, wideForm: true,
       hint: "Cada registro recibe código UBPC-REU-AAAA-000.",
       newLabel: "Nueva reunión / acta",
       emptyMsg: "Aún no hay reuniones registradas.",
-      // Registro simple: fecha, tema, participantes y el documento/acta de respaldo.
+      // Registro simple: fecha, tema, N° de participantes (con unidades), responsable y acta.
       columns: [
-        { key: "fecha", label: "Fecha", date: true },
+        { key: "fecha", label: "Fecha", date: true, center: true, width: "110px" },
         { key: "tema", label: "Tema o título", render: (r, u) => `<div style="font-weight:700;line-height:1.25">${u.esc(r.tema || "—")}</div>${r.codigo ? `<div class="kpi__sub mono">${u.esc(r.codigo)}</div>` : ""}` },
-        { key: "participantes", label: "Participantes", render: (r, u) => { const t = r.participantes || r.responsable || ""; return t ? `<span title="${u.esc(t)}">${u.esc(t.length > 54 ? t.slice(0, 54) + "…" : t)}</span>` : `<span class="muted">—</span>`; }, exportVal: r => r.participantes || r.responsable || "" },
-        { key: "respaldo", label: "Documento / acta", center: true, render: (r, u) => r.respaldo ? `<a class="btn btn--ghost btn--sm" href="${u.esc(r.respaldo)}" target="_blank" rel="noopener">📎 Abrir</a>` : `<span class="muted">—</span>`, exportVal: r => r.respaldo || "" }
+        { key: "nParticipantes", label: "N° participantes", center: true, width: "210px", render: (r, u) => reuParticipantesCell(r, u), exportVal: r => [r.nParticipantes || "", r.unidadesParticipantes || ""].filter(Boolean).join(" · ") },
+        { key: "responsable", label: "Responsable", center: true, render: (r, u) => r.responsable ? u.esc(r.responsable) : `<span class="muted">—</span>` },
+        { key: "respaldo", label: "Documento / acta", center: true, width: "130px", render: (r, u) => r.respaldo ? `<a class="btn btn--ghost btn--sm" href="${u.esc(r.respaldo)}" target="_blank" rel="noopener">📎 Abrir</a>` : `<span class="muted">—</span>`, exportVal: r => r.respaldo || "" }
       ],
       fields: [
         { name: "tema", label: "Tema o título", required: true, full: true, hint: "De qué trató la reunión o acta." },
         { name: "fecha", label: "Fecha", type: "date", required: true },
-        { name: "participantes", label: "Participantes", type: "textarea", full: true, hint: "Quiénes asistieron (nombres o equipos)." },
+        { name: "responsable", label: "Responsable de la reunión", hint: "Quién convocó o dirigió la reunión." },
+        { name: "nParticipantes", label: "N° de participantes", type: "number", min: 0, hint: "Cantidad total de asistentes." },
+        { name: "unidadesParticipantes", label: "Unidades participantes", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", full: true, hint: "Agrega todas las unidades que participaron." },
+        { name: "participantes", label: "Participantes (detalle, opcional)", type: "textarea", full: true, hint: "Nombres o equipos, si quieres dejarlos registrados." },
         { name: "respaldo", label: "Documento / acta (enlace)", full: true, hint: "Pega el enlace al acta o documento de respaldo (Drive, SharePoint, etc.)." },
         { name: "tipo", label: "Tipo", type: "select", options: ["Reunión interna", "Reunión institucional", "Comité", "Mesa técnica", "Participación", "Otra"] },
         { name: "objetivo", label: "Temas tratados / notas", type: "textarea", full: true, hint: "Opcional: puntos tratados o acuerdos clave." },
@@ -592,7 +608,7 @@
       ],
       defaults: () => ({ fecha: ui().hoyISO() }),
       detail: (rec) => reunionDetalle(rec),
-      rowActions: [{ ico: "🤝", label: "Acuerdo", title: "Generar acuerdo desde la reunión", fn: (rec) => crearAcuerdoDesde(rec, onAcuerdo) }]
+      rowActions: [{ ico: "🤝", title: "Registrar acuerdo de esta reunión", fn: (rec) => crearAcuerdoDesde(rec, onAcuerdo) }]
     });
   }
   // Registro maestro: vincula automáticamente los Documentos UBPC (estación
