@@ -28,11 +28,19 @@
     { k: "jornada", lab: "Jornada", c: "#e0912f" }, { k: "presentacion", lab: "Presentación", c: "#e0528f" },
     { k: "auditoria", lab: "Auditoría", c: "#1f9d57" }, { k: "visita", lab: "Visita clínica", c: "#12b5a5" },
     { k: "documental", lab: "Gestión documental", c: "#7d8896" }, { k: "plazo", lab: "Plazo de entrega", c: "#d63a4a" },
-    { k: "difusion", lab: "Difusión", c: "#e5b80b" }
+    { k: "difusion", lab: "Difusión", c: "#e5b80b" },
+    { k: "correo", lab: "Correo", c: "#8b5a2b" }
   ];
   function cats() {
     const v = S().getConfig("agenda.categorias", null);
-    return Array.isArray(v) && v.length ? v : CAT_DEF;
+    if (!(Array.isArray(v) && v.length)) return CAT_DEF;
+    // Categoría «Correo» incorporada después: se agrega una vez a listas ya personalizadas.
+    if (!v.some(c => c.k === "correo") && !S().getConfig("agenda.cat.correo.v1", false)) {
+      const nv = v.concat([{ k: "correo", lab: "Correo", c: "#8b5a2b" }]);
+      try { S().setConfig("agenda.categorias", nv); S().setConfig("agenda.cat.correo.v1", true); } catch (e) {}
+      return nv;
+    }
+    return v;
   }
   const catOf = k => cats().find(c => c.k === k) || { k: "", lab: "Sin categoría", c: "#b7c1cc" };
   const ESTADOS = [
