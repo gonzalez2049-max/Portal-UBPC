@@ -91,7 +91,7 @@
       const startIso = isoDay(r.fecha); if (!startIso) return;
       const endIso = r.fechaFin ? isoDay(r.fechaFin) : startIso;
       const isRange = !!(endIso && endIso !== startIso);
-      const base = { propio: true, id: r.id, hora: r.hora, nota: r.nota, rangeStart: startIso, rangeEnd: endIso, isRange };
+      const base = { propio: true, id: r.id, hora: r.hora, nota: r.nota, correo: r.correo, rangeStart: startIso, rangeEnd: endIso, isRange };
       // Evento de un día → 1 entrada; evento con rango → una entrada por cada día (para verlo en todo el calendario).
       const cur = dateFromIso(startIso), end = dateFromIso(endIso);
       let guard = 0;
@@ -140,13 +140,20 @@
         { name: "hora", label: "Hora (opcional)", type: "time", value: rec ? rec.hora : "" },
         { name: "categoria", label: "Categoría", type: "select", options: cats().map(c => ({ value: c.k, label: c.lab })), placeholder: "Sin categoría", value: rec ? (rec.categoria || "") : "" },
         { name: "estado", label: "Estado", type: "select", options: ESTADOS.map(e => ({ value: e.k, label: e.lab })), value: rec ? (rec.estado || "programada") : "programada" },
+        { name: "correo", label: "Correo(s) (opcional)", type: "email", attrs: 'multiple placeholder="nombre@huap.cl, otro@huap.cl"', value: rec ? (rec.correo || "") : "", hint: "A quién avisar. Separa varios con coma." },
         { name: "nota", label: "Nota (opcional)", type: "textarea", full: true, value: rec ? rec.nota : "" }
       ], {}),
-      footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" data-save>Guardar</button>`,
+      footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--ghost" data-mail title="Guarda el evento y abre tu correo con los datos listos para enviar">✉️ Guardar y enviar por correo</button><button class="btn btn--primary" data-save>Guardar</button>`,
       onMount(m) {
-        m.querySelector("[data-save]").onclick = () => {
+        const guardar = enviar => {
           const d = u.readForm(m);
           if (!d.titulo || !d.fecha) { u.toast("Completa el título y la fecha", "danger"); return; }
+          // Correos: se normalizan (coma, punto y coma o espacio) y se validan.
+          const mails = String(d.correo || "").split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+          const malos = mails.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+          if (malos.length) { u.toast("Revisa el correo: " + malos.join(", "), "danger"); return; }
+          d.correo = mails.join(", ");
+          if (enviar && !mails.length) { u.toast("Escribe al menos un correo para enviar", "danger"); return; }
           // Rango: si hay fecha de término y quedó antes del inicio, se intercambian.
           if (d.fechaFin) {
             if (d.fechaFin < d.fecha) { const t = d.fecha; d.fecha = d.fechaFin; d.fechaFin = t; }
@@ -154,9 +161,21 @@
           }
           if (rec) S().update("agendaEventos", rec.id, d); else S().insert("agendaEventos", d);
           u.closeModal(); u.toast(rec ? "Evento actualizado" : "Evento agregado", "ok"); done();
+          if (enviar) enviarCorreoEvento(d);
         };
+        m.querySelector("[data-save]").onclick = () => guardar(false);
+        m.querySelector("[data-mail]").onclick = () => guardar(true);
       }
     });
+  }
+  // Abre el programa de correo con el evento listo para enviar (no se envía nada sin tu confirmación).
+  function enviarCorreoEvento(d) {
+    const u = ui();
+    const c = catOf(d.categoria);
+    const fecha = u.fechaCL(dateFromIso(d.fecha)) + (d.fechaFin ? " al " + u.fechaCL(dateFromIso(d.fechaFin)) : "");
+    const cuerpo = [d.titulo, "", "Fecha: " + fecha + (d.hora ? " · " + d.hora + " h" : ""), c.k ? "Categoría: " + c.lab : null, "Estado: " + estOf(d.estado).lab, d.nota ? "" : null, d.nota ? "Nota: " + d.nota : null, "", "Unidad de Buenas Prácticas Clínicas · HUAP"].filter(x => x != null).join("\n");
+    const href = "mailto:" + encodeURIComponent(d.correo).replace(/%2C%20/g, ",") + "?subject=" + encodeURIComponent("Agenda UBPC · " + d.titulo + " · " + fecha) + "&body=" + encodeURIComponent(cuerpo);
+    const a = document.createElement("a"); a.href = href; a.style.display = "none"; document.body.appendChild(a); a.click(); a.remove();
   }
 
   // Editar la fecha del plazo de un registro vencido (tarea, acción, plan)
@@ -448,7 +467,7 @@
         const over = e.deadline && !e.done && e.d < today;
         return `<button type="button" class="agx-ev${big ? " agx-ev--big" : ""}${over ? " is-over" : ""}${/suspend/.test(e.estado) ? " is-off" : ""}" data-ev="${i}" style="--tc:${c.c}" title="${u.esc(e.titulo)} · ${u.esc(c.lab)} · ${u.esc(st.lab)}">
           <span class="agx-tag"></span><span class="agx-ev__t">${e.hora ? `<b>${u.esc(e.hora)}</b> ` : ""}${u.esc(e.titulo)}</span>
-          ${big ? `<span class="agx-ev__m"><span class="agx-cat" style="--tc:${c.c}">${u.esc(c.lab)}</span><span class="agx-est" style="--ec:${st.c}">${u.esc(st.lab)}</span>${e.nota ? `<span class="kpi__sub">${u.esc(e.nota)}</span>` : ""}</span>`
+          ${big ? `<span class="agx-ev__m"><span class="agx-cat" style="--tc:${c.c}">${u.esc(c.lab)}</span><span class="agx-est" style="--ec:${st.c}">${u.esc(st.lab)}</span>${e.correo ? `<span class="kpi__sub" title="${u.esc(e.correo)}">✉️ ${u.esc(e.correo)}</span>` : ""}${e.nota ? `<span class="kpi__sub">${u.esc(e.nota)}</span>` : ""}</span>`
             : `<span class="agx-dot" style="--ec:${st.c}" title="${u.esc(st.lab)}"></span>`}</button>`; };
 
       let cuerpo = "";
