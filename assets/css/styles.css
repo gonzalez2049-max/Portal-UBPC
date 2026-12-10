@@ -3070,3 +3070,21 @@ body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d;
 .reu-ud{font-size:.66rem;line-height:1.2;padding:.08rem .4rem;border-radius:999px;background:#e8f0fb;color:#1f4e79;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
 .reu-ud--more{background:#eef1f5;color:#5b6577}
 .reu-part__sin{font-size:.72rem;color:#b06a00;background:#fff4e0;border-radius:999px;padding:.05rem .45rem}
+/* Champions · Transferencia a los equipos */
+.trf{background:var(--surface,#fff);border:1px solid var(--line,#e3e9ef);border-radius:14px;padding:.8rem 1rem;margin-top:.7rem}
+.trf__head{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-family:var(--font-display,inherit);font-size:1rem}
+.trf__hint{font-size:.74rem;color:var(--muted,#6b7785);font-weight:400}
+.trf__kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:.65rem 0}
+.trf-kpi{border-radius:12px;padding:.55rem .75rem;background:color-mix(in srgb,var(--kc) 8%,#fff);border-left:4px solid var(--kc)}
+.trf-kpi__v{font-size:1.45rem;font-weight:800;color:var(--kc);line-height:1.1}
+.trf-kpi__l{font-weight:700;font-size:.85rem}
+.trf-kpi__s{font-size:.72rem;color:var(--muted,#6b7785)}
+.trf-bar{height:6px;border-radius:99px;background:#e9edf2;margin:.3rem 0 .15rem;overflow:hidden}
+.trf-bar span{display:block;height:100%;background:var(--kc);border-radius:99px}
+.trf__tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem 1.4rem}
+.trf-row{display:grid;grid-template-columns:200px 1fr 120px;align-items:center;gap:.5rem;font-size:.8rem}
+.trf-row__l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trf-row__b{height:9px;background:#eef1f5;border-radius:99px;overflow:hidden}
+.trf-row__b span{display:block;height:100%;border-radius:99px}
+.trf-row__v{text-align:right;color:var(--muted,#6b7785);white-space:nowrap}
+@media(max-width:900px){.trf__kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.trf__tipos{grid-template-columns:1fr}.trf-row{grid-template-columns:140px 1fr 100px}}

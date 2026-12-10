@@ -1231,7 +1231,45 @@
       <div class="ch-breakdown">
         <div class="ch-bd"><div class="ch-bd__t"><span class="ch-bd__ic" style="--bc:#176ac0">👥</span> Champions por estamento</div><div class="ch-bd__chips">${chips(countBy("estamento"), "#176ac0")}</div></div>
         <div class="ch-bd"><div class="ch-bd__t"><span class="ch-bd__ic" style="--bc:#0f8f83">🕑</span> Champions por jornada</div><div class="ch-bd__chips">${chips(countBy("turno"), k => jornadaColor(k))}</div></div>
-      </div>`;
+      </div>
+      ${transferenciaHTML(all, activos, enMes, u)}`;
+  }
+
+  // Transferencia: tiempo que los Champions dedican a llevar la buena práctica
+  // a los equipos (no cuenta reuniones de la red ni capacitaciones recibidas).
+  const CH_TRANSF = ["Capacitación dictada", "Intervención clínica / mejora", "Acompañamiento en terreno", "Difusión / sensibilización", "Intervención en entrega de turno", "Conversación", "Microcapacitación"];
+  const TRANSF_COL = { "Capacitación dictada": "#176ac0", "Intervención clínica / mejora": "#0f8f83", "Acompañamiento en terreno": "#37a04a", "Difusión / sensibilización": "#e0912f", "Intervención en entrega de turno": "#7a5cd0", "Conversación": "#e0526f", "Microcapacitación": "#12b5a5" };
+  const esTransf = e => CH_TRANSF.indexOf(e.tipo) >= 0;
+  function transferenciaHTML(all, activos, enMes, u) {
+    let minTot = 0, minPart = 0, minMes = 0; const porTipo = {}; const transfieren = new Set();
+    const activosIds = new Set(activos.map(c => c.id));
+    all.forEach(c => champEventos(c.id).forEach(e => {
+      const m = Math.round((e.horas || 0) * 60);
+      minPart += m;
+      if (!esTransf(e)) return;
+      minTot += m; if (enMes(e.fecha)) minMes += m;
+      porTipo[e.tipo] = (porTipo[e.tipo] || 0) + m;
+      if (activosIds.has(c.id)) transfieren.add(c.id);
+    }));
+    const fmtMin = m => fmtDur(m / 60);
+    const pcCh = activos.length ? Math.round(transfieren.size / activos.length * 100) : 0;
+    const pcTiempo = minPart ? Math.round(minTot / minPart * 100) : 0;
+    const prom = transfieren.size ? Math.round(minTot / transfieren.size) : 0;
+    const tipos = Object.keys(porTipo).sort((a, b) => porTipo[b] - porTipo[a]);
+    const max = tipos.length ? porTipo[tipos[0]] || 1 : 1;
+    const kpi = (val, lab, sub, color, bar) => `<div class="trf-kpi" style="--kc:${color}"><div class="trf-kpi__v">${val}</div><div class="trf-kpi__l">${lab}</div>${bar != null ? `<div class="trf-bar"><span style="width:${Math.min(100, bar)}%"></span></div>` : ""}<div class="trf-kpi__s">${sub}</div></div>`;
+    return `<div class="trf">
+      <div class="trf__head"><span class="ch-bd__ic" style="--bc:#7a5cd0">⏱️</span> <strong>Transferencia a los equipos</strong>
+        <span class="trf__hint" title="Tipos que cuentan: ${u.esc(CH_TRANSF.join(", "))}">Tiempo que los Champions dedican a enseñar y acompañar · no incluye reuniones de la red ni capacitaciones recibidas ⓘ</span></div>
+      <div class="trf__kpis">
+        ${kpi(minTot.toLocaleString("es-CL") + " min", "Minutos de transferencia", (minTot >= 60 ? "= " + fmtMin(minTot) + " · " : "acumulado · ") + minMes.toLocaleString("es-CL") + " min este mes", "#7a5cd0")}
+        ${kpi(pcCh + "%", "Champions que transfieren", transfieren.size + " de " + activos.length + " activos", pcCh >= 70 ? "#37a04a" : pcCh >= 40 ? "#e0912f" : "#e0526f", pcCh)}
+        ${kpi(pcTiempo + "%", "Del tiempo es transferencia", "de " + fmtMin(minPart) + " de participación total", "#176ac0", pcTiempo)}
+        ${kpi(fmtMin(prom), "Promedio por Champion", "entre los que transfieren", "#0f8f83")}
+      </div>
+      ${tipos.length ? `<div class="trf__tipos">${tipos.map(t => { const pc = minTot ? Math.round(porTipo[t] / minTot * 100) : 0; return `<div class="trf-row"><span class="trf-row__l">${u.esc(t)}</span><span class="trf-row__b"><span style="width:${Math.max(3, porTipo[t] / max * 100)}%;background:${TRANSF_COL[t] || "#8a97a8"}"></span></span><span class="trf-row__v">${fmtMin(porTipo[t])} · <b>${pc}%</b></span></div>`; }).join("")}</div>`
+        : `<div class="muted" style="padding:.4rem .2rem;font-size:.85rem">Aún no hay actividades de transferencia registradas (entrega de turno, microcapacitación, conversación, capacitación dictada…).</div>`}
+    </div>`;
   }
 
   // Evolución mensual de participaciones (12 meses) · bitácora vs convocatorias
