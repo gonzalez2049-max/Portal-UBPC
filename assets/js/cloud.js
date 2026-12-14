@@ -78,7 +78,15 @@
     opts = opts || {};
     const headers = Object.assign({ apikey: cfg.anonKey, "Content-Type": "application/json" }, opts.headers || {});
     if (useAuth && sess && sess.access_token) headers.Authorization = "Bearer " + sess.access_token;
-    return fetch(cfg.url + path, Object.assign({}, opts, { headers }));
+    try {
+      return await fetch(cfg.url + path, Object.assign({}, opts, { headers }));
+    } catch (e) {
+      // "Failed to fetch": el servidor no respondió (sin internet, red que bloquea
+      // Supabase o proyecto Supabase pausado por inactividad).
+      throw new Error(navigator.onLine === false
+        ? "Sin conexión a internet. Revisa tu red y vuelve a intentar."
+        : "No se pudo conectar con la nube (Supabase). Si el proyecto está pausado, entra a supabase.com y presiona «Restore project»; también revisa que la red no bloquee el sitio.");
+    }
   }
 
   async function signIn(mail, password) {
