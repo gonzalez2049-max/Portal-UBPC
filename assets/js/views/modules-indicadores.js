@@ -551,22 +551,23 @@
     return { recs, last, base, jornada, pctTec: icoPctTec(), n6: ult6.length, n12: ult12.length, sobre, gapMes, gapProm, acum, acumMeses, semProm, diasProm,
       pend: ev.pend, venc: ev.venc, pendientes, hA, audPendMes, audPend12, audHoras12: Math.round(audPend12 * hA), pilares: icoPilares(), umbralMag, c1, c2, c3, cumple, modalidad, nivel, verdict };
   }
+  // Fundamento corto: una idea por línea (se muestra como lista y se copia igual).
   function icoJustTexto(J) {
-    const u = ui();
     if (!J) return "";
-    const per = icoPeriodoLabel(J.last.periodo);
-    let t = `La coordinación de la UBPC tiene a cargo ${J.pilares} pilares/programas (entre ellos, el programa RNAO/BPSO), sostenidos por una sola enfermera. `
-      + `Del total de la jornada (${J.jornada} h/mes), el ${J.pctTec}% (${J.base} h) corresponde a trabajo técnico y el ${100 - J.pctTec}% a coordinación. `
-      + `En los últimos ${J.n6} meses, el trabajo técnico superó las horas técnicas disponibles en ${J.sobre} de ellos. `
-      + `En promedio quedan ${J.gapProm} horas mensuales sin cubrir (≈ ${J.semProm} horas semanales)`
-      + (J.acum > 0 ? `, acumulando ${J.acum} horas en los últimos ${J.n12} meses, equivalentes a ${String(J.acumMeses).replace(".", ",")} meses de trabajo de una enfermera a jornada completa` : "") + ". ";
-    if (J.audPend12 > 0) t += `Por falta de tiempo, quedaron sin realizar ${J.audPend12} medición(es) RNAO/BPSO por unidad en los últimos ${J.n12} meses (${J.audHoras12} horas de trabajo a ${String(J.hA).replace(".", ",")} h cada una), lo que afecta el seguimiento de la implementación de las guías. `;
-    if (J.pendientes > 0) t += `Además, a la fecha hay ${J.pend} solicitud(es) técnica(s) pendiente(s) y ${J.venc} compromiso(s) vencido(s). `;
-    t += J.cumple >= 2
-      ? `Por lo anterior, se solicita la incorporación de ${J.modalidad.replace(/<[^>]+>/g, "")}, para asegurar la continuidad técnica, el seguimiento de las unidades y el cumplimiento de los programas de la UBPC (cálculo a ${per}).`
-      : `Se mantendrá el monitoreo mensual para evaluar si la sobrecarga se sostiene (cálculo a ${per}).`;
-    return t;
+    const L = [];
+    L.push(`La UBPC tiene ${J.pilares} pilares/programas a cargo de una sola enfermera, que dispone de ${J.base} h al mes para trabajo técnico (${J.pctTec}% de su jornada; el resto es coordinación).`);
+    L.push(`En ${J.sobre} de los últimos ${J.n6} meses el trabajo técnico superó ese tiempo${J.gapProm ? `, faltando en promedio ${J.gapProm} h al mes` : ""}.`);
+    const pend = [];
+    if (J.audPend12) pend.push(`${J.audPend12} medición(es) RNAO/BPSO`);
+    if (J.pend) pend.push(`${J.pend} solicitud(es) técnica(s)`);
+    if (J.venc) pend.push(`${J.venc} compromiso(s) vencido(s)`);
+    if (pend.length) L.push(`Por falta de tiempo quedaron pendientes: ${pend.join(", ")}.`);
+    L.push(J.cumple >= 2 ? "Por lo tanto, se justifica la incorporación de un/a Referente Técnico."
+      : J.cumple === 1 ? "Por ahora no se justifica un/a Referente Técnico; se mantendrá el monitoreo mensual."
+      : "No se justifica un/a Referente Técnico.");
+    return L.join("\n");
   }
+
   // Vista en 2 columnas: izquierda "tu tiempo vs. el trabajo" (barras), derecha la decisión.
   function icoJustHTML(J) {
     const u = ui();
@@ -583,7 +584,6 @@
         ${it(J.c2, `Faltan ${J.gapProm} h al mes`)}
         ${it(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}
       </ul>
-      ${si && J.semProm ? `<div class="icx-dec__r">Pedir <b>${J.semProm} h semanales</b> protegidas</div>` : ""}
       <button class="btn btn--ghost btn--sm" id="ico-copy" title="Copia el texto de justificación para el oficio">📋 Copiar texto para oficio</button>
       <p id="ico-just-txt" hidden>${u.esc(icoJustTexto(J))}</p>
     </div>`;
@@ -789,7 +789,6 @@
         <div class="icr-dec__a" style="color:${jcol}">${J.cumple >= 2 ? "SÍ" : J.cumple === 1 ? "AÚN NO" : "NO"}</div>
         <div class="icr-dec__s">${J.cumple} de 3 criterios</div>
         <ul>${it(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}${it(J.c2, `Faltan ${J.gapProm} h al mes (prom.)`)}${it(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}</ul>
-        ${J.cumple >= 2 && J.semProm ? `<div class="icr-dec__r">Pedir <b>${J.semProm} h semanales</b> protegidas</div>` : ""}
       </div>` : "";
     return `<div class="icr">
       <div class="icr__head">
@@ -806,7 +805,7 @@
 
       ${tabla ? `<div class="icr-h">2. Evolución de los últimos meses</div>${tabla}` : ""}
 
-      ${J ? `<div class="icr-h">3. Fundamento</div><p class="icr-p">${u.esc(icoJustTexto(J))}</p>` : ""}
+      ${J ? `<div class="icr-h">3. Fundamento</div><p class="icr-p" style="white-space:pre-line">${u.esc(icoJustTexto(J))}</p>` : ""}
 
       <div class="icr-h">${J ? 4 : 3}. Observaciones y recomendaciones</div>
       <div class="icr-obs">${nota ? `<p>${u.esc(nota).replace(/\r?\n/g, "<br>")}</p>` : ""}${Array.from({ length: nota ? 3 : 6 }).map(() => '<div class="icr-obs__l"></div>').join("")}</div>

@@ -105,7 +105,7 @@
     .rico-jor{font-size:9pt;color:#5a6b84;margin-top:4pt}
     .rico-q{font-size:9pt;font-weight:700;color:#40536f} .rico-a{font-family:'Georgia',serif;font-size:22pt;font-weight:700}
     .rico-s{font-size:8.5pt;color:#5a6b84} .rico-it{font-size:9pt;text-align:left;border-top:1px solid #eef2f5;padding:2pt 0}
-    .rico-r{font-size:9pt;background:#fbe6ea;padding:3pt;margin-top:3pt} .rico-p{font-size:10pt;text-align:justify}
+    .rico-ul{margin:2pt 0 4pt 14pt;padding:0;font-size:10pt} .rico-ul li{margin:2pt 0}
     .rcg-ana__b{min-height:0;height:auto;line-height:1.35} .rcg-ana__b ul,.rcg-ana__b ol{margin:2pt 0 2pt 14pt;padding:0} .rcg-ana__b li{margin:1pt 0}
   </style>`;
   // Convierte las variables CSS (chips y colores de estado) a colores concretos,
@@ -829,7 +829,7 @@
         <div class="rico-a" style="color:${jcol}">${J.cumple >= 2 ? "SÍ" : J.cumple === 1 ? "AÚN NO" : "NO"}</div>
         <div class="rico-s">${J.cumple} de 3 criterios</div>
         ${it(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}${it(J.c2, `Faltan ${J.gapProm} h al mes (prom.)`)}${it(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}
-        ${J.cumple >= 2 && J.semProm ? `<div class="rico-r">Pedir <b>${J.semProm} h semanales</b> protegidas</div>` : ""}` : "";
+` : "";
     const ult = recs.slice(-6);
     const rows = ult.map(r => { const d = api.decision(r); return [esc(api.periodoLabel(r.periodo)), d.demanda + " h", d.base + " h",
       `<strong style="color:${d.falta ? "#c62f3b" : "#2f8a3e"}">${d.falta ? "Faltan " + d.falta + " h" : "Sobran " + d.sobra + " h"}</strong>`, `<strong style="color:${HEX[d.nivel]}">${d.pct}%</strong>`]; });
@@ -837,7 +837,7 @@
       <table class="rico-grid"><tbody><tr><td class="rico-box">${barras}</td><td class="rico-dec" style="border-top-color:${jcol}">${dec}</td></tr></tbody></table>
       <h3 class="rcg-h">2. Evolución de los últimos meses</h3>
       ${table(["Mes", "Trabajo técnico", "Horas técnicas", "Diferencia", "% del tiempo técnico"], rows, ["l", "c", "c", "c", "c"])}
-      ${J ? `<h3 class="rcg-h">3. Fundamento</h3><p class="rico-p">${esc(api.justTexto(J))}</p>` : ""}
+      ${J ? `<h3 class="rcg-h">3. Fundamento</h3><ul class="rico-ul">${api.justTexto(J).split("\n").map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       <p class="rcg-nota">Cálculo: trabajo técnico del mes ÷ horas técnicas (${D.pctTec}% de la jornada; el resto es coordinación) × 100.</p>`;
     return {
       titulo: "Índice de Capacidad Operativa UBPC", periodo: perL, body, obsTitulo: (J ? "4" : "3") + ". Observaciones y recomendaciones",
