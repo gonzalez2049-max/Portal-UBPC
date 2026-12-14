@@ -810,9 +810,9 @@
       *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       html,body{margin:0}
       body{font-family:'Nunito Sans',system-ui,Arial,sans-serif;color:#22303a}
-      .sheet{padding:14mm}
+      .sheet{padding:0 14mm}
       ${ICR_CSS}
-    </style></head><body><div class="sheet">${informeICOInner()}</div></body></html>`);
+    </style></head><body>${u.printPaged(`<div class="sheet">${informeICOInner()}</div>`, 14)}</body></html>`);
     w.document.close();
     const go = () => { try { w.focus(); w.print(); } catch (e) {} };
     if (w.document.fonts && w.document.fonts.ready) { w.document.fonts.ready.then(() => setTimeout(go, 150)); setTimeout(go, 1400); }
@@ -1519,13 +1519,13 @@
     const u = ui(); const w = window.open("", "_blank");
     if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fichas técnicas · Indicadores UBPC</title><style>
-      @page{size:A4;margin:14mm} *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact} body{font-family:Arial,system-ui,sans-serif;color:#22303a;font-size:11px}
+      @page{size:A4;margin:0} *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact} body{margin:0;padding:0 14mm;font-family:Arial,system-ui,sans-serif;color:#22303a;font-size:11px}
       .fp{break-after:page;page-break-after:always} .fp:last-child{break-after:auto}
       .fp-h{border-bottom:3px solid #0f8f83;padding-bottom:6px;margin-bottom:8px} .fp-eb{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#0f8f83;font-weight:800}
       h2{margin:3px 0;font-size:16px;color:#0d5044} .fp-m{color:#5a6b84;font-size:10px}
       .fp-t{width:100%;border-collapse:collapse} .fp-t th{width:30%;text-align:left;background:#eef6f4;padding:5px 7px;border:1px solid #d6e6e1;vertical-align:top}
       .fp-t td{padding:5px 7px;border:1px solid #d6e6e1;vertical-align:top} .fp-t ol{margin:0;padding-left:16px} .fp-p{color:#c86a1f;font-style:italic}
-    </style></head><body>${list.map(fichaHTMLPrint).join("")}</body></html>`);
+    </style></head><body>${u.printPaged(list.map(fichaHTMLPrint).join(""))}</body></html>`);
     w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
   }
   // Ficha técnica (consulta) desde cualquier indicador
@@ -1614,7 +1614,7 @@
         <td class="c"><span class="b b-${k}">${SEM[k].l}</span></td><td class="c">${t.d == null ? "—" : u.esc(t.txt) + (t.fav == null ? "" : t.fav ? " ▲" : " ▼")}</td></tr>`; }).join("");
     const con = conectados().filter(c => !c.oficial);
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de indicadores · UBPC</title><style>
-      @page{size:A4;margin:14mm} *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact} body{font-family:Arial,system-ui,sans-serif;color:#22303a;font-size:11px}
+      @page{size:A4;margin:0} *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact} body{margin:0;padding:0 14mm;font-family:Arial,system-ui,sans-serif;color:#22303a;font-size:11px}
       h1{font-size:18px;color:#0d5044;margin:0} h2{font-size:13px;color:#0f8f83;border-bottom:2px solid #cfe8e1;padding-bottom:3px;margin:14px 0 6px}
       .eb{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#0f8f83;font-weight:800} .m{color:#5a6b84;font-size:10px;margin-top:2px}
       table{width:100%;border-collapse:collapse} th{background:#0f8f83;color:#fff;padding:5px;font-size:10px;text-align:left} td{padding:4px 5px;border-bottom:1px solid #e2e9f0;vertical-align:top} .c{text-align:center;white-space:nowrap}
@@ -1622,7 +1622,7 @@
       .ana div{margin:3px 0} ol{margin:0;padding-left:16px} li{margin:3px 0} .k{display:flex;gap:8px;margin:8px 0} .k div{flex:1;border:1px solid #d6e6e1;border-radius:8px;padding:6px;text-align:center} .k b{display:block;font-size:16px}
       .fp{break-before:page} .fp-t{width:100%;border-collapse:collapse} .fp-t th{width:30%;background:#eef6f4;color:#22303a;border:1px solid #d6e6e1} .fp-t td{border:1px solid #d6e6e1} .fp-p{color:#c86a1f;font-style:italic} .fp-eb{font-size:9px;color:#0f8f83;font-weight:800;text-transform:uppercase} .fp h2{border:0}
       .firm{display:flex;gap:40px;margin-top:30px} .firm div{flex:1;text-align:center;border-top:1px solid #22303a;padding-top:4px;font-size:10px}
-    </style></head><body>
+    </style></head><body>${u.printPaged(`
       <div class="eb">Unidad de Buenas Prácticas Clínicas · HUAP</div><h1>Informe de indicadores UBPC</h1>
       <div class="m">Período: <b>${u.esc(cfg.per || "último disponible")}</b> · Programa: <b>${u.esc(cfg.prog || "Todos")}</b> · Unidad: <b>${u.esc(cfg.un || "Institucional")}</b> · Emitido ${u.fechaCL(new Date())}</div>
       <div class="k"><div><b>${list.length}</b>Indicadores</div><div><b style="color:#1f7d48">${A.verdes.length}</b>En meta</div><div><b style="color:#a5620f">${A.amar.length}</b>En seguimiento</div><div><b style="color:#b02a3a">${A.rojos.length}</b>Intervención</div><div><b>${A.sinMed.length}</b>Sin medición</div></div>
@@ -1632,7 +1632,7 @@
       ${cfg.sec.acc ? `<h2>Acciones de mejora</h2>${A.acciones.length ? `<ol>${A.acciones.map(a => `<li><b>${u.esc(a.t)}.</b> ${u.esc(a.d)}</li>`).join("")}</ol>` : "<p>Sin acciones prioritarias con los datos actuales.</p>"}` : ""}
       ${cfg.sec.con && con.length ? `<h2>Indicadores conectados (desde otros módulos)</h2><table><thead><tr><th>Indicador</th><th>Resultado</th><th>Período</th><th>Meta</th><th>Fuente · actualización</th></tr></thead><tbody>${con.map(c => `<tr><td>${u.esc(c.nombre)}</td><td class="c">${c.valor == null ? "—" : String(c.valor).replace(".", ",") + "%"}</td><td class="c">${u.esc(c.periodo || "")}</td><td class="c">${c.meta == null ? "Sin meta" : c.meta + "%"}</td><td>${u.esc(c.fuente)} · ${fmtFecha(c.fecha)}</td></tr>`).join("")}</tbody></table>` : ""}
       <div class="firm"><div>${u.esc(me ? me.nombre : "Coordinador/a UBPC")}<br>Coordinador/a UBPC</div><div>Subdirección de Gestión del Cuidado</div></div>
-      ${cfg.sec.fic ? list.map(i => `<div class="fp">${fichaHTMLPrint(i)}</div>`).join("") : ""}
+      ${cfg.sec.fic ? list.map(i => `<div class="fp">${fichaHTMLPrint(i)}</div>`).join("") : ""}`)}
     </body></html>`);
     w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
   }

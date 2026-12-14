@@ -1121,15 +1121,15 @@
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe NT 234</title><style>
       @font-face{font-family:'Fraunces';src:url('${fr}') format('woff2');font-weight:100 900;font-display:swap}
       @font-face{font-family:'Nunito Sans';src:url('${ns}') format('woff2');font-weight:200 900;font-display:swap}
-      @page{size:A4;margin:12mm 14mm 12mm}
+      @page{size:A4;margin:0}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      html,body{margin:0}
+      html,body{margin:0} body{padding:0 14mm}
       body{font-family:'Nunito Sans',system-ui,Arial,sans-serif;color:#22303a}
       .sheet{padding:0;text-align:center}
       .no-print{display:none!important}
       .nt-inf__obs-box:empty{display:none}
       ${NT_INF_CSS}
-    </style></head><body><div class="sheet">${inner}</div></body></html>`);
+    </style></head><body>${u.printPaged(`<div class="sheet">${inner}</div>`)}</body></html>`);
     w.document.close();
     const go = () => { try { w.focus(); w.print(); } catch (e) {} };
     if (w.document.fonts && w.document.fonts.ready) { w.document.fonts.ready.then(() => setTimeout(go, 150)); setTimeout(go, 1400); }

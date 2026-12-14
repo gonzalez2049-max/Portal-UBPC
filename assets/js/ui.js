@@ -248,6 +248,13 @@
     download(filename.replace(/\.\w+$/, "") + ".csv", csv, "text/csv;charset=utf-8");
   }
   function printSection() { window.print(); }
+  // Envuelve el contenido de una ventana de impresión para usar @page margin:0
+  // (sin fecha, título, URL ni nº de página del navegador) y aun así tener
+  // margen arriba/abajo en TODAS las hojas: thead/tfoot vacíos que se repiten.
+  function printPaged(html, mm) {
+    const sp = `<tr><td style="height:${mm || 12}mm;padding:0;border:0;background:none"></td></tr>`;
+    return `<table style="width:100%;border-collapse:collapse;border:0;margin:0"><thead>${sp}</thead><tfoot>${sp}</tfoot><tbody><tr><td style="padding:0;border:0;background:none;text-align:inherit">${html}</td></tr></tbody></table>`;
+  }
 
   // Exporta una tabla a Excel (.xls que abre en Excel con formato)
   function exportExcel(filename, rows, headers, title) {
@@ -278,6 +285,6 @@
   window.UBPC.ui = {
     fechaCL, fechaHoraCL, isoDay, hoyISO, diasHasta,
     esc, initials, estadoBadge, empty, toast, modal, closeModal,
-    confirmDelete, formHTML, readForm, download, exportCSV, exportExcel, exportWord, printSection
+    confirmDelete, formHTML, readForm, download, exportCSV, exportExcel, exportWord, printSection, printPaged
   };
 })();

@@ -915,7 +915,16 @@
     if (rep.querySelector(".rcg-blk")) {
       document.body.classList.remove("rep-fitting"); rep.style.width = ""; rep.style.maxWidth = "";
       document.body.classList.add("rep-multi");
-      if (!document.getElementById("rep-multi-page")) { const st = document.createElement("style"); st.id = "rep-multi-page"; st.textContent = "@page{size:A4;margin:12mm 0}"; document.head.appendChild(st); }
+      // Margen de página 0 (así el navegador NO imprime fecha, URL ni nº de
+      // página). El margen superior/inferior de cada hoja lo dan un thead y un
+      // tfoot vacíos, que el navegador repite en todas las páginas.
+      if (!rep.querySelector(":scope > .rep-pg")) {
+        const t = document.createElement("table"); t.className = "rep-pg";
+        t.innerHTML = '<thead><tr><td class="rep-pg__sp"></td></tr></thead><tbody><tr><td class="rep-pg__c"></td></tr></tbody><tfoot><tr><td class="rep-pg__sp"></td></tr></tfoot>';
+        const c = t.querySelector(".rep-pg__c");
+        while (rep.firstChild) c.appendChild(rep.firstChild);
+        rep.appendChild(t);
+      }
       return;
     }
     const natH = rep.scrollHeight;             // alto real con estilos compactos
@@ -927,7 +936,8 @@
     if (!rep) return;
     rep.style.zoom = ""; rep.style.width = ""; rep.style.maxWidth = "";
     document.body.classList.remove("rep-fitting", "rep-multi");
-    const st = document.getElementById("rep-multi-page"); if (st) st.remove();
+    const t = rep.querySelector(":scope > .rep-pg");
+    if (t) { const c = t.querySelector(".rep-pg__c"); while (c.firstChild) rep.insertBefore(c.firstChild, t); t.remove(); }
   }
   window.addEventListener("beforeprint", fitRepForPrint);
   window.addEventListener("afterprint", resetRepAfterPrint);

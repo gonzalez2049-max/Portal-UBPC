@@ -3130,3 +3130,4 @@ body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d;
 
 @media print{body.rep-multi .app__main{padding:0 14mm !important}}
 @media print{body.rep-multi,body.rep-multi .app,body.rep-multi .app__main,body.rep-multi .app__content{background:#fff !important;background-image:none !important}body.rep-multi::before,body.rep-multi::after,body.rep-multi .app::before,body.rep-multi .app::after{display:none !important}.rcg-ana__b:empty:before{content:''}}
+.rep-pg{width:100%;border-collapse:collapse;border:none}.rep-pg>*>tr>td{padding:0;border:none}.rep-pg__sp{height:11mm}
