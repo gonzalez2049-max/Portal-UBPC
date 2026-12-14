@@ -567,43 +567,43 @@
       : `Se mantendrá el monitoreo mensual para evaluar si la sobrecarga se sostiene (cálculo a ${per}).`;
     return t;
   }
-  // Vista simple y uniforme: 1 respuesta, 3 números del mismo tamaño, 1 barra.
+  // Vista en 2 columnas: izquierda "tu tiempo vs. el trabajo" (barras), derecha la decisión.
   function icoJustHTML(J) {
     const u = ui();
     if (!J) return "";
     const col = DEC_COLOR[J.nivel];
-    const chip = (ok, t) => `<span class="icv-chip ${ok ? "is-ok" : ""}">${ok ? "✔" : "○"} ${t}</span>`;
-    return `<div class="icv-card" style="--ic:${col}">
-      <div class="icv-title">${DEC_EMOJI[J.nivel]} ${J.cumple >= 2 ? "Sí se justifica un/a Referente Técnico" : J.cumple === 1 ? "Aún no se justifica un/a Referente Técnico" : "No se justifica un/a Referente Técnico"} <span class="icv-score">${J.cumple} de 3 criterios</span></div>
-      <div class="icv-chips">
-        ${chip(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}
-        ${chip(J.c2, `Faltan ${J.gapProm} h al mes en promedio`)}
-        ${chip(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}
-      </div>
-      ${J.cumple >= 2 && J.modalidad ? `<div class="icv-line">📌 Recomendación: ${J.modalidad}.</div>` : ""}
-      <details class="icv-txt"><summary>📝 Ver texto para el oficio</summary>
-        <p id="ico-just-txt">${u.esc(icoJustTexto(J))}</p>
-        <button class="btn btn--ghost btn--sm" id="ico-copy">📋 Copiar texto</button></details>
+    const si = J.cumple >= 2;
+    const it = (ok, t) => `<li class="${ok ? "is-ok" : ""}"><span>${ok ? "✔" : "—"}</span>${t}</li>`;
+    return `<div class="icx-dec" style="--ic:${col}">
+      <div class="icx-dec__q">¿Se justifica un/a Referente Técnico?</div>
+      <div class="icx-dec__a">${si ? "SÍ" : J.cumple === 1 ? "AÚN NO" : "NO"}</div>
+      <div class="icx-dec__s">${J.cumple} de 3 criterios</div>
+      <ul class="icx-dec__l">
+        ${it(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}
+        ${it(J.c2, `Faltan ${J.gapProm} h al mes`)}
+        ${it(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}
+      </ul>
+      ${si && J.semProm ? `<div class="icx-dec__r">Pedir <b>${J.semProm} h semanales</b> protegidas</div>` : ""}
+      <button class="btn btn--ghost btn--sm" id="ico-copy" title="Copia el texto de justificación para el oficio">📋 Copiar texto para oficio</button>
+      <p id="ico-just-txt" hidden>${u.esc(icoJustTexto(J))}</p>
     </div>`;
   }
 
-  function icoHeroHTML(last, prev) {
+  function icoHeroHTML(last) {
     const u = ui();
     const D = icoDecision(last);
     const col = DEC_COLOR[D.nivel];
-    const Pp = prev ? icoDecision(prev) : null;
-    const max = Math.max(D.demanda, D.base) * 1.05 || 1;
-    const title = D.falta ? `Este mes te faltaron ${D.falta} horas` : `Este mes te sobraron ${D.sobra} horas`;
-    const tile = (lab, val, sub, c) => `<div class="icv-tile"><span>${lab}</span><b${c ? ` style="color:${c}"` : ""}>${val}</b><em>${sub}</em></div>`;
-    return `<div class="icv-card" style="--ic:${col}">
-      <div class="icv-title">${DEC_EMOJI[D.nivel]} ${title} <span class="icv-score">${u.esc(icoPeriodoLabel(last.periodo))}</span></div>
-      <div class="icv-tiles">
-        ${tile("Tiempo técnico disponible", D.base + " h", `${D.pctTec}% de tu jornada de ${D.jornada} h`)}
-        ${tile("Trabajo técnico realizado", D.demanda + " h", Pp ? `${D.demanda - Pp.demanda >= 0 ? "+" : ""}${D.demanda - Pp.demanda} h vs ${icoPeriodoLabel(prev.periodo)}` : "Suma de actividades del mes")}
-        ${tile(D.falta ? "Horas que faltan" : "Horas de holgura", (D.falta || D.sobra) + " h", D.falta ? `≈ ${D.semF} h por semana` : "Tu tiempo alcanza", col)}
-      </div>
-      <div class="icv-bar"><div class="icv-bar__f" style="width:${Math.min(100, D.demanda / max * 100)}%"></div><div class="icv-bar__m" style="left:${D.base / max * 100}%"></div></div>
-      <div class="icv-line">Ocupaste el <b style="color:${col}">${D.pct}%</b> de tu tiempo técnico. El otro ${100 - D.pctTec}% de la jornada (${D.coord} h) es coordinación.</div>
+    const max = Math.max(D.demanda, D.base) || 1;
+    const wCap = D.base / max * 100, wDem = D.demanda / max * 100;
+    const okPart = Math.min(D.demanda, D.base) / max * 100, overPart = Math.max(0, D.demanda - D.base) / max * 100;
+    return `<div class="icx-time" style="--ic:${col}">
+      <div class="icx-time__h">Tu tiempo técnico en ${u.esc(icoPeriodoLabel(last.periodo))}</div>
+      <div class="icx-row"><span class="icx-row__l">Tienes</span>
+        <div class="icx-row__t"><div class="icx-b icx-b--cap" style="width:${wCap}%">${D.base} h</div></div></div>
+      <div class="icx-row"><span class="icx-row__l">Trabajo</span>
+        <div class="icx-row__t"><div class="icx-b icx-b--ok" style="width:${okPart}%">${D.demanda} h</div>${overPart ? `<div class="icx-b icx-b--over" style="width:${overPart}%">+${D.falta} h</div>` : ""}</div></div>
+      <div class="icx-time__res">${D.falta ? `Faltan <b>${D.falta} h</b> este mes` : `Sobran <b>${D.sobra} h</b> este mes`}<span>${D.pct}% de tu tiempo técnico</span></div>
+      <div class="icx-time__f">Jornada ${D.jornada} h = <b>${D.base} h técnicas (${D.pctTec}%)</b> + ${D.coord} h coordinación (${100 - D.pctTec}%)</div>
     </div>`;
   }
 
@@ -893,8 +893,7 @@
     }).join("");
 
     box.innerHTML = `<div class="ico-data__head"><h4 class="ico-sec-title">📊 Resultado del mes</h4>${addBtn}</div>
-      ${icoHeroHTML(last, prev)}
-      ${icoJustHTML(icoJustificacion())}
+      <div class="icx">${icoHeroHTML(last)}${icoJustHTML(icoJustificacion())}</div>
 
       <details class="ico-mas">
         <summary class="ico-mas__sum">📈 Ver detalle: cálculo, evolución, evidencia y recomendación</summary>
