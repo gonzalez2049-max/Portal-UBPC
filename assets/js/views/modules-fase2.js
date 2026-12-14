@@ -137,7 +137,7 @@
   function generadorTab(box, famInicial) {
     const u = ui();
     const fam0 = famInicial || box.dataset.genFam || "documentos";
-    const famOpts = GEN_FAMILIAS.map(f => `<option value="${f.key}" ${f.key === fam0 ? "selected" : ""}>${u.esc(f.label)}</option>`).join("");
+    const otrosOpts = GEN_FAMILIAS.filter(f => !GEN_RAPIDOS.some(r => r.key === f.key)).map(f => `<option value="${f.key}" ${f.key === fam0 ? "selected" : ""}>${u.esc(f.label)}</option>`).join("");
     // Recordatorio del mes: cuántos materiales educativos se han registrado
     const now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
     const MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][now.getMonth()];
@@ -153,10 +153,11 @@
       <div class="card" style="border-left:5px solid var(--morado);margin-bottom:1rem">
         <h3 class="card__title">🔢 Generar código interno</h3>
         <p class="card__hint">Para documentos y materiales trabajados <strong>fuera del portal</strong>. El correlativo es el mismo del portal, así no se repiten códigos.</p>
-        <div class="gen-rap">${GEN_RAPIDOS.map(r => `<button type="button" class="gen-rap__b ${r.key === fam0 ? "is-on" : ""}" data-genfam="${r.key}" style="--gc:${r.c}"><span>${r.ic}</span>${u.esc(r.l)}</button>`).join("")}</div>
+        <div class="gen-rap__t">¿Qué vas a registrar?</div>
+        <div class="gen-rap">${GEN_RAPIDOS.map(r => `<button type="button" class="gen-rap__b ${r.key === fam0 ? "is-on" : ""}" data-genfam="${r.key}" style="--gc:${r.c}"><span>${r.ic}</span>${u.esc(r.l)}</button>`).join("")}
+          <select class="gen-rap__otros" id="gen-otros" title="Otros registros"><option value="">➕ Otros…</option>${otrosOpts}</select>
+          <input type="hidden" id="gen-fam" value="${fam0}"></div>
         <div class="form-grid">
-          <div class="field"><label for="gen-fam">Familia / tipo de registro</label>
-            <select id="gen-fam" class="select">${famOpts}</select></div>
           <div class="field"><label for="gen-tipo" id="gen-tipo-l">Tipo de documento</label>
             <select id="gen-tipo" class="select"></select></div>
           <div class="field"><label for="gen-fecha">Fecha de elaboración</label>
@@ -195,10 +196,12 @@
       box.querySelector("#gen-nombre").placeholder = edu ? "Ej: Infografía prevención de caídas" : "Ej: Protocolo de manejo de accesos vasculares";
       box.querySelectorAll(".gen-edu").forEach(f => f.style.display = edu ? "" : "none");
       box.querySelectorAll(".gen-rap__b").forEach(b => b.classList.toggle("is-on", b.dataset.genfam === famSel.value));
+      const ot = box.querySelector("#gen-otros"), esOtro = !GEN_RAPIDOS.some(r => r.key === famSel.value);
+      ot.value = esOtro ? famSel.value : ""; ot.classList.toggle("is-on", esOtro);
       const code = S().peekCode(famSel.value);
       prevEl.innerHTML = `Próximo código disponible: <span class="gen-code">${u.esc(code || "—")}</span>`;
     };
-    famSel.onchange = paintFam;
+    box.querySelector("#gen-otros").onchange = (e) => { if (e.target.value) { famSel.value = e.target.value; paintFam(); box.querySelector("#gen-nombre").focus(); } else paintFam(); };
     box.querySelectorAll("[data-genfam]").forEach(b => b.onclick = () => {
       famSel.value = b.dataset.genfam; paintFam();
       if (b.closest(".gen-rec")) box.querySelector(".card").scrollIntoView({ behavior: "smooth", block: "start" });
