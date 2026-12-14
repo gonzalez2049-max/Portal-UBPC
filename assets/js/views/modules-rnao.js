@@ -1703,5 +1703,11 @@
   Object.assign(U.coord.binders, { m3: m3Bind });
   // Módulo de Plan de Intervención reutilizable (Coordinador y Referente).
   U.rnaoPlanes = { mount: planesTab };
-  U.rnaoChamp = { stats: (id) => champStats(id) };
+  // Actividades de transferencia (todas las de los Champions, sin duplicar con convocatorias)
+  function transferEventos() {
+    const out = [];
+    S().all("redChampion").forEach(c => champEventos(c.id).forEach(e => { if (esTransf(e)) out.push({ fecha: e.fecha, tipo: e.tipo, minutos: Math.round((e.horas || 0) * 60) }); }));
+    return out;
+  }
+  U.rnaoChamp = { stats: (id) => champStats(id), transferEventos, tiposTransferencia: CH_TRANSF };
 })();

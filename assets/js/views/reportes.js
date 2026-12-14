@@ -80,6 +80,22 @@
     .rep-firma td{border:none} .rep-firma__box{width:260px;text-align:center}
     .rep-firma__line{border-top:1px solid #17263d;padding-top:3pt;font-weight:600}
     .rep-concl{border:1px solid #cdd9e5;padding:7pt 9pt;font-size:10.5pt;min-height:50pt}
+    .rcg-h{text-align:left;border-bottom:2px solid #dbe6f2;padding-bottom:2pt}
+    .rcg-kpis{width:100%;border-collapse:separate;border-spacing:6pt 0;margin:4pt 0 8pt}
+    .rcg-kpi{border:1px solid #cdd9e5;border-top:4px solid #0f8f83;padding:6pt;text-align:center;vertical-align:top;width:25%}
+    .rcg-kpi__v{font-family:'Georgia',serif;font-size:18pt;font-weight:700}
+    .rcg-kpi__l{font-size:9.5pt;font-weight:700} .rcg-kpi__d{font-size:8.5pt}
+    .rcg-blk{width:100%;border-collapse:collapse;margin:0 0 8pt;font-size:10pt}
+    .rcg-blk th{color:#fff;text-align:left;padding:4pt 7pt;font-size:11pt}
+    .rcg-blk td{border-bottom:1px solid #e3e9ef;padding:3pt 6pt;vertical-align:middle}
+    .rcg-sub td{font-size:8pt;color:#5a6b84;text-transform:uppercase;background:#f4f7fa}
+    .rcg-ind{width:46%} .rcg-val{width:16%;text-align:center;font-size:12pt;font-weight:700} .rcg-cmp{width:20%;text-align:center} .rcg-spk{width:18%;text-align:center}
+    .rcg-src{font-size:8pt;color:#6b7a90;font-weight:400}
+    .rcg-sin{font-size:9pt;font-style:italic;color:#8a97a8;font-weight:600}
+    .rcg-d{font-size:8.5pt;font-weight:700} .rcg-d--up{color:#2f8a3e} .rcg-d--down{color:#c62f3b} .rcg-d--eq{color:#5a6b84}
+    .rcg-ana{width:100%;border-collapse:separate;border-spacing:6pt} .rcg-ana td{width:50%;vertical-align:top}
+    .rcg-ana__t{font-weight:700;color:#0d5044;font-size:10pt;margin-bottom:2pt}
+    .rcg-nota{font-size:8pt;color:#6b7a90;margin-top:6pt}
   </style>`;
   // Convierte las variables CSS (chips y colores de estado) a colores concretos,
   // porque Word no soporta var() ni custom properties.
@@ -203,32 +219,172 @@
     };
   }
 
-  function repConsolidado() {
-    const evals = S().all("evaluacionesRNAO");
-    const gl = evals.map(CS().globalCumplimiento).filter(v => v != null);
-    const rnao = gl.length ? Math.round(gl.reduce((a, b) => a + b, 0) / gl.length) : null;
-    const nt = S().all("nt234");
-    const ntG = nt.length ? Math.round(nt.reduce((a, b) => a + (Number(b.porcentaje) || 0), 0) / nt.length) : null;
-    const cap = S().all("actividades").reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0);
-    const cols = S().all("colaboraciones").length;
-    const proc = S().all("apoyoMejora").filter(a => !/finaliz/i.test(a.estado || "")).length;
-    const docs = S().all("documentos").filter(d => /vigente/i.test(d.estado || "")).length;
-    const per = periodoActual();
-    const rows = [
-      ["Programa RNAO", "Cumplimiento institucional", pctFmt(rnao)],
-      ["Norma Técnica 234", "Cumplimiento por unidad (promedio)", pctFmt(ntG)],
-      ["Fortalecimiento", "Personas capacitadas", cap],
-      ["Apoyo y mejora", "Procesos activos", proc],
-      ["Gestión documental", "Documentos vigentes", docs],
-      ["Red de colaboración", "Colaboraciones registradas", cols]
-    ];
+  /* ---------- Reporte Consolidado de Gestión UBPC ----------
+     Período seleccionable (mensual, trimestral, semestral, anual). Todo se
+     calcula desde los módulos existentes, sin crear ni modificar registros.
+     null = "Sin información" (no hay fuente o no hubo medición); 0 = cero real. */
+  const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const PER_TIPOS = { mes: { n: 1, l: "Mensual" }, trim: { n: 3, l: "Trimestral" }, sem: { n: 6, l: "Semestral" }, anio: { n: 12, l: "Anual" } };
+  const ymIdx = v => { const m = /^(\d{4})-(\d{2})/.exec(String(v || "")); return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null; };
+  function perDe(tipo, start) { const n = PER_TIPOS[tipo].n; return { tipo, n, start, end: start + n }; }
+  function perActual(tipo) { const d = new Date(); const n = PER_TIPOS[tipo].n; const i = d.getFullYear() * 12 + d.getMonth(); return perDe(tipo, i - (d.getMonth() % n)); }
+  const perPrev = (p, k) => perDe(p.tipo, p.start - p.n * (k == null ? 1 : k));
+  function perLabel(p) {
+    const y = Math.floor(p.start / 12), m = p.start % 12;
+    if (p.tipo === "mes") return MESES[m] + " " + y;
+    if (p.tipo === "trim") return (m / 3 + 1) + "° trimestre " + y;
+    if (p.tipo === "sem") return (m < 6 ? "1er" : "2°") + " semestre " + y;
+    return "Año " + y;
+  }
+  const perCorto = p => { const y = Math.floor(p.start / 12), m = p.start % 12;
+    return p.tipo === "mes" ? MESES[m].slice(0, 3) + " " + String(y).slice(2) : p.tipo === "trim" ? "T" + (m / 3 + 1) + " " + String(y).slice(2) : p.tipo === "sem" ? "S" + (m < 6 ? 1 : 2) + " " + String(y).slice(2) : String(y); };
+  const perKey = p => p.tipo + "-" + p.start;
+  const enPer = (v, p) => { const i = ymIdx(v); return i != null && i >= p.start && i < p.end; };
+  const hastaFin = (v, p) => { const i = ymIdx(v); return i != null && i < p.end; };
+  const fechaDe = r => r.fecha || r.periodo || r.fechaCreacion;
+
+  function consolidadoMetricas() {
+    const all = c => S().all(c);
+    const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+    // Conteo de registros con fecha en el período; null si el módulo no tiene ningún registro.
+    const contar = (col, fecha, filtro) => p => { const l = all(col); if (!l.length) return null; return l.filter(r => (!filtro || filtro(r)) && enPer((fecha || fechaDe)(r), p)).length; };
+    const realizada = r => /realiz|complet|ejecut|hecho|finaliz/i.test(r.estado || "");
+    const rnao = p => avg(all("evaluacionesRNAO").filter(e => enPer(e.fecha || e.periodo || e.fechaCreacion, p)).map(CS().globalCumplimiento).filter(v => v != null));
+    const NT = U.ntUtil || {};
+    const nt = p => {
+      if (!NT.globalNT) return null;
+      const meds = all("nt234").filter(m => enPer(m.periodo || m.fecha || m.fechaCreacion, p));
+      const uds = [...new Set(meds.map(m => m.unidad).filter(Boolean))];
+      return avg(uds.map(un => { const r = meds.filter(m => m.unidad === un).sort((a, b) => String(a.periodo || "").localeCompare(String(b.periodo || ""))); return NT.globalNT(r[r.length - 1]); }).filter(v => v != null));
+    };
+    const capacitados = p => { const l = all("actividades"); if (!l.length) return null; return l.filter(a => enPer(a.fecha || a.fechaCreacion, p)).reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0); };
+    const colabs = contar("colaboraciones");
+    const planCerradoPIN = x => x.estadoCierre === "Cerrado";
+    const planCerradoNT = x => /entreg|complet|cerr/i.test(x.estado || "");
+    const planes = () => all("planesIntervencion").map(x => ({ x, cerr: planCerradoPIN(x), ini: x.fechaCreacion, fin: x.fechaCierre || x.fechaModificacion }))
+      .concat(all("planesNT234").map(x => ({ x, cerr: planCerradoNT(x), ini: x.fechaSolicitud || x.fechaCreacion, fin: x.fechaEntrega || x.fechaModificacion })));
+    const docs = () => all("documentos");
+    const ver = d => parseFloat(String(d.version || "1").replace(",", ".")) || 1;
+    const codigos = fam => p => { const l = all("codigosInternos").filter(c => c.familia === fam); if (!l.length) return null; return l.filter(c => enPer(c.fecha, p)).length; };
+    const CH = U.rnaoChamp || {};
+    const transf = () => CH.transferEventos ? CH.transferEventos() : [];
+    const champs = all("redChampion");
     return {
-      titulo: "Reporte consolidado institucional", periodo: per,
-      body: kpiRow([
-        { v: pctFmt(rnao), l: "Cumplimiento RNAO" }, { v: pctFmt(ntG), l: "Cumplimiento NT 234" },
-        { v: cap, l: "Personas capacitadas" }, { v: cols, l: "Colaboraciones" }
-      ]) + `<h3>Indicadores por programa</h3>` + table(["Programa", "Indicador", "Valor"], rows),
-      excel: { headers: ["Programa", "Indicador", "Valor"], rows: rows.map(r => ({ Programa: r[0], Indicador: r[1], Valor: r[2] })) }
+      destacados: [
+        { k: "rnao", l: "Cumplimiento RNAO/BPSO", f: rnao, pct: true, c: "#0f8f83", src: "Evaluaciones RNAO/BPSO del período" },
+        { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Mediciones NT 234 (última por unidad)" },
+        { k: "cap", l: "Funcionarios capacitados", f: capacitados, c: "#7a5cd0", src: "Capacitaciones del período" },
+        { k: "col", l: "Colaboraciones realizadas", f: colabs, c: "#e0912f", src: "Colaboraciones del período" }
+      ],
+      bloques: [
+        { t: "Apoyo y mejora continua", ic: "🛠️", c: "#0f8f83", items: [
+          { l: "Procesos intervenidos", f: contar("apoyoMejora"), src: "Apoyo y mejora · procesos" },
+          { l: "Planes de mejora activos", f: p => { const l = planes(); if (!l.length) return null; return l.filter(o => !o.cerr && hastaFin(o.ini, p)).length; }, snap: true, src: "Planes RNAO + NT 234 abiertos" },
+          { l: "Planes de mejora finalizados", f: p => { const l = planes(); if (!l.length) return null; return l.filter(o => o.cerr && enPer(o.fin, p)).length; }, src: "Planes cerrados / entregados en el período" }
+        ] },
+        { t: "Gestión documental", ic: "🗂️", c: "#176ac0", items: [
+          { l: "Documentos elaborados", f: p => { const l = docs(); if (!l.length) return null; return l.filter(d => ver(d) <= 1 && enPer(d.fecha || d.fechaCreacion, p)).length; }, src: "Documentos nuevos (versión 1)" },
+          { l: "Documentos actualizados", f: p => { const l = docs(); if (!l.length) return null; return l.filter(d => ver(d) > 1 && enPer(d.fecha || d.fechaCreacion, p)).length; }, src: "Documentos con nueva versión" },
+          { l: "Documentos en revisión", f: p => { const l = docs(); if (!l.length) return null; return l.filter(d => /revisi|enviado|borrador/i.test(d.estado || "") && hastaFin(d.fecha || d.fechaCreacion, p)).length; }, snap: true, src: "Estado actual: en revisión / enviado / borrador" },
+          { l: "Documentos aprobados", f: p => { const l = docs(); if (!l.length) return null; return l.filter(d => /vigente|aprob/i.test(d.estado || "") && enPer(d.fecha || d.fechaCreacion, p)).length; }, src: "Vigentes / aprobados del período" }
+        ] },
+        { t: "Programa RNAO/BPSO", ic: "🧭", c: "#5b34b0", items: [
+          { l: "Cumplimiento de buenas prácticas", f: rnao, pct: true, src: "Promedio de evaluaciones del período" },
+          { l: "Guías en implementación", f: p => { const g = all("guiasBPSO"); if (g.length) return g.filter(x => x.estado === "Activa").length;
+              const e = all("evaluacionesRNAO"); if (!e.length) return null; return new Set(e.filter(x => hastaFin(fechaDe(x), p)).map(x => x.guia).filter(Boolean)).size; }, snap: true, src: "Guías BPSO activas" },
+          { l: "Unidades implementadoras", f: p => { const e = all("evaluacionesRNAO").concat(all("planesIntervencion")); if (!e.length) return null; return new Set(e.filter(x => hastaFin(fechaDe(x), p)).map(x => x.unidad).filter(u => u && u !== "—")).size; }, snap: true, src: "Unidades con evaluación o plan RNAO" },
+          { l: "Champions activos", f: () => champs.length ? champs.filter(c => c.estado === "Activo").length : null, snap: true, src: "Red de Champions (estado actual)" }
+        ] },
+        { t: "Fortalecimiento de buenas prácticas clínicas", ic: "🎓", c: "#7a5cd0", items: [
+          { l: "Capacitaciones clínicas realizadas", f: contar("actividades", r => r.fecha || r.fechaCreacion, realizada), src: "Capacitaciones realizadas" },
+          { l: "Funcionarios capacitados", f: capacitados, src: "Suma de personas capacitadas" },
+          { l: "Entrenamientos clínicos en puesto de trabajo", f: contar("entrenamientoBPSO"), src: "Entrenamiento BPSO del referente" },
+          { l: "Material educativo desarrollado", f: codigos("recursosEdu"), src: "Recursos educativos (UBPC-EDU)" },
+          { l: "Actividades de transferencia del conocimiento", f: p => { const t = transf(); if (!t.length) return null; return t.filter(e => enPer(e.fecha, p)).length; },
+            sub: p => { const m = transf().filter(e => enPer(e.fecha, p)).reduce((a, e) => a + e.minutos, 0); return m ? m.toLocaleString("es-CL") + " min" : ""; }, src: "Participaciones de Champions (entrega de turno, microcapacitación…)" }
+        ] },
+        { t: "Gestión transversal", ic: "🌐", c: "#e0912f", items: [
+          { l: "Cumplimiento NT 234", f: nt, pct: true, src: "Mediciones NT 234 del período" },
+          { l: "Auditorías realizadas", f: p => { const a = all("nt234"), b = all("codigosInternos").filter(c => c.familia === "auditorias"); if (!a.length && !b.length) return null;
+              return a.filter(m => enPer(m.periodo || m.fecha || m.fechaCreacion, p)).length + b.filter(c => enPer(c.fecha, p)).length; }, src: "Mediciones NT 234 + informes UBPC-AUD" },
+          { l: "Colaboraciones registradas", f: colabs, src: "Colaboraciones del período" }
+        ] }
+      ]
+    };
+  }
+
+  // Mini gráfico de evolución (barras SVG) de los últimos 6 períodos con dato.
+  function sparkSVG(vals, color, pct) {
+    const ok = vals.filter(v => v.v != null);
+    if (ok.length < 2) return '<span class="muted" style="font-size:9pt">—</span>';
+    const W = 92, H = 26, bw = W / vals.length;
+    const max = pct ? 100 : Math.max(1, ...ok.map(v => v.v));
+    return `<svg width="${W}" height="${H + 9}" viewBox="0 0 ${W} ${H + 9}" role="img" aria-label="Evolución">${vals.map((v, i) => {
+      if (v.v == null) return `<rect x="${i * bw + 2}" y="${H - 1}" width="${bw - 4}" height="1" fill="#c9d1da"/>`;
+      const h = Math.max(2, v.v / max * (H - 2)), last = i === vals.length - 1;
+      return `<rect x="${i * bw + 2}" y="${H - h}" width="${bw - 4}" height="${h}" rx="1.5" fill="${color}" opacity="${last ? 1 : 0.45}"><title>${esc(v.l)}: ${v.v}${pct ? "%" : ""}</title></rect>`;
+    }).join("")}<text x="0" y="${H + 8}" font-size="7" fill="#6b7a90">${esc(vals[0].l)}</text><text x="${W}" y="${H + 8}" font-size="7" fill="#6b7a90" text-anchor="end">${esc(vals[vals.length - 1].l)}</text></svg>`;
+  }
+  const SIN_INFO = '<span class="rcg-sin">Sin información</span>';
+  function valFmt(v, pct) { return v == null ? SIN_INFO : (pct ? v + "%" : Number(v).toLocaleString("es-CL")); }
+  function deltaFmt(v, pv, pct) {
+    if (v == null || pv == null) return '<span class="muted">—</span>';
+    const d = v - pv; if (d === 0) return '<span class="rcg-d rcg-d--eq">= sin cambio</span>';
+    return `<span class="rcg-d ${d > 0 ? "rcg-d--up" : "rcg-d--down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toLocaleString("es-CL")}${pct ? " pts" : ""}</span>`;
+  }
+
+  function repConsolidado() {
+    const cfg = S().getConfig("reporte.consolidado.periodo", null) || {};
+    const tipo = PER_TIPOS[cfg.tipo] ? cfg.tipo : "trim";
+    const actual = perActual(tipo);
+    let per = cfg.tipo === tipo && cfg.start != null && cfg.start <= actual.start ? perDe(tipo, cfg.start) : actual;
+    const prev = perPrev(per);
+    const M = consolidadoMetricas();
+    const serie = (f) => [5, 4, 3, 2, 1, 0].map(k => { const p = perPrev(per, k); return { l: perCorto(p), v: f(p) }; });
+    const excelRows = [];
+    // Selector de período (no se imprime)
+    const opts = [];
+    for (let k = 0; k < (tipo === "mes" ? 24 : tipo === "trim" ? 12 : tipo === "sem" ? 8 : 5); k++) { const p = perPrev(actual, k); opts.push(`<option value="${p.start}" ${p.start === per.start ? "selected" : ""}>${esc(perLabel(p))}</option>`); }
+    const selector = `<div class="rcg-sel no-print">
+      <label>Tipo de período <select class="select" data-rcg-tipo>${Object.keys(PER_TIPOS).map(t => `<option value="${t}" ${t === tipo ? "selected" : ""}>${PER_TIPOS[t].l}</option>`).join("")}</select></label>
+      <label>Período <select class="select" data-rcg-per>${opts.join("")}</select></label>
+      <span class="muted">Se compara con: <b>${esc(perLabel(prev))}</b></span></div>`;
+    // Indicadores destacados
+    const dest = M.destacados.map(d => { const v = d.f(per), pv = d.f(prev);
+      excelRows.push({ "Sección": "Indicadores destacados", Indicador: d.l, Resultado: v == null ? "Sin información" : (d.pct ? v + "%" : v), "Período anterior": pv == null ? "Sin información" : (d.pct ? pv + "%" : pv) });
+      return `<td class="rcg-kpi" style="border-top-color:${d.c}"><div class="rcg-kpi__v" style="color:${v == null ? "#8a97a8" : d.c}">${valFmt(v, d.pct)}</div>
+        <div class="rcg-kpi__l">${esc(d.l)}</div><div class="rcg-kpi__d">${deltaFmt(v, pv, d.pct)} <span class="muted">vs ${esc(perCorto(prev))}</span></div></td>`; }).join("");
+    // Bloques por cartera de servicios
+    const bloques = M.bloques.map((b, bi) => {
+      const rows = b.items.map(it => {
+        const v = it.f(per), pv = it.snap ? null : it.f(prev);
+        const sub = it.sub && v ? it.sub(per) : "";
+        excelRows.push({ "Sección": b.t, Indicador: it.l, Resultado: v == null ? "Sin información" : (it.pct ? v + "%" : v), "Período anterior": it.snap ? "Estado actual" : (pv == null ? "Sin información" : (it.pct ? pv + "%" : pv)) });
+        return `<tr><td class="rcg-ind"><b>${esc(it.l)}</b><div class="rcg-src">${esc(it.src)}${it.snap ? " · estado al cierre" : ""}</div></td>
+          <td class="rcg-val">${valFmt(v, it.pct)}${sub ? `<div class="rcg-src">${esc(sub)}</div>` : ""}</td>
+          <td class="rcg-cmp">${it.snap ? '<span class="muted" style="font-size:9pt">Estado actual</span>' : `${pv == null ? '<span class="muted">—</span>' : valFmt(pv, it.pct)}<div>${deltaFmt(v, pv, it.pct)}</div>`}</td>
+          <td class="rcg-spk">${it.snap ? '<span class="muted" style="font-size:9pt">—</span>' : sparkSVG(serie(it.f), b.c, it.pct)}</td></tr>`;
+      }).join("");
+      return `<table class="rcg-blk"><thead><tr><th colspan="4" style="background:${b.c};border-color:${b.c}">${bi + 1}. ${b.ic} ${esc(b.t)}</th></tr>
+        <tr class="rcg-sub"><td>Indicador</td><td>${esc(perCorto(per))}</td><td>${esc(perCorto(prev))} · variación</td><td>Evolución</td></tr></thead><tbody>${rows}</tbody></table>`;
+    }).join("");
+    // Análisis ejecutivo: 4 campos editables, guardados por período
+    const CAMPOS = [["avances", "Principales avances y resultados"], ["brechas", "Brechas y barreras identificadas"], ["acciones", "Acciones realizadas y seguimiento"], ["prioridades", "Prioridades y requerimientos a la SDGC"]];
+    const analisis = `<h3 class="rcg-h">Análisis ejecutivo</h3>
+      <p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px;text-align:center">Escribe en cada recuadro. Se guarda solo para <b>${esc(perLabel(per))}</b> y aparece en el PDF / Word.</p>
+      <table class="rcg-ana"><tbody>${[0, 2].map(i => `<tr>${[i, i + 1].map(j => { const key = "reporte.consolidado." + CAMPOS[j][0] + "." + perKey(per); const t = S().getConfig(key, "");
+        return `<td><div class="rcg-ana__t">${esc(CAMPOS[j][1])}</div><div class="rep-concl rcg-ana__b" contenteditable="true" data-concl="${key}" data-ph="Escribe aquí…">${t ? esc(t).replace(/\r?\n/g, "<br>") : ""}</div></td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    const nota = `<p class="rcg-nota">Datos obtenidos automáticamente desde los módulos del portal. <b>«Sin información»</b>: el indicador no tiene registros o mediciones de origen; <b>0</b>: hubo registro y el resultado fue cero. Los indicadores de estado muestran la situación actual.</p>`;
+    return {
+      titulo: "Reporte Consolidado de Gestión UBPC", periodo: perLabel(per),
+      body: selector + `<h3 class="rcg-h">Indicadores destacados</h3><table class="rcg-kpis"><tbody><tr>${dest}</tr></tbody></table>`
+        + `<h3 class="rcg-h">Resultados por cartera de servicios</h3>` + bloques + analisis + nota,
+      bind: (box) => {
+        const t = box.querySelector("[data-rcg-tipo]"), pe = box.querySelector("[data-rcg-per]");
+        if (t) t.onchange = () => { S().setConfig("reporte.consolidado.periodo", { tipo: t.value, start: null }); renderReport("consolidado", { keepScroll: true }); };
+        if (pe) pe.onchange = () => { S().setConfig("reporte.consolidado.periodo", { tipo, start: Number(pe.value) }); renderReport("consolidado", { keepScroll: true }); };
+      },
+      excel: { headers: ["Sección", "Indicador", "Resultado", "Período anterior"], rows: excelRows }
     };
   }
 
@@ -669,7 +825,7 @@
 
   const REPORTS = [
     { key: "sdgc", title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
-    { key: "consolidado", title: "Consolidado institucional", icon: "🏛️", desc: "Resumen ejecutivo de todos los programas de la UBPC.", build: repConsolidado },
+    { key: "consolidado", title: "Reporte Consolidado de Gestión UBPC", icon: "🏛️", desc: "Resumen ejecutivo por cartera de servicios, con período seleccionable y comparación con el período anterior.", build: repConsolidado },
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
     { key: "nt234", title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
@@ -695,7 +851,7 @@
       <div id="rep-view"></div>`;
   }
 
-  function renderReport(key) {
+  function renderReport(key, opts) {
     const def = REPORTS.find(r => r.key === key); if (!def) return;
     const rep = def.build();
     // Observaciones editables en todos los reportes (se guardan solas por reporte y salen en PDF/Word)
@@ -720,16 +876,16 @@
     box.querySelector("[data-print]").onclick = () => {
       try { fitRepForPrint(); window.print(); } catch (e) {} finally { setTimeout(resetRepAfterPrint, 400); }
     };
-    box.querySelector("[data-word]").onclick = () => { const ce2 = box.querySelector("[data-concl]"); if (ce2) S().setConfig(ce2.dataset.concl, ce2.innerText.trim());
+    box.querySelector("[data-word]").onclick = () => { box.querySelectorAll("[data-concl]").forEach(ce2 => S().setConfig(ce2.dataset.concl, ce2.innerText.trim()));
       const doc = box.querySelector("#rep-doc").cloneNode(true); doc.querySelectorAll(".no-print, .franja").forEach(n => n.remove());
       ui().exportWord("reporte-" + key + "-ubpc", rep.titulo, '<div class="reporte"><div class="rep-franja"></div>' + wordify(doc.innerHTML) + "</div>", REP_WORD_CSS); };
     box.querySelector("[data-excel]").onclick = () => rep.excel
       ? ui().exportExcel("reporte-" + key + "-ubpc", rep.excel.rows, rep.excel.headers, rep.titulo)
       : ui().toast("Este reporte no tiene tabla exportable", "danger");
     // Conclusión editable (se guarda sola en la configuración)
-    const ce = box.querySelector("[data-concl]");
-    if (ce) ce.addEventListener("blur", () => { try { S().setConfig(ce.dataset.concl, ce.innerText.trim()); ui().toast("Observaciones guardadas", "ok"); } catch (e) {} });
-    box.scrollIntoView({ behavior: "smooth", block: "start" });
+    box.querySelectorAll("[data-concl]").forEach(ce => ce.addEventListener("blur", () => { try { S().setConfig(ce.dataset.concl, ce.innerText.trim()); ui().toast("Guardado", "ok"); } catch (e) {} }));
+    if (rep.bind) rep.bind(box);
+    if (!opts || !opts.keepScroll) box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   // Ajuste automático a UNA hoja A4 al imprimir: mide el reporte con la misma
