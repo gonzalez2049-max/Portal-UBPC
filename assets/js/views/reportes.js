@@ -511,45 +511,68 @@
   }
 
   function repCapacitacion() {
-    const acts = S().all("actividades");
+    const u = ui();
+    const acts = S().all("actividades").slice().sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
     const num = v => parseInt(v) || 0;
+    const C = { t: "#0f8f83", c: "#176ac0", e: "#7a5cd0", k: "#e0912f", r: "#c62f3b" };
+    const bar = (n, max, c) => `<div class="rev-bar"><span style="width:${max && n ? Math.max(3, Math.round(n / max * 100)) : 0}%;background:${c}"></span></div>`;
+    const kpi = (v, l, c, sub) => `<td class="rcg-kpi" style="border-top-color:${c}"><div class="rcg-kpi__v" style="color:${c}">${v}</div><div class="rcg-kpi__l">${esc(l)}</div>${sub ? `<div class="rcg-kpi__d muted">${sub}</div>` : ""}</td>`;
+    const realizada = a => /realiz|complet|ejecut|hecho|finaliz/i.test(a.estado || "");
     const total = acts.reduce((n, a) => n + num(a.personasCapacitadas), 0);
-    const pctT = n => total ? Math.round(n / total * 100) + "%" : "—";
-    // Producción por estamento (a quién se capacitó)
-    const byEst = {}; acts.forEach(a => { const e = a.estamento || "Sin estamento"; byEst[e] = (byEst[e] || 0) + num(a.personasCapacitadas); });
-    const estRows = Object.keys(byEst).sort((a, b) => byEst[b] - byEst[a]).map(e => [esc(e), byEst[e], pctT(byEst[e])]);
-    // Por tipo de actividad
-    const byTipo = {}; acts.forEach(a => { const t = a.tipo || "Sin tipo"; (byTipo[t] = byTipo[t] || { n: 0, cap: 0 }).n++; byTipo[t].cap += num(a.personasCapacitadas); });
-    const tipoRows = Object.keys(byTipo).sort((a, b) => byTipo[b].cap - byTipo[a].cap).map(t => [esc(t), byTipo[t].n, byTipo[t].cap]);
-    // Por programa: cursos y participantes asociados a BPSO vs NT 234
-    // (las actividades sin programa marcado cuentan como BPSO).
+    const real = acts.filter(realizada).length;
+    const conPob = acts.filter(a => num(a.poblacionObjetivo) > 0);
+    const cobProm = conPob.length ? Math.round(conPob.reduce((n, a) => n + num(a.personasCapacitadas), 0) / conPob.reduce((n, a) => n + num(a.poblacionObjetivo), 0) * 100) : null;
+    const unidadesDe = a => [].concat(a.unidadesParticipantes || [], a.unidadResp ? [a.unidadResp] : []).filter(x => x && x !== "—" && !/todas/i.test(x));
+    const uniSet = new Set(); acts.forEach(a => unidadesDe(a).forEach(x => uniSet.add(x)));
+    const kpis = `<table class="rcg-kpis"><tbody><tr>
+      ${kpi(acts.length, "Actividades", C.t, `${real} realizadas · ${acts.length - real} pendientes/en curso`)}
+      ${kpi(total.toLocaleString("es-CL"), "Personas capacitadas", C.c, acts.length ? `Promedio ${Math.round(total / acts.length)} por actividad` : "")}
+      ${kpi(cobProm == null ? "—" : cobProm + "%", "Cobertura", C.e, cobProm == null ? "Sin población objetivo registrada" : "Capacitados ÷ población objetivo")}
+      ${kpi(uniSet.size, "Unidades alcanzadas", C.k, "Unidades participantes")}
+    </tr></tbody></table>`;
+    // 1. Mes a mes (últimos 12 meses con actividad)
+    const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const now = new Date(), meses = [];
+    for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); meses.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
+    const mrow = meses.map(m => { const l = acts.filter(a => String(a.fecha || "").slice(0, 7) === m); return { m, n: l.length, p: l.reduce((x, a) => x + num(a.personasCapacitadas), 0) }; })
+      .filter((r, i, arr) => r.n > 0 || arr.slice(0, i).some(x => x.n > 0));
+    const maxP = Math.max(1, ...mrow.map(r => r.p));
+    const mesRows = mrow.map(r => [`<strong>${MES[Number(r.m.slice(5)) - 1]} ${r.m.slice(0, 4)}</strong>`, r.n || "—", `<strong>${r.p || "—"}</strong>`, bar(r.p, maxP, C.c)]);
+    // 2. Por programa
     const esNT = a => a.programa === "NT 234";
-    const bpso = acts.filter(a => !esNT(a)), nt = acts.filter(esNT);
-    const capDe = arr => arr.reduce((n, a) => n + num(a.personasCapacitadas), 0);
-    const prom = arr => arr.length ? Math.round(capDe(arr) / arr.length) : 0;
-    const progRows = [
-      ["RNAO / BPSO", bpso.length, capDe(bpso), bpso.length ? prom(bpso) : "—"],
-      ["Norma Técnica 234", nt.length, capDe(nt), nt.length ? prom(nt) : "—"]
-    ];
-    // Decisión: cuántas quedan pendientes
-    const realizadas = acts.filter(a => /realiz|complet|ejecut|hecho/i.test(a.estado || "")).length;
-    const pend = acts.length - realizadas;
-    const estamentos = Object.keys(byEst).filter(e => e !== "Sin estamento").length;
+    const prog = [["RNAO / BPSO", acts.filter(a => !esNT(a))], ["Norma Técnica 234", acts.filter(esNT)]];
+    const progRows = prog.map(([l, arr]) => { const cap = arr.reduce((n, a) => n + num(a.personasCapacitadas), 0), cp = arr.filter(a => num(a.poblacionObjetivo) > 0);
+      const cob = cp.length ? Math.round(cp.reduce((n, a) => n + num(a.personasCapacitadas), 0) / cp.reduce((n, a) => n + num(a.poblacionObjetivo), 0) * 100) + "%" : "—";
+      return [`<strong>${l}</strong>`, arr.length, arr.filter(realizada).length, cap, arr.length ? Math.round(cap / arr.length) : "—", cob]; });
+    // 3. Por estamento
+    const byEst = {}; acts.forEach(a => { const e = a.estamento || "Sin estamento"; byEst[e] = (byEst[e] || 0) + num(a.personasCapacitadas); });
+    const eK = Object.keys(byEst).sort((a, b) => byEst[b] - byEst[a]);
+    const estRows = eK.map(e => [`<div style="text-align:left">${esc(e)}</div>`, byEst[e], total ? Math.round(byEst[e] / total * 100) + "%" : "—", bar(byEst[e], byEst[eK[0]], C.e)]);
+    // 4. Por unidad (actividades en que participó)
+    const byU = {}; acts.forEach(a => unidadesDe(a).forEach(x => { byU[x] = (byU[x] || 0) + 1; }));
+    const uK = Object.keys(byU).sort((a, b) => byU[b] - byU[a]);
+    const uniRows = uK.slice(0, 10).map(x => [`<div style="text-align:left">${esc(x)}</div>`, byU[x], bar(byU[x], byU[uK[0]], C.k)]);
+    // 5. Por tipo
+    const byT = {}; acts.forEach(a => { const t = a.tipo || "Sin tipo"; (byT[t] = byT[t] || { n: 0, cap: 0 }).n++; byT[t].cap += num(a.personasCapacitadas); });
+    const tK = Object.keys(byT).sort((a, b) => byT[b].cap - byT[a].cap);
+    const tipoRows = tK.map(t => [`<div style="text-align:left">${esc(t)}</div>`, byT[t].n, byT[t].cap, bar(byT[t].cap, byT[tK[0]].cap, C.t)]);
+    // 6. Pendientes / en curso
+    const pend = acts.filter(a => !realizada(a));
+    const pendRows = pend.slice(0, 10).map(a => [u.fechaCL(a.fecha), `<div style="text-align:left">${esc(a.actividad || "—")}</div>`, esc(a.programa || "BPSO"), `<strong style="color:${/curso/i.test(a.estado || "") ? C.c : C.k}">${esc(a.estado || "Pendiente")}</strong>`]);
+    let n = 0; const h = t => `<h3 class="rcg-h">${++n}. ${t}</h3>`;
+    const body = kpis
+      + (mesRows.length ? h("Capacitación mes a mes") + table(["Mes", "Actividades", "Personas capacitadas", "Volumen"], mesRows, ["l"]) : "")
+      + h("Por programa") + table(["Programa", "Actividades", "Realizadas", "Personas", "Promedio por actividad", "Cobertura"], progRows, ["l"])
+      + h("Por estamento") + table(["Estamento", "Personas capacitadas", "%", "Distribución"], estRows)
+      + (uniRows.length ? h(`Unidades alcanzadas${uK.length > 10 ? " (10 principales)" : ""}`) + table(["Unidad", "Actividades", "Participación"], uniRows) : "")
+      + h("Por tipo de actividad") + table(["Tipo", "Actividades", "Personas", "Distribución"], tipoRows)
+      + (pendRows.length ? h("Actividades pendientes o en curso") + table(["Fecha", "Actividad", "Programa", "Estado"], pendRows) : "")
+      + `<p class="rcg-nota">Cobertura = personas capacitadas ÷ población objetivo (solo actividades con población objetivo registrada). El detalle de cada actividad está en la exportación a Excel.</p>`;
     return {
-      titulo: "Reporte de capacitación y cobertura", periodo: periodoActual(),
-      body: kpiRow([
-        { v: acts.length, l: "Actividades" }, { v: total, l: "Personas capacitadas" },
-        { v: estamentos, l: "Estamentos alcanzados" }, { v: pend, l: "Actividades pendientes" }
-      ]) + `<h3>Capacitación por programa</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Cursos y participantes asociados a cada programa (RNAO/BPSO y Norma Técnica 234).</p>`
-        + table(["Programa", "Cursos / actividades", "Participantes", "Promedio por curso"], progRows)
-        + `<h3>Producción por estamento</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">A quiénes llegó la capacitación. El detalle de cada actividad está en la exportación a Excel.</p>`
-        + table(["Estamento", "Personas capacitadas", "% del total"], estRows)
-        + `<h3>Por tipo de actividad</h3>` + table(["Tipo", "Actividades", "Personas capacitadas"], tipoRows),
-      excel: { headers: ["Fecha", "Actividad", "Programa", "Tipo", "Estamento", "Capacitados", "Cobertura", "Estado"],
-        rows: acts.slice().sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).map(a => ({ Fecha: ui().fechaCL(a.fecha), Actividad: a.actividad, Programa: a.programa || "BPSO", Tipo: a.tipo,
-          Estamento: a.estamento, Capacitados: num(a.personasCapacitadas), Cobertura: a.cobertura, Estado: a.estado })) }
+      titulo: "Reporte de Capacitación y Cobertura", periodo: periodoActual(), body, obsTitulo: (n + 1) + ". Observaciones y recomendaciones",
+      excel: { headers: ["Fecha", "Actividad", "Programa", "Tipo", "Estamento", "Capacitados", "Población objetivo", "Cobertura", "Estado"],
+        rows: acts.map(a => ({ Fecha: u.fechaCL(a.fecha), Actividad: a.actividad, Programa: a.programa || "BPSO", Tipo: a.tipo,
+          Estamento: a.estamento, Capacitados: num(a.personasCapacitadas), "Población objetivo": num(a.poblacionObjetivo) || "", Cobertura: a.cobertura, Estado: a.estado })) }
     };
   }
 
