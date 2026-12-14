@@ -728,6 +728,32 @@
     .icr__firma{ text-align:center; font-size:10.5px; color:#40536f; }
     .icr__firma .line{ border-top:1px solid #22303a; margin:0 6px 5px; padding-top:5px; font-weight:700; color:#22303a; }
     .icr__foot{ margin-top:16px; font-size:9.5px; color:#98a4ac; text-align:center; border-top:1px solid #e6ecf0; padding-top:6px; }
+    .icr-h{ font-family:'Fraunces',serif; font-size:14px; font-weight:700; color:#0d5044; border-bottom:2px solid #e2e9f0; padding-bottom:3px; margin:14px 0 8px; }
+    .icr-grid{ display:grid; grid-template-columns:1fr 62mm; gap:10px; }
+    .icr-box{ border:1px solid #e2e9f0; border-radius:10px; padding:10px 12px; }
+    .icr-row{ display:flex; align-items:center; gap:8px; margin:6px 0; }
+    .icr-row>span{ width:52px; font-size:11.5px; font-weight:700; color:#40536f; }
+    .icr-t{ flex:1; display:flex; height:26px; }
+    .icr-b{ display:flex; align-items:center; padding:0 8px; color:#fff; font-weight:800; font-size:12px; white-space:nowrap; border-radius:6px; min-width:42px; }
+    .icr-b + .icr-b{ border-radius:0 6px 6px 0; }
+    .icr-b--ov{ background:repeating-linear-gradient(45deg,#c62f3b,#c62f3b 6px,#d9505b 6px,#d9505b 12px); justify-content:center; }
+    .icr-res{ font-size:15px; font-weight:700; margin-top:8px; } .icr-res b{ font-family:'Fraunces',serif; font-size:20px; } .icr-res span{ font-size:11px; color:#5a6b66; font-weight:600; }
+    .icr-jor{ font-size:10.5px; color:#5a6b66; border-top:1px solid #edf1f5; margin-top:8px; padding-top:6px; }
+    .icr-dec{ border:1px solid #e2e9f0; border-top:5px solid; border-radius:10px; padding:8px 10px; text-align:center; }
+    .icr-dec__q{ font-size:11px; font-weight:700; color:#40536f; }
+    .icr-dec__a{ font-family:'Fraunces',serif; font-size:30px; font-weight:800; line-height:1.1; }
+    .icr-dec__s{ font-size:10px; color:#5a6b66; margin-bottom:4px; }
+    .icr-dec ul{ list-style:none; padding:0; margin:0; text-align:left; font-size:10.5px; }
+    .icr-dec li{ padding:3px 0; border-top:1px solid #f0f3f6; }
+    .icr-dec__r{ margin-top:5px; font-size:11px; background:#fbe6ea; border-radius:6px; padding:4px 6px; }
+    .icr-tbl{ width:100%; border-collapse:collapse; font-size:11px; }
+    .icr-tbl th{ background:#0f8f83; color:#fff; padding:5px 6px; font-weight:700; text-align:center; }
+    .icr-tbl td{ padding:4px 6px; border-bottom:1px solid #e2e9f0; text-align:center; }
+    .icr-tbl td:first-child,.icr-tbl th:first-child{ text-align:left; }
+    .icr-p{ font-size:11px; line-height:1.55; text-align:justify; margin:0; }
+    .icr-obs{ border:1px solid #cdd9e5; border-radius:8px; padding:6px 12px 10px; font-size:11px; line-height:1.5; }
+    .icr-obs p{ margin:4px 0 2px; }
+    .icr-obs__l{ border-bottom:1px solid #d6dee7; height:22px; }
     .b-ok{ background:#e4f6ec; color:#1c7a4c; } .b-warn{ background:#fbf1de; color:#b06f14; }
     .b-danger{ background:#fbe6ea; color:#c62f3b; } .b-neutral{ background:#eef2f1; color:#5a6b66; }`;
 
@@ -735,80 +761,61 @@
     const u = ui();
     const recs = icoOrdenados();
     const last = recs.length ? recs[recs.length - 1] : null;
-    const pct = last ? icoIndex(last) : null;
-    const est = icoEstado(pct);
     const D = last ? icoDecision(last) : null;
-    const req = D ? D.reqR : null;
-    const disp = D ? D.dispR : null;
-    const deficit = D ? D.defR : null;
-    const d = icoEvidenciaData();
+    const J = icoJustificacion();
     const nota = S().getConfig("ico.observacion", "");
     const me = U.auth.current();
     const logo = new URL("assets/img/huap-logo.png", document.baseURI).href;
     const hoy = u.fechaCL(new Date().toISOString());
-    const tendTxt = d.actPrev === 0 ? "" : (d.dAct > 0 ? " (▲ +" + d.dAct + ")" : d.dAct < 0 ? " (▼ " + d.dAct + ")" : "");
-
+    const HEX = { ok: "#2f8a3e", warn: "#d98514", danger: "#c62f3b" };
+    const col = D ? HEX[D.nivel] : "#5a6b84";
+    const jcol = J ? HEX[J.nivel] : "#5a6b84";
+    let barras = "<p>Sin registros mensuales.</p>";
+    if (D) {
+      const max = Math.max(D.demanda, D.base) || 1;
+      const okP = Math.min(D.demanda, D.base) / max * 100, ovP = Math.max(0, D.demanda - D.base) / max * 100;
+      barras = `<div class="icr-row"><span>Tienes</span><div class="icr-t"><div class="icr-b" style="width:${D.base / max * 100}%;background:#12b5a5">${D.base} h</div></div></div>
+        <div class="icr-row"><span>Trabajo</span><div class="icr-t"><div class="icr-b" style="width:${okP}%;background:#5d7fa8">${D.demanda} h</div>${ovP ? `<div class="icr-b icr-b--ov" style="width:${ovP}%">+${D.falta} h</div>` : ""}</div></div>
+        <div class="icr-res" style="color:${col}">${D.falta ? `Faltan <b>${D.falta} h</b> en el mes` : `Sobran <b>${D.sobra} h</b> en el mes`} <span>· ${D.pct}% del tiempo técnico${D.falta ? ` · ≈ ${D.semF} h por semana` : ""}</span></div>
+        <div class="icr-jor">Jornada ${D.jornada} h = <b>${D.base} h técnicas (${D.pctTec}%)</b> + ${D.coord} h coordinación (${100 - D.pctTec}%)</div>`;
+    }
+    const ult = recs.slice(-6);
+    const tabla = ult.length ? `<table class="icr-tbl"><thead><tr><th>Mes</th><th>Trabajo técnico</th><th>Horas técnicas</th><th>Diferencia</th><th>% del tiempo técnico</th></tr></thead><tbody>
+      ${ult.map(r => { const d = icoDecision(r); return `<tr><td>${u.esc(icoPeriodoLabel(r.periodo))}</td><td>${d.demanda} h</td><td>${d.base} h</td>
+        <td style="color:${d.falta ? "#c62f3b" : "#2f8a3e"};font-weight:700">${d.falta ? "Faltan " + d.falta + " h" : "Sobran " + d.sobra + " h"}</td><td style="font-weight:700;color:${HEX[d.nivel]}">${d.pct}%</td></tr>`; }).join("")}</tbody></table>` : "";
+    const it = (ok, t) => `<li><b style="color:${ok ? jcol : "#a3afbe"}">${ok ? "✔" : "—"}</b> ${t}</li>`;
+    const decision = J ? `<div class="icr-dec" style="border-top-color:${jcol}">
+        <div class="icr-dec__q">¿Se justifica un/a Referente Técnico?</div>
+        <div class="icr-dec__a" style="color:${jcol}">${J.cumple >= 2 ? "SÍ" : J.cumple === 1 ? "AÚN NO" : "NO"}</div>
+        <div class="icr-dec__s">${J.cumple} de 3 criterios</div>
+        <ul>${it(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}${it(J.c2, `Faltan ${J.gapProm} h al mes (prom.)`)}${it(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}</ul>
+        ${J.cumple >= 2 && J.semProm ? `<div class="icr-dec__r">Pedir <b>${J.semProm} h semanales</b> protegidas</div>` : ""}
+      </div>` : "";
     return `<div class="icr">
       <div class="icr__head">
         <img class="icr__logo" src="${logo}" alt="">
-        <div>
+        <div style="flex:1">
           <div class="icr__eb">Unidad de Buenas Prácticas Clínicas · HUAP</div>
           <h1 class="icr__title">Informe · Índice de Capacidad Operativa UBPC</h1>
-          <div class="icr__meta">Indicador de estructura · Dimensión: Capacidad operativa · Subdimensión: Disponibilidad de recurso humano</div>
           <div class="icr__meta">Período: <strong>${last ? u.esc(icoPeriodoLabel(last.periodo)) : "—"}</strong> · Emitido: ${hoy} · Dirigido a: <strong>Subdirección de Gestión del Cuidado</strong></div>
         </div>
       </div>
 
-      <div class="icr__grid2">
-        <div class="icr__box">
-          <div class="icr__lbl">Resultado del mes</div>
-          <div class="icr__big" style="color:${est.c}">${pct == null ? "—" : pct + "%"}</div>
-          <span class="icr__badge b-${est.k}">${est.l}</span>
-          <div class="icr__meta">${D ? D.demanda + " h de trabajo técnico ÷ " + D.base + " h técnicas (" + D.pctTec + "% de " + D.jornada + " h; " + (100 - D.pctTec) + "% coordinación)" : "—"}</div>
-        </div>
-        <div class="icr__box">
-          <div class="icr__lbl">Horas del mes</div>
-          <div class="icr__fte">
-            <div class="icr__fteb"><b>${D ? D.demanda : "—"}</b><span>h de trabajo técnico</span></div>
-            <div class="icr__fteb"><b>${D ? D.base : "—"}</b><span>h técnicas disponibles</span></div>
-            <div class="icr__fteb"><b style="color:${D && D.falta ? "#c62f3b" : "#1c7a4c"}">${D ? (D.falta ? D.falta : D.sobra) : "—"}</b><span>${D && D.falta ? "h faltan" : "h de holgura"}</span></div>
-          </div>
-          ${D ? `<div style="margin-top:4px"><span class="icr__badge b-${D.nivel}">${u.esc(D.verdict)}</span></div>` : ""}
-        </div>
-      </div>
+      <div class="icr-h">1. Resultado del mes</div>
+      <div class="icr-grid"><div class="icr-box">${barras}</div>${decision}</div>
 
-      ${(() => { const J = icoJustificacion(); if (!J) return "";
-        const ck = ok => ok ? "✔" : "○";
-        return `<div class="icr__box" style="margin:0 0 12px;border-left:4px solid ${J.cumple >= 2 ? "#c62f3b" : "#d98514"}">
-          <div class="icr__lbl">Justificación de Referente Técnico · ${J.cumple} de 3 criterios</div>
-          <div style="font-weight:800;font-size:14px;margin:3px 0 6px">${u.esc(J.verdict)}</div>
-          <div class="icr__fte">
-            <div class="icr__fteb"><b>${J.gapMes} h</b><span>sin cubrir en el mes</span></div>
-            <div class="icr__fteb"><b>${J.semProm} h</b><span>por semana (prom.)</span></div>
-            <div class="icr__fteb"><b>${J.acum} h</b><span>acumuladas ${J.n12} meses</span></div>
-          </div>
-          <div style="font-size:10.5px;line-height:1.5;margin-top:4px">
-            ${ck(J.c1)} Sobrecarga permanente: ${J.sobre} de ${J.n6} meses sobre las ${J.base} h técnicas disponibles.<br>
-            ${ck(J.c2)} Horas sin cubrir significativas: ${J.gapProm} h/mes promedio (umbral ${J.umbralMag} h = 1 día/semana).<br>
-            ${ck(J.c3)} Trabajo sin hacer: ${J.audPend12} medición(es) RNAO/BPSO no realizadas (${J.audHoras12} h), ${J.pend} solicitud(es) pendiente(s) y ${J.venc} compromiso(s) vencido(s).</div>
-          <div style="font-size:10.5px;line-height:1.45;margin-top:6px;text-align:justify">${u.esc(icoJustTexto(J))}</div>
-        </div>`; })()}
-      <div class="icr__lbl">Evidencia de saturación operativa</div>
-      <div class="icr__evi">
-        <div class="icr__evib"><b>${d.pend}</b><span>Solicitudes pendientes${d.avgResp != null ? " · " + d.avgResp + "d resp." : ""}</span></div>
-        <div class="icr__evib"><b>${d.venc}</b><span>Tareas/acciones vencidas</span></div>
-        <div class="icr__evib"><b>${d.cob}/${d.totalUn}</b><span>Cobertura de unidades</span></div>
-        <div class="icr__evib"><b>${d.actNow}${tendTxt}</b><span>Actividad del mes</span></div>
-      </div>
+      ${tabla ? `<div class="icr-h">2. Evolución de los últimos meses</div>${tabla}` : ""}
 
-      <div class="icr__lbl" style="margin-top:12px">Observación y recomendación</div>
-      <div class="icr__reco">${icoAutoRecom()}${nota ? `<br><br><strong>Observación del Coordinador/a:</strong> ${u.esc(nota)}` : ""}</div>
+      ${J ? `<div class="icr-h">3. Fundamento</div><p class="icr-p">${u.esc(icoJustTexto(J))}</p>` : ""}
+
+      <div class="icr-h">${J ? 4 : 3}. Observaciones y recomendaciones</div>
+      <div class="icr-obs">${nota ? `<p>${u.esc(nota).replace(/\r?\n/g, "<br>")}</p>` : ""}${Array.from({ length: nota ? 3 : 6 }).map(() => '<div class="icr-obs__l"></div>').join("")}</div>
 
       <div class="icr__firmas">
-        <div class="icr__firma"><div class="line">${me ? u.esc(me.nombre) : "____________________"}</div>Coordinador/a UBPC · Responsable del indicador</div>
+        <div class="icr__firma"><div class="line">${me ? u.esc(me.nombre) : "&nbsp;"}</div>Coordinador/a UBPC · Responsable del indicador</div>
         <div class="icr__firma"><div class="line">&nbsp;</div>Subdirección de Gestión del Cuidado</div>
       </div>
-      <div class="icr__foot">Portal de Gestión Operativa · UBPC · Hospital de Urgencia Asistencia Pública (HUAP) · Documento generado el ${hoy}</div>
+      <div class="icr__foot">Cálculo: trabajo técnico del mes ÷ horas técnicas (${icoPctTec()}% de la jornada) × 100 · Portal de Gestión Operativa UBPC · HUAP · ${hoy}</div>
     </div>`;
   }
 
