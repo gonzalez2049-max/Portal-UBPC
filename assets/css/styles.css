@@ -3241,3 +3241,4 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 @media print{.rico-box{padding:6px 10px}.rico-dec{padding:6px 8px}.rico-bar td{height:20px}.rico-tc,.rico-l{padding:3px 0}.rico-res{font-size:14px;margin-top:4px}.rico-res b{font-size:19px}.rico-jor{margin-top:4px;padding-top:4px;font-size:10.5px}.rico-q{font-size:11px}.rico-a{font-size:24px}.rico-it{font-size:10.5px;padding:2px 0}.rico-r{font-size:10.5px;padding:3px;margin-top:3px}.rico-p{font-size:10.5px;line-height:1.4}.reporte .rcg-h{font-size:12pt;margin:9px 0 5px}}
 .rico-ul{margin:4px 0 6px 18px;padding:0;font-size:13px;line-height:1.5}.rico-ul li{margin:3px 0}@media print{.rico-ul{font-size:11px;margin:2px 0 4px 16px}}
 #ico-just-txt{white-space:pre-line}
+.rev-bar{width:100%;min-width:90px;height:10px;background:#eef2f5;border-radius:6px;overflow:hidden}.rev-bar span{display:block;height:100%;border-radius:6px}

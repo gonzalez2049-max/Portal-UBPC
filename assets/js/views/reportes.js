@@ -105,6 +105,7 @@
     .rico-jor{font-size:9pt;color:#5a6b84;margin-top:4pt}
     .rico-q{font-size:9pt;font-weight:700;color:#40536f} .rico-a{font-family:'Georgia',serif;font-size:22pt;font-weight:700}
     .rico-s{font-size:8.5pt;color:#5a6b84} .rico-it{font-size:9pt;text-align:left;border-top:1px solid #eef2f5;padding:2pt 0}
+    .rev-bar{width:100%;height:8pt;background:#eef2f5} .rev-bar span{display:block;height:8pt}
     .rico-ul{margin:2pt 0 4pt 14pt;padding:0;font-size:10pt} .rico-ul li{margin:2pt 0}
     .rcg-ana__b{min-height:0;height:auto;line-height:1.35} .rcg-ana__b ul,.rcg-ana__b ol{margin:2pt 0 2pt 14pt;padding:0} .rcg-ana__b li{margin:1pt 0}
   </style>`;
@@ -784,43 +785,54 @@
         titulo: "Boletín N.º " + (e.numeroEdicion || "—"), area: e.tema || "", fuente: "", anio: "" })))
       .sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
 
+    const u = ui();
     const total = items.length;
-    const pct = n => total ? Math.round(n / total * 100) + "%" : "—";
-
-    // Cantidad por canal de difusión
-    const canales = ["EVI Científica", "EVI Clínico"];
-    const porCanal = {}; items.forEach(i => porCanal[i.canal] = (porCanal[i.canal] || 0) + 1);
-    const canalRows = canales.filter(c => porCanal[c]).map(c => {
-      let detalle = "";
-      if (c === "EVI Científica") detalle = "en " + edsCient.length + " edición(es)";
-      else if (c === "EVI Clínico") detalle = edsClin.length + " boletín(es)";
-      return [esc(c), porCanal[c], pct(porCanal[c]), esc(detalle)];
-    });
-
-    // Cantidad por tipo de evidencia científica (de las piezas de EVI Científica)
+    const pctN = (n, t) => t ? Math.round(n / t * 100) : 0;
+    const C = { t: "#0f8f83", c: "#176ac0", e: "#7a5cd0", k: "#e0912f" };
+    const bar = (n, max, c) => `<div class="rev-bar"><span style="width:${max && n ? Math.max(3, Math.round(n / max * 100)) : 0}%;background:${c}"></span></div>`;
+    const kpi = (v, l, c, sub) => `<td class="rcg-kpi" style="border-top-color:${c}"><div class="rcg-kpi__v" style="color:${c}">${v}</div><div class="rcg-kpi__l">${esc(l)}</div>${sub ? `<div class="rcg-kpi__d muted">${sub}</div>` : ""}</td>`;
+    const maxEd = edsCient.reduce((mx, e) => Math.max(mx, Number(e.numeroEdicion) || 0), 0);
+    const ym = d => String(d || "").slice(0, 7);
+    const now = new Date(), curYM = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+    const anioS = String(now.getFullYear());
+    const enAnio = items.filter(i => String(i.fecha || "").slice(0, 4) === anioS).length;
+    const kpis = `<table class="rcg-kpis"><tbody><tr>
+      ${kpi(total, "Evidencias entregadas", C.t, `${enAnio} en ${anioS}`)}
+      ${kpi(piezas.length, "Piezas EVI Científica", C.c, `${edsCient.length} edición(es)${maxEd ? " · última N.º " + maxEd : ""}`)}
+      ${kpi(edsClin.length, "Boletines EVI Clínico", C.e, "Boletines clínicos")}
+      ${kpi(items.filter(i => ym(i.fecha) === curYM).length, "Entregadas este mes", C.k, "")}
+    </tr></tbody></table>`;
+    // 1. Mes a mes (últimos 12 meses)
+    const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const meses = []; for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); meses.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
+    const mrow = meses.map(m => ({ m, ci: piezas.filter(p => ym(p.fecha) === m).length, ed: edsCient.filter(e => ym(e.fechaEnvio) === m).length, cl: edsClin.filter(e => ym(e.fechaEnvio) === m).length }))
+      .filter((r, i, arr) => r.ci + r.cl > 0 || arr.slice(0, i).some(x => x.ci + x.cl > 0));
+    const maxM = Math.max(1, ...mrow.map(r => r.ci + r.cl));
+    const mesRows = mrow.map(r => [`<strong>${MES[Number(r.m.slice(5)) - 1]} ${r.m.slice(0, 4)}</strong>`, r.ci || "—", r.ed || "—", r.cl || "—", `<strong>${r.ci + r.cl}</strong>`, bar(r.ci + r.cl, maxM, C.t)]);
+    // 2. Tipo de evidencia científica
     const porTipo = {}; piezas.forEach(p => porTipo[p.tipo] = (porTipo[p.tipo] || 0) + 1);
-    const tipoRows = Object.keys(porTipo).sort((a, b) => porTipo[b] - porTipo[a])
-      .map(t => [esc(t), porTipo[t], piezas.length ? Math.round(porTipo[t] / piezas.length * 100) + "%" : "—"]);
-
-    // Áreas / temas abordados (de las piezas científicas y los boletines clínicos)
+    const tKeys = Object.keys(porTipo).sort((a, b) => porTipo[b] - porTipo[a]);
+    const tipoRows = tKeys.map(t => [`<div style="text-align:left">${esc(t)}</div>`, porTipo[t], pctN(porTipo[t], piezas.length) + "%", bar(porTipo[t], porTipo[tKeys[0]], C.c)]);
+    // 3. Áreas / temas (top 10)
     const porArea = {}; items.forEach(i => { const a = (i.area && String(i.area).trim()) ? i.area.trim() : "General / sin área"; porArea[a] = (porArea[a] || 0) + 1; });
-    const areaRows = Object.keys(porArea).sort((a, b) => porArea[b] - porArea[a])
-      .map(a => [esc(a), porArea[a], pct(porArea[a])]);
+    const aKeys = Object.keys(porArea).sort((a, b) => porArea[b] - porArea[a]);
+    const areaRows = aKeys.slice(0, 10).map(a => [`<div style="text-align:left">${esc(a)}</div>`, porArea[a], pctN(porArea[a], total) + "%", bar(porArea[a], porArea[aKeys[0]], C.e)]);
+    // 4. Últimas evidencias
+    const ultRows = items.slice(0, 10).map(i => [u.fechaCL(i.fecha), `<span style="color:${i.canal === "EVI Clínico" ? C.e : C.c};font-weight:700">${esc(i.canal)}</span>`,
+      `<div style="text-align:left">${esc(i.titulo || "—")}</div>`, esc(i.area || "—")]);
+    const body = kpis
+      + `<h3 class="rcg-h">1. Evidencia entregada mes a mes</h3>`
+      + table(["Mes", "Piezas EVI Científica", "Ediciones", "Boletines EVI Clínico", "Total", "Volumen"], mesRows, ["l"])
+      + `<h3 class="rcg-h">2. Tipo de evidencia científica</h3>`
+      + table(["Tipo de evidencia", "Cantidad", "%", "Distribución"], tipoRows)
+      + `<h3 class="rcg-h">3. Áreas y temas abordados${aKeys.length > 10 ? " (10 principales)" : ""}</h3>`
+      + table(["Área / tema", "Evidencias", "%", "Distribución"], areaRows)
+      + `<h3 class="rcg-h">4. Últimas evidencias entregadas</h3>`
+      + table(["Fecha", "Canal", "Título", "Área / tema"], ultRows)
+      + `<p class="rcg-nota">Incluye los dos canales de la UBPC: EVI Científica (cada edición contiene varias piezas) y EVI Clínico (boletines). El listado completo está en la exportación a Excel.</p>`;
 
     return {
-      titulo: "Reporte de evidencia entregada", periodo: periodoActual(),
-      body: kpiRow([
-        { v: total, l: "Evidencias entregadas" },
-        { v: piezas.length, l: "Piezas EVI Científica" },
-        { v: edsCient.length, l: "Ediciones EVI Científica" },
-        { v: edsClin.length, l: "Boletines EVI Clínico" }
-      ]) + `<h3>Cantidad por canal de difusión</h3>` +
-        table(["Canal", "Cantidad", "% del total", "Detalle"], canalRows) +
-        `<h3>Tipo de evidencia científica enviada</h3>` +
-        table(["Tipo de evidencia", "Cantidad", "% de las piezas"], tipoRows) +
-        `<h3>Áreas / temas abordados</h3>` +
-        `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Guías o temas clínicos cubiertos por la evidencia difundida. El listado completo de cada evidencia está en la exportación a Excel.</p>` +
-        table(["Área / tema", "Evidencias", "% del total"], areaRows),
+      titulo: "Reporte de Evidencia Entregada", periodo: periodoActual(), body, obsTitulo: "5. Observaciones y recomendaciones",
       excel: {
         headers: ["Fecha", "Canal", "Tipo", "Título", "Área/Tema", "Autores/Fuente", "Año"],
         rows: items.map(i => ({ Fecha: ui().fechaCL(i.fecha), Canal: i.canal, Tipo: i.tipo,
