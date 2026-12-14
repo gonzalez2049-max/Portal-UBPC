@@ -855,7 +855,7 @@
         ${icoRecomendacionHTML()}`;
       const b = document.getElementById("ico-add"); if (b) b.onclick = () => icoForm(null);
       const pb = document.getElementById("ico-params"); if (pb) pb.onclick = () => icoParams();
-      const prb = document.getElementById("ico-print"); if (prb) prb.onclick = () => printInformeICO();
+      const prb = document.getElementById("ico-print"); if (prb) prb.onclick = () => { location.hash = "#/coord/reportes?rep=ico"; };
       bindObs();
       return;
     }
@@ -922,7 +922,7 @@
 
     document.getElementById("ico-add").onclick = () => icoForm(null);
     document.getElementById("ico-params").onclick = () => icoParams();
-    document.getElementById("ico-print").onclick = () => printInformeICO();
+    document.getElementById("ico-print").onclick = () => { location.hash = "#/coord/reportes?rep=ico"; };
     const cpy = document.getElementById("ico-copy");
     if (cpy) cpy.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation();
       const t = (document.getElementById("ico-just-txt") || {}).innerText || "";
@@ -2162,6 +2162,7 @@
   U.icoApi = {
     ordenados: icoOrdenados, index: icoIndex, estado: icoEstado, decision: icoDecision,
     evidencia: icoEvidenciaData, horasBase: icoHorasBase, estimar: icoEstimar,
-    conteo: icoConteo, actividadMes: icoActividadMes, periodoLabel: icoPeriodoLabel, fteFmt: fteFmt
+    conteo: icoConteo, actividadMes: icoActividadMes, periodoLabel: icoPeriodoLabel, fteFmt: fteFmt,
+    justificacion: icoJustificacion, justTexto: icoJustTexto, pctTec: icoPctTec, cap: icoCap
   };
 })();

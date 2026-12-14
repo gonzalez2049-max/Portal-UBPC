@@ -96,6 +96,16 @@
     .rcg-ana{width:100%;border-collapse:separate;border-spacing:6pt} .rcg-ana td{width:50%;vertical-align:top}
     .rcg-ana__t{font-weight:700;color:#0d5044;font-size:10pt;margin-bottom:2pt}
     .rcg-nota{font-size:8pt;color:#6b7a90;margin-top:6pt}
+    .rico-grid{width:100%;border-collapse:separate;border-spacing:0} .rico-box{border:1px solid #dbe6f2;padding:6pt 8pt;vertical-align:top}
+    .rico-dec{width:32%;border:1px solid #dbe6f2;border-top:4px solid #c62f3b;padding:6pt;text-align:center;vertical-align:top}
+    .rico-bars{width:100%;border-collapse:collapse} .rico-l{width:55pt;font-weight:700;font-size:9.5pt;color:#40536f;padding:3pt 0}
+    .rico-bar{width:100%;border-collapse:collapse} .rico-bar td{height:18pt;padding:0}
+    .rico-b{color:#fff;font-weight:700;font-size:9.5pt;padding:0 5pt} .rico-b--ov{background:#c62f3b;text-align:center}
+    .rico-res{font-size:12pt;font-weight:700;margin-top:5pt} .rico-res span{font-size:9pt;color:#5a6b84}
+    .rico-jor{font-size:9pt;color:#5a6b84;margin-top:4pt}
+    .rico-q{font-size:9pt;font-weight:700;color:#40536f} .rico-a{font-family:'Georgia',serif;font-size:22pt;font-weight:700}
+    .rico-s{font-size:8.5pt;color:#5a6b84} .rico-it{font-size:9pt;text-align:left;border-top:1px solid #eef2f5;padding:2pt 0}
+    .rico-r{font-size:9pt;background:#fbe6ea;padding:3pt;margin-top:3pt} .rico-p{font-size:10pt;text-align:justify}
     .rcg-ana__b{min-height:0;height:auto;line-height:1.35} .rcg-ana__b ul,.rcg-ana__b ol{margin:2pt 0 2pt 14pt;padding:0} .rcg-ana__b li{margin:1pt 0}
   </style>`;
   // Convierte las variables CSS (chips y colores de estado) a colores concretos,
@@ -791,6 +801,51 @@
   }
 
   /* ---------- Reporte: Capacidad Operativa y Producción de la UBPC ---------- */
+  // Índice de Capacidad Operativa: mismo resultado que la vista del indicador,
+  // con el formato común de los reportes (encabezado, secciones, observaciones y firma).
+  function repICO() {
+    const api = U.icoApi || {};
+    const recs = api.ordenados ? api.ordenados() : [];
+    const last = recs.length ? recs[recs.length - 1] : null;
+    const D = last && api.decision ? api.decision(last) : null;
+    const J = api.justificacion ? api.justificacion() : null;
+    const HEX = { ok: "#2f8a3e", warn: "#d98514", danger: "#c62f3b" };
+    const perL = last ? api.periodoLabel(last.periodo) : "—";
+    if (!D) return { titulo: "Índice de Capacidad Operativa UBPC", periodo: "—", body: `<p class="muted">Aún no hay registros mensuales. Regístralos en Indicadores → Capacidad Operativa.</p>` };
+    const col = HEX[D.nivel], jcol = J ? HEX[J.nivel] : "#5a6b84";
+    const max = Math.max(D.demanda, D.base) || 1;
+    const pc = v => Math.max(1, Math.round(v / max * 100));
+    const barra = (lab, cells) => `<tr><td class="rico-l">${lab}</td><td class="rico-tc"><table class="rico-bar"><tr>${cells}</tr></table></td></tr>`;
+    const resto = w => w < 100 ? `<td style="width:${100 - w}%"></td>` : "";
+    const wOk = pc(Math.min(D.demanda, D.base)), wOv = D.falta ? pc(D.falta) : 0;
+    const barras = `<table class="rico-bars"><tbody>
+        ${barra("Tienes", `<td class="rico-b" style="width:${pc(D.base)}%;background:#12b5a5">${D.base} h</td>${resto(pc(D.base))}`)}
+        ${barra("Trabajo", `<td class="rico-b" style="width:${wOk}%;background:#5d7fa8">${D.demanda} h</td>${wOv ? `<td class="rico-b rico-b--ov" style="width:${wOv}%">+${D.falta} h</td>` : ""}${resto(wOk + wOv)}`)}
+      </tbody></table>
+      <div class="rico-res" style="color:${col}">${D.falta ? `Faltan <b>${D.falta} h</b> en el mes` : `Sobran <b>${D.sobra} h</b> en el mes`} <span>· ${D.pct}% del tiempo técnico</span></div>
+      <div class="rico-jor">Jornada ${D.jornada} h = <b>${D.base} h técnicas (${D.pctTec}%)</b> + ${D.coord} h coordinación (${100 - D.pctTec}%)</div>`;
+    const it = (ok, t) => `<div class="rico-it"><b style="color:${ok ? jcol : "#a3afbe"}">${ok ? "✔" : "—"}</b> ${t}</div>`;
+    const dec = J ? `<div class="rico-q">¿Se justifica un/a Referente Técnico?</div>
+        <div class="rico-a" style="color:${jcol}">${J.cumple >= 2 ? "SÍ" : J.cumple === 1 ? "AÚN NO" : "NO"}</div>
+        <div class="rico-s">${J.cumple} de 3 criterios</div>
+        ${it(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}${it(J.c2, `Faltan ${J.gapProm} h al mes (prom.)`)}${it(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}
+        ${J.cumple >= 2 && J.semProm ? `<div class="rico-r">Pedir <b>${J.semProm} h semanales</b> protegidas</div>` : ""}` : "";
+    const ult = recs.slice(-6);
+    const rows = ult.map(r => { const d = api.decision(r); return [esc(api.periodoLabel(r.periodo)), d.demanda + " h", d.base + " h",
+      `<strong style="color:${d.falta ? "#c62f3b" : "#2f8a3e"}">${d.falta ? "Faltan " + d.falta + " h" : "Sobran " + d.sobra + " h"}</strong>`, `<strong style="color:${HEX[d.nivel]}">${d.pct}%</strong>`]; });
+    const body = `<h3 class="rcg-h">1. Resultado del mes · ${esc(perL)}</h3>
+      <table class="rico-grid"><tbody><tr><td class="rico-box">${barras}</td><td class="rico-dec" style="border-top-color:${jcol}">${dec}</td></tr></tbody></table>
+      <h3 class="rcg-h">2. Evolución de los últimos meses</h3>
+      ${table(["Mes", "Trabajo técnico", "Horas técnicas", "Diferencia", "% del tiempo técnico"], rows, ["l", "c", "c", "c", "c"])}
+      ${J ? `<h3 class="rcg-h">3. Fundamento</h3><p class="rico-p">${esc(api.justTexto(J))}</p>` : ""}
+      <p class="rcg-nota">Cálculo: trabajo técnico del mes ÷ horas técnicas (${D.pctTec}% de la jornada; el resto es coordinación) × 100.</p>`;
+    return {
+      titulo: "Índice de Capacidad Operativa UBPC", periodo: perL, body, obsTitulo: (J ? "4" : "3") + ". Observaciones y recomendaciones",
+      excel: { headers: ["Mes", "Trabajo técnico (h)", "Horas técnicas (h)", "Diferencia (h)", "% del tiempo técnico"],
+        rows: ult.map(r => { const d = api.decision(r); return { "Mes": api.periodoLabel(r.periodo), "Trabajo técnico (h)": d.demanda, "Horas técnicas (h)": d.base, "Diferencia (h)": d.base - d.demanda, "% del tiempo técnico": d.pct }; }) }
+    };
+  }
+
   function repCapacidadProduccion() {
     const api = U.icoApi || {};
     const recs = api.ordenados ? api.ordenados() : [];
@@ -882,6 +937,7 @@
     { key: "nt234", title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
     { key: "indicadores", title: "Indicadores UBPC", icon: "📏", desc: "Semáforo, cumplimiento, tendencias y alertas por indicador.", build: repIndicadores },
+    { key: "ico", title: "Índice de Capacidad Operativa", icon: "⏱️", desc: "Tu tiempo técnico vs. el trabajo del mes, evolución y justificación de Referente Técnico.", build: repICO },
     { key: "capacidad", title: "Capacidad Operativa y Producción", icon: "🧮", desc: "Índice de capacidad (¿se necesita otra enfermera?), evolución y producción de la UBPC del mes, para la SDGC.", build: repCapacidadProduccion },
     { key: "evidencia", title: "Evidencia entregada", icon: "🔬", desc: "Cantidad y tipo de evidencia difundida: EVI Científica y EVI Clínico.", build: repEvidencia },
     { key: "documental", title: "Gestión Documental", icon: "🗂️", desc: "Inventario de documentos, versiones, estado y V°B° UBPC.", build: repDocumental },
@@ -909,7 +965,7 @@
     // Observaciones editables en todos los reportes (se guardan solas por reporte y salen en PDF/Word)
     const obsKey = "reporte." + key + ".observaciones";
     const obs = S().getConfig(obsKey, "");
-    const obsHTML = /data-concl=/.test(rep.body) ? "" : `<h3 style="text-align:left">Observaciones</h3>
+    const obsHTML = /data-concl=/.test(rep.body) ? "" : `<h3 ${rep.obsTitulo ? 'class="rcg-h"' : 'style="text-align:left"'}>${esc(rep.obsTitulo || "Observaciones")}</h3>
       <p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px">Escribe aquí tu análisis u observaciones del período. Se guarda sola y aparece en el PDF / Word.</p>
       <div class="rep-concl" contenteditable="true" data-concl="${obsKey}">${obs ? esc(obs).replace(/\r?\n/g, "<br>") : ""}</div>`;
     const full = `${hdrHTML(rep.titulo, rep.periodo, rep.filtros)}${rep.body}${obsHTML}${firmaHTML()}`;
