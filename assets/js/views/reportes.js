@@ -615,48 +615,75 @@
 
   function repIndicadores() {
     const IC = U.indicadoresCalc || {};
-    const list = S().all("indicadores");
+    const ORD = { Estructura: 0, Proceso: 1, Resultado: 2, Impacto: 3 };
+    const list = S().all("indicadores").slice().sort((x, y) => ((ORD[x.tipo] ?? 9) - (ORD[y.tipo] ?? 9)) || String(x.nombre || "").localeCompare(String(y.nombre || "")));
+    const C = { verde: "#1f9d55", amarillo: "#e0912f", rojo: "#c62f3b", sd: "#8a97a8", t: "#0f8f83" };
     const semLabel = { verde: "En meta", amarillo: "En seguimiento", rojo: "Intervención", sd: "Sin datos" };
-    const by = k => list.filter(i => (IC.semaforo ? IC.semaforo(i) : "sd") === k).length;
-    const rows = list.map(i => {
-      const cur = IC.currentValue ? IC.currentValue(i) : null;
+    const TC = IC.TIPO_COLOR || {};
+    const nf = v => v == null || v === "" || isNaN(v) ? "—" : String(Math.round(Number(v) * 10) / 10).replace(".", ",") + "%";
+    const metaTxt = i => { if (i.meta === "" || i.meta == null) return "—";
+      if (i.sentido === "Dentro de un rango") return `${nf(i.meta).replace("%", "")}–${nf(i.metaMax)}`;
+      return (i.sentido === "Menor es mejor" ? "≤\u00a0" : "≥\u00a0") + nf(i.meta); };
+    const nw = x => `<span style="white-space:nowrap">${x}</span>`;
+    const D = list.map(i => {
       const sem = IC.semaforo ? IC.semaforo(i) : "sd";
-      const tnd = IC.tendencia ? IC.tendencia(i) : { arrow: "→", txt: "" };
-      return [
-        esc(i.nombre || ""), esc(i.tipo || ""),
-        (cur == null ? "—" : String(cur).replace(".", ",") + "%"),
-        (i.meta === "" || i.meta == null ? "—" : i.meta + "%"),
-        pctFmt(IC.cumplimiento ? IC.cumplimiento(i) : null),
-        `<strong>${esc(semLabel[sem])}</strong>`,
-        esc(tnd.arrow + " " + (tnd.txt || "")),
-        esc(i.responsable || ""), esc(i.periodicidad || "")
-      ];
+      const ser = IC.serie ? IC.serie(i) : [];
+      const reales = ser.filter(p => p.periodo !== "Línea base");
+      return { i, sem, cur: IC.currentValue ? IC.currentValue(i) : null, cum: IC.cumplimiento ? IC.cumplimiento(i) : null,
+        tnd: IC.tendencia ? IC.tendencia(i) : { arrow: "→", txt: "", fav: null }, ser,
+        lb: i.lineaBase === "" || i.lineaBase == null ? null : Number(i.lineaBase),
+        ult: reales[reales.length - 1], ant: reales[reales.length - 2] };
     });
-    const alertas = list.filter(i => (IC.semaforo ? IC.semaforo(i) : "sd") === "rojo")
-      .map(i => [esc(i.nombre || ""), esc(i.tipo || ""), pctFmt(IC.cumplimiento ? IC.cumplimiento(i) : null), esc(i.responsable || "")]);
+    const by = k => D.filter(d => d.sem === k).length;
+    const kpi = (v, l, c, sub) => `<td class="rcg-kpi" style="border-top-color:${c}"><div class="rcg-kpi__v" style="color:${c}">${v}</div><div class="rcg-kpi__l">${esc(l)}</div>${sub ? `<div class="rcg-kpi__d muted">${sub}</div>` : ""}</td>`;
+    const tipos = Object.keys(ORD).map(t => [t, list.filter(i => i.tipo === t).length]).filter(x => x[1]).map(x => `${x[1]} ${x[0].toLowerCase()}`).join(" · ");
+    const conDato = D.filter(d => d.sem !== "sd").length;
+    const pctOf = n => conDato ? Math.round(n / conDato * 100) + "% de los medidos" : "";
+    const kpis = `<table class="rcg-kpis"><tbody><tr>
+      ${kpi(list.length, "Indicadores", C.t, tipos)}
+      ${kpi(by("verde"), "En meta", C.verde, pctOf(by("verde")))}
+      ${kpi(by("amarillo"), "En seguimiento", C.amarillo, pctOf(by("amarillo")))}
+      ${kpi(by("rojo"), "En intervención", C.rojo, by("sd") ? `${by("sd")} sin datos` : pctOf(by("rojo")))}
+    </tr></tbody></table>`;
+    const nombre = d => `<div style="text-align:left"><strong>${esc(d.i.nombre || "")}</strong><div class="muted" style="font-size:.85em"><span style="color:${TC[d.i.tipo] || "#667"};font-weight:700">●</span> ${esc(d.i.tipo || "—")}${d.i.periodicidad ? " · " + esc(d.i.periodicidad) : ""}</div></div>`;
+    const bar = (n, c) => `<div class="rev-bar"><span style="width:${n ? Math.max(3, Math.min(100, n)) : 0}%;background:${c}"></span></div>`;
+    const estado = d => `<strong style="color:${C[d.sem]};white-space:nowrap">${semLabel[d.sem]}</strong>`;
+    // 1. Semáforo
+    const semRows = D.map(d => [nombre(d), `<strong style="color:${C[d.sem]}">${nf(d.cur)}</strong>`, nw(metaTxt(d.i)),
+      `<div style="display:flex;align-items:center;gap:6px"><span style="min-width:34px;font-weight:700">${d.cum == null ? "—" : d.cum + "%"}</span>${bar(d.cum, C[d.sem])}</div>`, estado(d)]);
+    // 2. Evolución
+    const tCol = t => t.fav == null ? "#667" : (t.fav ? C.verde : C.rojo);
+    const evoRows = D.map(d => [nombre(d), nf(d.lb),
+      d.ant ? `${nf(d.ant.valor)}<div class="muted" style="font-size:.8em">${esc(d.ant.periodo)}</div>` : "—",
+      d.ult ? `<strong>${nf(d.ult.valor)}</strong><div class="muted" style="font-size:.8em">${esc(d.ult.periodo)}</div>` : "—",
+      d.tnd.d == null ? `<span class="muted">—</span>` : nw(`<strong style="color:${tCol(d.tnd)}">${esc(d.tnd.arrow)} ${esc(String(d.tnd.txt || "").replace(".", ","))}</strong>`)]);
+    const resp = [...new Set(list.map(i => (i.responsable || "").trim()).filter(Boolean))];
+    // 3. Prioridades (intervención y seguimiento)
+    const brecha = d => { if (d.cur == null || d.i.meta === "" || d.i.meta == null) return "—";
+      const m = Number(d.i.meta), mx = Number(d.i.metaMax);
+      const g = d.i.sentido === "Menor es mejor" ? d.cur - m : d.i.sentido === "Dentro de un rango" ? (d.cur < m ? m - d.cur : d.cur - mx) : m - d.cur;
+      return g > 0 ? String(Math.round(g * 10) / 10).replace(".", ",") + " pts" : "—"; };
+    const prio = D.filter(d => d.sem === "rojo" || d.sem === "amarillo").sort((x, y) => (x.sem === "rojo" ? 0 : 1) - (y.sem === "rojo" ? 0 : 1) || (x.cum ?? 0) - (y.cum ?? 0));
+    const prioRows = prio.map(d => [nombre(d), estado(d), `<strong style="color:${C[d.sem]}">${nf(d.cur)}</strong>`, nw(metaTxt(d.i)), nw(`<strong>${brecha(d)}</strong>`)].concat(resp.length > 1 ? [esc(d.i.responsable || "—")] : []));
+    const sinD = D.filter(d => d.sem === "sd");
+    let n = 0; const h = t => `<h3 class="rcg-h">${++n}. ${t}</h3>`;
+    const body = kpis
+      + h("Semáforo de indicadores") + table(["Indicador", "Resultado actual", "Meta", "Cumplimiento", "Estado"], semRows, ["l"])
+      + h("Evolución de los resultados") + table(["Indicador", "Línea base", "Medición anterior", "Última medición", "Variación"], evoRows, ["l"])
+      + h("Indicadores que requieren acción")
+      + (prioRows.length ? table(["Indicador", "Estado", "Resultado", "Meta", "Brecha a la meta"].concat(resp.length > 1 ? ["Responsable"] : []), prioRows, ["l"])
+        : `<p style="color:${C.verde};font-weight:700;margin:.3rem 0">Todos los indicadores medidos están en meta.</p>`)
+      + (sinD.length ? `<p class="rcg-nota"><b>Sin datos:</b> ${sinD.map(d => esc(d.i.nombre || "")).join("; ")}.</p>` : "")
+      + `<p class="rcg-nota">Cumplimiento = resultado respecto de la meta (tope 100%). Brecha = puntos que faltan para alcanzar la meta. Variación = diferencia con la medición anterior (verde: mejora; rojo: empeora; — : aún no hay dos mediciones).${resp.length === 1 ? " Responsable de los indicadores: " + esc(resp[0]) + "." : ""}</p>`;
     return {
-      titulo: "Reporte de Indicadores UBPC", periodo: periodoActual(),
-      body: kpiRow([
-        { v: list.length, l: "Indicadores" }, { v: by("verde"), l: "En meta" },
-        { v: by("amarillo"), l: "En seguimiento" }, { v: by("rojo"), l: "En intervención" }
-      ]) + `<h3>Indicadores registrados</h3>` +
-        table(["Indicador", "Tipo", "Resultado", "Meta", "Cumplimiento", "Semáforo", "Tendencia", "Responsable", "Periodicidad"], rows, ["l"]) +
-        `<h3>Alertas — indicadores en intervención</h3>` +
-        table(["Indicador", "Tipo", "Cumplimiento", "Responsable"], alertas, ["l"]),
+      titulo: "Reporte de Indicadores UBPC", periodo: periodoActual(), body, obsTitulo: (n + 1) + ". Observaciones y recomendaciones",
       excel: {
-        headers: ["Indicador", "Tipo", "Resultado", "Meta", "Cumplimiento", "Semáforo", "Tendencia", "Responsable", "Periodicidad"],
-        rows: list.map(i => {
-          const cur = IC.currentValue ? IC.currentValue(i) : null;
-          const tnd = IC.tendencia ? IC.tendencia(i) : { arrow: "", txt: "" };
-          return {
-            Indicador: i.nombre, Tipo: i.tipo, Resultado: cur == null ? "" : cur,
-            Meta: i.meta === "" || i.meta == null ? "" : i.meta + "%",
-            Cumplimiento: pctFmt(IC.cumplimiento ? IC.cumplimiento(i) : null),
-            "Semáforo": semLabel[IC.semaforo ? IC.semaforo(i) : "sd"],
-            Tendencia: (tnd.arrow + " " + (tnd.txt || "")).trim(),
-            Responsable: i.responsable || "", Periodicidad: i.periodicidad || ""
-          };
-        })
+        headers: ["Indicador", "Tipo", "Línea base", "Resultado", "Meta", "Cumplimiento", "Semáforo", "Tendencia", "Responsable", "Periodicidad"],
+        rows: D.map(d => ({
+          Indicador: d.i.nombre, Tipo: d.i.tipo, "Línea base": d.lb == null ? "" : d.lb, Resultado: d.cur == null ? "" : d.cur,
+          Meta: metaTxt(d.i), Cumplimiento: d.cum == null ? "" : d.cum + "%", "Semáforo": semLabel[d.sem],
+          Tendencia: (d.tnd.arrow + " " + (d.tnd.txt || "")).trim(), Responsable: d.i.responsable || "", Periodicidad: d.i.periodicidad || ""
+        }))
       }
     };
   }
