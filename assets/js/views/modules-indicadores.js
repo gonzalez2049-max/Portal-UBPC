@@ -567,52 +567,43 @@
       : `Se mantendrá el monitoreo mensual para evaluar si la sobrecarga se sostiene (cálculo a ${per}).`;
     return t;
   }
+  // Vista simple y uniforme: 1 respuesta, 3 números del mismo tamaño, 1 barra.
   function icoJustHTML(J) {
     const u = ui();
     if (!J) return "";
     const col = DEC_COLOR[J.nivel];
-    const crit = (ok, titulo, texto) => `<div class="ico-crit ${ok ? "is-ok" : ""}"><span class="ico-crit__ic">${ok ? "✔" : "○"}</span>
-      <div><div class="ico-crit__t">${titulo}</div><div class="ico-crit__d">${texto}</div></div></div>`;
-    return `<div class="ico-just" style="--jc:${col}">
-      <div class="ico-just__head">
-        <div><div class="ico-just__eb">¿Se justifica un/a Referente Técnico?</div>
-          <div class="ico-just__verdict">${DEC_EMOJI[J.nivel]} ${u.esc(J.verdict)} <span class="ico-just__score">${J.cumple} de 3 criterios</span></div></div>
+    const chip = (ok, t) => `<span class="icv-chip ${ok ? "is-ok" : ""}">${ok ? "✔" : "○"} ${t}</span>`;
+    return `<div class="icv-card" style="--ic:${col}">
+      <div class="icv-title">${DEC_EMOJI[J.nivel]} ${J.cumple >= 2 ? "Sí se justifica un/a Referente Técnico" : J.cumple === 1 ? "Aún no se justifica un/a Referente Técnico" : "No se justifica un/a Referente Técnico"} <span class="icv-score">${J.cumple} de 3 criterios</span></div>
+      <div class="icv-chips">
+        ${chip(J.c1, `Sobrecarga en ${J.sobre} de ${J.n6} meses`)}
+        ${chip(J.c2, `Faltan ${J.gapProm} h al mes en promedio`)}
+        ${chip(J.c3, `${J.audPend12 + J.pendientes} tarea(s) sin hacer`)}
       </div>
-      <div class="ico-just__crits">
-        ${crit(J.c1, "Sobrecarga permanente", `<strong>${J.sobre} de ${J.n6}</strong> meses sobre tus ${J.base} h técnicas.`)}
-        ${crit(J.c2, "Horas sin cubrir significativas", `<strong>${J.gapProm} h/mes</strong> en promedio (≈ ${J.semProm} h por semana) · umbral ${J.umbralMag} h${J.acum ? ` · <strong>${J.acum} h</strong> acumuladas en ${J.n12} meses` : ""}.`)}
-        ${crit(J.c3, "Trabajo que queda sin hacer", `<strong>${J.audPend12}</strong> medición(es) RNAO/BPSO sin realizar · <strong>${J.pend}</strong> solicitud(es) pendiente(s) · <strong>${J.venc}</strong> compromiso(s) vencido(s).`)}
-      </div>
-      ${J.cumple >= 2 && J.modalidad ? `<div class="ico-just__reco">📌 Se recomienda ${J.modalidad}.</div>` : ""}
-      <details class="ico-just__txt"><summary class="ico-just__txt-h"><span>📝 Texto listo para el oficio o informe</span><button class="btn btn--ghost btn--sm" id="ico-copy">📋 Copiar</button></summary>
-        <p id="ico-just-txt">${u.esc(icoJustTexto(J))}</p></details>
+      ${J.cumple >= 2 && J.modalidad ? `<div class="icv-line">📌 Recomendación: ${J.modalidad}.</div>` : ""}
+      <details class="icv-txt"><summary>📝 Ver texto para el oficio</summary>
+        <p id="ico-just-txt">${u.esc(icoJustTexto(J))}</p>
+        <button class="btn btn--ghost btn--sm" id="ico-copy">📋 Copiar texto</button></details>
     </div>`;
   }
 
-  // Resultado del mes en 3 pasos: jornada → reparto técnico/coordinación → trabajo del mes
-  function icoHeroHTML(last, vari) {
+  function icoHeroHTML(last, prev) {
     const u = ui();
     const D = icoDecision(last);
     const col = DEC_COLOR[D.nivel];
-    const max = Math.max(D.demanda, D.base) * 1.08 || 1;
-    const wDem = Math.min(100, D.demanda / max * 100), wCap = D.base / max * 100;
-    return `<div class="ico-hero" style="--hc:${col}">
-      <div class="ico-hero__steps">
-        <div class="ico-st"><span class="ico-st__n">1</span><div><em>Tu jornada mensual</em><b>${D.jornada} h</b></div></div>
-        <div class="ico-st ico-st--split"><span class="ico-st__n">2</span><div style="flex:1"><em>Cómo se reparte</em>
-          <div class="ico-split"><div class="ico-split__t" style="flex:${D.pctTec}">${D.pctTec}% técnico · <b>${D.base} h</b></div><div class="ico-split__c" style="flex:${100 - D.pctTec}">${100 - D.pctTec}% coord. · ${D.coord} h</div></div></div></div>
-        <div class="ico-st"><span class="ico-st__n">3</span><div><em>Trabajo técnico de ${u.esc(icoPeriodoLabel(last.periodo))}</em><b style="color:${col}">${D.demanda} h</b></div></div>
+    const Pp = prev ? icoDecision(prev) : null;
+    const max = Math.max(D.demanda, D.base) * 1.05 || 1;
+    const title = D.falta ? `Este mes te faltaron ${D.falta} horas` : `Este mes te sobraron ${D.sobra} horas`;
+    const tile = (lab, val, sub, c) => `<div class="icv-tile"><span>${lab}</span><b${c ? ` style="color:${c}"` : ""}>${val}</b><em>${sub}</em></div>`;
+    return `<div class="icv-card" style="--ic:${col}">
+      <div class="icv-title">${DEC_EMOJI[D.nivel]} ${title} <span class="icv-score">${u.esc(icoPeriodoLabel(last.periodo))}</span></div>
+      <div class="icv-tiles">
+        ${tile("Tiempo técnico disponible", D.base + " h", `${D.pctTec}% de tu jornada de ${D.jornada} h`)}
+        ${tile("Trabajo técnico realizado", D.demanda + " h", Pp ? `${D.demanda - Pp.demanda >= 0 ? "+" : ""}${D.demanda - Pp.demanda} h vs ${icoPeriodoLabel(prev.periodo)}` : "Suma de actividades del mes")}
+        ${tile(D.falta ? "Horas que faltan" : "Horas de holgura", (D.falta || D.sobra) + " h", D.falta ? `≈ ${D.semF} h por semana` : "Tu tiempo alcanza", col)}
       </div>
-      <div class="ico-hero__res">
-        <div class="ico-hero__pct" style="color:${col}">${D.pct == null ? "—" : D.pct + "%"}</div>
-        <div class="ico-hero__txt">
-          <div class="ico-hero__q">de tu tiempo técnico está ocupado</div>
-          <div class="ico-hero__verdict" style="color:${col}">${DEC_EMOJI[D.nivel]} ${u.esc(D.verdict)}</div>
-          <div class="ico-hero__det">${D.detalle}</div>
-          ${vari || ""}
-        </div>
-      </div>
-      <div class="ico-hero__bar"><div class="ico-hero__fill" style="width:${wDem}%"></div><div class="ico-hero__cap" style="left:${wCap}%"><span>Tus ${D.base} h técnicas</span></div></div>
+      <div class="icv-bar"><div class="icv-bar__f" style="width:${Math.min(100, D.demanda / max * 100)}%"></div><div class="icv-bar__m" style="left:${D.base / max * 100}%"></div></div>
+      <div class="icv-line">Ocupaste el <b style="color:${col}">${D.pct}%</b> de tu tiempo técnico. El otro ${100 - D.pctTec}% de la jornada (${D.coord} h) es coordinación.</div>
     </div>`;
   }
 
@@ -902,7 +893,7 @@
     }).join("");
 
     box.innerHTML = `<div class="ico-data__head"><h4 class="ico-sec-title">📊 Resultado del mes</h4>${addBtn}</div>
-      ${icoHeroHTML(last, vari)}
+      ${icoHeroHTML(last, prev)}
       ${icoJustHTML(icoJustificacion())}
 
       <details class="ico-mas">

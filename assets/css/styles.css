@@ -3175,3 +3175,21 @@ body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d;
 .ico-hero__cap span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;color:#17263d;margin-bottom:2px}
 details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__txt>summary::-webkit-details-marker{display:none}
 @media (max-width:760px){.ico-hero__steps{grid-template-columns:1fr}.ico-hero__res{flex-direction:column;align-items:flex-start}}
+.icv-card{background:#fff;border:1px solid #e3e9ef;border-top:4px solid var(--ic);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.icv-title{font-size:17px;font-weight:800;color:var(--ic);display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.icv-score{font-size:12px;font-weight:700;color:#5a6b84;background:#f1f4f8;border-radius:999px;padding:2px 10px}
+.icv-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.icv-tile{background:#f6f9fb;border-radius:10px;padding:10px 12px;text-align:center}
+.icv-tile span{display:block;font-size:13px;font-weight:700;color:#40536f}
+.icv-tile b{display:block;font-family:var(--font-disp);font-size:28px;color:#17263d;line-height:1.2;margin:2px 0}
+.icv-tile em{display:block;font-style:normal;font-size:12.5px;color:#6b7a90}
+.icv-bar{position:relative;height:12px;background:#eef2f5;border-radius:7px;margin:14px 0 8px}
+.icv-bar__f{position:absolute;left:0;top:0;bottom:0;background:var(--ic);border-radius:7px;opacity:.8}
+.icv-bar__m{position:absolute;top:-4px;bottom:-4px;width:3px;background:#17263d;border-radius:2px}
+.icv-line{font-size:13.5px;color:#40536f;margin-top:8px}
+.icv-chips{display:flex;flex-wrap:wrap;gap:8px}
+.icv-chip{font-size:13.5px;font-weight:600;color:#5a6b84;background:#f1f4f8;border-radius:8px;padding:6px 10px}
+.icv-chip.is-ok{color:#17263d;background:color-mix(in srgb,var(--ic) 12%,#fff)}
+.icv-txt{margin-top:10px;font-size:13.5px;color:#40536f}.icv-txt summary{cursor:pointer;font-weight:700;color:#40536f}
+.icv-txt p{margin:8px 0;line-height:1.5}
+@media (max-width:760px){.icv-tiles{grid-template-columns:1fr}}
