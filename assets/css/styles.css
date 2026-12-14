@@ -3154,3 +3154,24 @@ body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d;
 .gen-rap__t{font-size:12.5px;font-weight:700;color:#40536f;margin:.3rem 0 .35rem}
 .gen-rap__otros{border:1.5px dashed #b7c4d4;background:#fff;color:#40536f;border-radius:9px;padding:.42rem .6rem;font-size:12.5px;font-weight:700;cursor:pointer;max-width:260px}
 .gen-rap__otros.is-on{border-style:solid;border-color:#17263d;background:#17263d;color:#fff}
+.ico-hero{border:1px solid #e3e9ef;border-left:6px solid var(--hc);border-radius:14px;padding:.9rem 1.1rem;background:#fff;margin:.3rem 0 .8rem}
+.ico-hero__steps{display:grid;grid-template-columns:1fr 2fr 1.2fr;gap:.6rem;margin-bottom:.8rem}
+.ico-st{display:flex;gap:.55rem;align-items:flex-start;background:#f6f9fb;border-radius:10px;padding:.55rem .7rem}
+.ico-st__n{flex:none;width:22px;height:22px;border-radius:50%;background:#17263d;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.ico-st em{display:block;font-style:normal;font-size:11.5px;color:#5a6b84;font-weight:600}
+.ico-st b{font-family:var(--font-disp);font-size:1.35rem;color:#17263d}
+.ico-split{display:flex;gap:3px;margin-top:.3rem;font-size:12px;font-weight:700}
+.ico-split>div{border-radius:7px;padding:.32rem .5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico-split__t{background:#12b5a5;color:#fff}.ico-split__t b{font-family:inherit;font-size:13px;color:#fff}
+.ico-split__c{background:#e2e7f0;color:#40536f;text-align:center;min-width:135px}
+.ico-hero__res{display:flex;gap:1rem;align-items:center}
+.ico-hero__pct{font-family:var(--font-disp);font-size:3rem;font-weight:800;line-height:1}
+.ico-hero__q{font-size:13px;color:#5a6b84;font-weight:600}
+.ico-hero__verdict{font-size:1.15rem;font-weight:800;margin:.1rem 0}
+.ico-hero__det{font-size:13px;color:#40536f}
+.ico-hero__bar{position:relative;height:14px;background:#eef2f5;border-radius:8px;margin:1.6rem 0 .2rem}
+.ico-hero__fill{position:absolute;left:0;top:0;bottom:0;background:var(--hc);border-radius:8px;opacity:.85}
+.ico-hero__cap{position:absolute;top:-5px;bottom:-5px;width:3px;background:#17263d;border-radius:2px}
+.ico-hero__cap span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;color:#17263d;margin-bottom:2px}
+details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__txt>summary::-webkit-details-marker{display:none}
+@media (max-width:760px){.ico-hero__steps{grid-template-columns:1fr}.ico-hero__res{flex-direction:column;align-items:flex-start}}

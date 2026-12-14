@@ -247,23 +247,25 @@
     const m = String(p || "").match(/^(\d{4})-(\d{2})/);
     return m ? MESES_ICO[Number(m[2]) - 1] + " " + m[1] : (p || "—");
   }
+  // El/la coordinador/a reparte su jornada: un % para trabajo técnico (por
+  // defecto 80%) y el resto para coordinación. 100% = todo el tiempo TÉCNICO.
+  function icoPctTec() { const v = Number(S().getConfig("ico.pctTecnico", 80)); return v > 0 && v <= 100 ? v : 80; }
+  function icoCap(rec) { const h = Number(rec && rec.horas) || icoHorasBase(); return Math.round(h * icoPctTec() / 100); }
   function icoIndex(rec) {
     const h = Number(rec && rec.horas);
     const d = Number(rec && rec.demanda);
-    if (!h || isNaN(d)) return null;
-    return Math.round(d / h * 100);
+    if (!h || isNaN(d) || String(rec.demanda) === "") return null;
+    return Math.round(d / icoCap(rec) * 100);
   }
   // Estado del índice ALINEADO con el veredicto de dotación (misma base: el
   // trabajo del mes en "enfermeras"). Así el número grande y la frase "¿se
   // necesita enfermera?" nunca se contradicen.
   function icoEstado(pct) {
     if (pct == null) return { k: "neutral", l: "Sin datos", c: "var(--neutral)" };
-    const reqR = Math.round(pct / 10) / 10;            // trabajo en enfermeras (1 decimal)
-    const defR = Math.round((reqR - 1) * 10) / 10;     // enfermeras que faltan
-    if (defR <= 0) return { k: "ok", l: "Una enfermera basta", c: "var(--verde)" };
-    if (defR < 0.3) return { k: "warn", l: "Al límite", c: "var(--naranjo)" };
-    if (defR < 1) return { k: "warn", l: "Supera a una enfermera · refuerzo parcial", c: "var(--naranjo)" };
-    return { k: "danger", l: "Supera a una enfermera · se necesita otra EU", c: "var(--danger)" };
+    if (pct <= 100) return { k: "ok", l: "Alcanza", c: "var(--verde)" };
+    if (pct <= 130) return { k: "warn", l: "Al límite", c: "var(--naranjo)" };
+    if (pct <= 200) return { k: "warn", l: "Sobrecarga · refuerzo parcial", c: "var(--naranjo)" };
+    return { k: "danger", l: "Se necesita otra EU", c: "var(--danger)" };
   }
   function icoOrdenados() {
     return S().all("capacidadOperativa").slice().sort((a, b) => String(a.periodo || "").localeCompare(String(b.periodo || "")));
@@ -340,9 +342,10 @@
     const u = ui();
     u.modal({
       title: "Parámetros del cálculo de demanda",
-      body: `<p class="card__hint">El portal cuenta la <strong>cantidad</strong> de cada actividad del mes y la multiplica por su <strong>tiempo promedio</strong> (incluye preparación, ejecución y registro). La suma es el <strong>trabajo técnico</strong> del mes. Se compara con lo que alcanza a hacer <strong>una enfermera</strong>: 100% = justo una enfermera.</p>
+      body: `<p class="card__hint">El portal cuenta la <strong>cantidad</strong> de cada actividad del mes y la multiplica por su <strong>tiempo promedio</strong> (incluye preparación, ejecución y registro). La suma es el <strong>trabajo técnico</strong> del mes. Se compara con tus <strong>horas técnicas</strong>: la parte de tu jornada que no es coordinación. 100% = todo tu tiempo técnico.</p>
         ${u.formHTML([
-          { name: "horasBase", label: "Horas que trabaja 1 enfermera al mes (= 100%)", type: "number", value: icoHorasBase(), hint: "Horas que una EU dedica al trabajo técnico de la UBPC en el mes. Es la referencia: 100% = una enfermera." },
+          { name: "horasBase", label: "Jornada mensual (horas)", type: "number", value: icoHorasBase(), hint: "Horas totales del mes (ej.: 44 h semanales ≈ 176 h)." },
+          { name: "pctTecnico", label: "% de la jornada para trabajo técnico", type: "number", attrs: 'min="10" max="100" step="5"', value: icoPctTec(), hint: "El resto es coordinación y gestión. Sugerido para coordinador/a: 80% técnico · 20% coordinación." },
           { name: "pesoSolicitudes", label: "Horas por solicitud técnica / consulta", type: "number", attrs: 'step="0.5"', value: icoPesos().solicitudes, hint: "Recepción, análisis, respuesta técnica y registro. Sugerido: " + ICO_PESOS_DEF.solicitudes + " h." },
           { name: "pesoReuniones", label: "Horas por reunión / comité", type: "number", attrs: 'step="0.5"', value: icoPesos().reuniones, hint: "Preparación, reunión y acta. Sugerido: " + ICO_PESOS_DEF.reuniones + " h." },
           { name: "pesoCapacitaciones", label: "Horas por capacitación", type: "number", attrs: 'step="0.5"', value: icoPesos().capacitaciones, hint: "Preparación de material, dictado y evaluación. Sugerido: " + ICO_PESOS_DEF.capacitaciones + " h." },
@@ -367,6 +370,7 @@
         m.querySelector("[data-save]").onclick = () => {
           const d = u.readForm(m);
           S().setConfig("ico.horasBase", Number(d.horasBase) || 160);
+          S().setConfig("ico.pctTecnico", Math.min(100, Math.max(10, Number(d.pctTecnico) || 80)));
           S().setConfig("ico.pesoSolicitudes", Number(d.pesoSolicitudes) || 0);
           S().setConfig("ico.pesoReuniones", Number(d.pesoReuniones) || 0);
           S().setConfig("ico.pesoCapacitaciones", Number(d.pesoCapacitaciones) || 0);
@@ -387,7 +391,7 @@
     const mesActual = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
     u.modal({
       title: (rec.id ? "Editar" : "Registrar") + " mes · Capacidad Operativa",
-      body: `<p class="card__hint">Índice = demanda técnica mensual ÷ horas profesionales disponibles × 100. Se calcula y clasifica automáticamente.</p>
+      body: `<p class="card__hint">Índice = trabajo técnico del mes ÷ tus horas técnicas (${icoPctTec()}% de la jornada) × 100.</p>
         ${u.formHTML([
           { name: "periodo", label: "Mes", type: "month", required: true, value: rec.periodo || mesActual }
         ], {})}
@@ -397,7 +401,7 @@
         </div>
         ${u.formHTML([
           { name: "demanda", label: "Trabajo técnico del mes (horas)", type: "number", required: true, value: rec.demanda != null ? rec.demanda : "", hint: "Suma de horas de trabajo técnico del mes. Estímala desde el portal o escríbela a mano." },
-          { name: "horas", label: "Horas que trabaja una enfermera al mes (= 100%)", type: "number", required: true, value: rec.horas != null ? rec.horas : icoHorasBase(), hint: "Referencia de una EU a jornada completa (editable en Parámetros). 100% = una enfermera." },
+          { name: "horas", label: "Tu jornada mensual (horas)", type: "number", required: true, value: rec.horas != null ? rec.horas : icoHorasBase(), hint: "Jornada completa del mes. El " + icoPctTec() + "% se considera tiempo técnico y el resto coordinación (editable en Parámetros)." },
           { name: "auditPend", label: "Mediciones RNAO/BPSO que NO se alcanzaron a hacer (n° de unidades)", type: "number", value: rec.auditPend != null ? rec.auditPend : "", hint: "Unidades que debían medirse este mes y quedaron sin medir por falta de tiempo. Cada una suma " + icoHorasAudit() + " h de trabajo no realizado." },
           { name: "nota", label: "Observación (opcional)", type: "textarea", full: true, value: rec.nota || "" }
         ], {})}
@@ -448,29 +452,27 @@
   // compara con la dotación actual (1 = el/la coordinador/a). Todos los textos
   // usan esta función para que número y conclusión nunca se contradigan.
   function icoDecision(rec) {
-    const base = Number(rec.horas) || icoHorasBase();   // horas que hace 1 enfermera/mes
-    const demanda = Number(rec.demanda);
-    const pct = base > 0 ? Math.round(demanda / base * 100) : null;   // % de una enfermera
-    const req = base > 0 ? demanda / base : 0;           // trabajo del mes, en "enfermeras"
-    const reqR = Math.round(req * 10) / 10;
-    const dotacion = 1;                                  // enfermeras actuales (coordinador/a)
-    const defR = Math.round((reqR - dotacion) * 10) / 10;
-    const dias = Math.max(1, Math.round(defR * 5));       // equivalencia en días/semana
-    let nivel, verdict, requiere, detalle;
-    if (defR <= 0) {
-      nivel = "ok"; requiere = false; verdict = "No se necesita otra enfermera";
-      detalle = `El trabajo de este mes equivale a <strong>${fteFmt(reqR)}</strong> enfermera(s) y hoy hay <strong>${dotacion}</strong>: <strong>la dotación actual alcanza</strong> (ocupa el ${pct}% de una enfermera).`;
-    } else if (defR < 0.3) {
-      nivel = "warn"; requiere = false; verdict = "Al límite · conviene monitorear";
-      detalle = `El trabajo equivale a <strong>${fteFmt(reqR)}</strong> enfermeras (${pct}% de una) y hoy hay <strong>${dotacion}</strong>: <strong>alcanza justo</strong>, con holgura mínima. Aún no se justifica otra enfermera, pero conviene vigilar la tendencia.`;
-    } else if (defR < 1) {
-      nivel = "warn"; requiere = true; verdict = "Se necesita refuerzo parcial de enfermera";
-      detalle = `El trabajo equivale a <strong>${fteFmt(reqR)}</strong> enfermeras y hoy hay <strong>${dotacion}</strong>: <strong>falta el equivalente a ${fteFmt(defR)} de una enfermera</strong> (≈ ${dias} día(s) por semana). Se justifica reforzar con una EU referente a tiempo parcial.`;
-    } else {
-      nivel = "danger"; requiere = true; verdict = "Se necesita otra enfermera";
-      detalle = `El trabajo equivale a <strong>${fteFmt(reqR)}</strong> enfermeras y hoy solo hay <strong>${dotacion}</strong>: <strong>se necesita al menos una EU referente más</strong> (faltan ${fteFmt(defR)} enfermeras).`;
-    }
-    return { base, demanda, pct, req, reqR, dispR: dotacion, dotacion, defR, nivel, verdict, requiere, detalle };
+    const jornada = Number(rec.horas) || icoHorasBase();
+    const pctTec = icoPctTec();
+    const base = icoCap(rec);                             // horas técnicas disponibles
+    const coord = jornada - base;                         // horas de coordinación
+    const demanda = Number(rec.demanda) || 0;
+    const pct = base > 0 ? Math.round(demanda / base * 100) : null;
+    const falta = Math.max(0, Math.round(demanda - base));
+    const sobra = Math.max(0, Math.round(base - demanda));
+    const hDia = jornada / (4.33 * 5);
+    const semF = Math.round(falta / 4.33);
+    const diasF = Math.round(falta / 4.33 / hDia * 10) / 10;
+    const req = base > 0 ? demanda / base : 0, reqR = Math.round(req * 10) / 10, dotacion = 1, defR = Math.round((reqR - 1) * 10) / 10;
+    const est = icoEstado(pct);
+    const nivel = est.k === "neutral" ? "ok" : est.k;
+    const requiere = pct > 130;
+    const verdict = pct <= 100 ? "Tu tiempo técnico alcanza" : pct <= 130 ? "Al límite · conviene monitorear" : pct <= 200 ? "Sobrecarga: el trabajo supera tu tiempo técnico" : "Sobrecarga grave: el trabajo duplica tu tiempo técnico";
+    const faltaTxt = `faltan <strong>${falta} h</strong> en el mes (≈ ${semF} h por semana, ${String(diasF).replace(".", ",")} día(s))`;
+    const detalle = pct <= 100
+      ? `El trabajo técnico (<strong>${demanda} h</strong>) cabe en tus <strong>${base} h técnicas</strong>: quedan ${sobra} h de holgura.`
+      : `El trabajo técnico (<strong>${demanda} h</strong>) supera tus <strong>${base} h técnicas</strong>: ${faltaTxt}.`;
+    return { jornada, pctTec, base, coord, demanda, pct, falta, sobra, semF, diasF, req, reqR, dispR: dotacion, dotacion, defR, nivel, verdict, requiere, detalle };
   }
   const DEC_COLOR = { ok: "var(--verde)", warn: "var(--naranjo)", danger: "var(--danger)" };
   const DEC_EMOJI = { ok: "🟢", warn: "🟡", danger: "🔴" };
@@ -503,7 +505,7 @@
   // Conclusión en una sola línea (vista compacta del índice)
   function icoFTEline(rec) {
     const D = icoDecision(rec);
-    return `El trabajo del mes equivale a <b>${fteFmt(D.reqR)} enfermera(s)</b> (${D.pct}% de una) y hoy hay <b>${D.dotacion}</b> → <b style="color:${DEC_COLOR[D.nivel]}">${D.verdict}</b>.`;
+    return `${D.detalle} → <b style="color:${DEC_COLOR[D.nivel]}">${D.verdict}</b>.`;
   }
 
   /* ---- JUSTIFICACIÓN DE REFERENTE TÉCNICO (lectura simple en HORAS) ----
@@ -514,38 +516,39 @@
      trabajo que queda pendiente o vencido. Con 2 de 3 se justifica. */
   const SEM_MES = 4.33;   // semanas promedio por mes
   function icoJustificacion() {
-    const recs = icoOrdenados().filter(r => Number(r.demanda) >= 0 && (Number(r.horas) || icoHorasBase()) > 0);
+    const recs = icoOrdenados().filter(r => Number(r.demanda) >= 0 && icoCap(r) > 0);
     if (!recs.length) return null;
     const hA = icoHorasAudit();
     const noHecho = r => (Number(r.auditPend) || 0) * hA;           // trabajo que quedó sin hacer
-    const gap = r => Math.max(0, Number(r.demanda) + noHecho(r) - (Number(r.horas) || icoHorasBase()));
+    const gap = r => Math.max(0, Number(r.demanda) + noHecho(r) - icoCap(r));
     const last = recs[recs.length - 1];
-    const base = Number(last.horas) || icoHorasBase();
-    const hDia = base / (SEM_MES * 5);                 // horas de una jornada diaria
+    const base = icoCap(last);                         // horas técnicas disponibles
+    const jornada = Number(last.horas) || icoHorasBase();
+    const hDia = jornada / (SEM_MES * 5);              // horas de una jornada diaria
     const ult6 = recs.slice(-6), ult12 = recs.slice(-12);
     const sobre = ult6.filter(r => gap(r) > 0).length;
     const gapMes = Math.round(gap(last));
     const gapProm = Math.round(ult6.reduce((a, r) => a + gap(r), 0) / ult6.length);
     const acum = Math.round(ult12.reduce((a, r) => a + gap(r), 0));
-    const acumMeses = Math.round(acum / base * 10) / 10;
+    const acumMeses = Math.round(acum / jornada * 10) / 10;
     const semProm = Math.round(gapProm / SEM_MES);       // horas semanales sin cubrir (promedio)
     const diasProm = Math.round(gapProm / SEM_MES / hDia * 10) / 10;
     const ev = icoEvidenciaData();
     const pendientes = ev.pend + ev.venc;
-    const umbralMag = Math.round(base / 5);              // = 1 día por semana sin cubrir, al mes
+    const umbralMag = Math.round(jornada / 5);           // = 1 día por semana sin cubrir, al mes
     const c1 = ult6.length >= 3 ? sobre >= Math.ceil(ult6.length / 2) : gap(last) > 0;
     const c2 = gapProm >= umbralMag;
     const audPendMes = Number(last.auditPend) || 0;
     const audPend12 = ult12.reduce((a, r) => a + (Number(r.auditPend) || 0), 0);
     const c3 = pendientes > 0 || audPend12 > 0;
     const cumple = [c1, c2, c3].filter(Boolean).length;
-    const jornadaSem = Math.round(base / SEM_MES);
+    const jornadaSem = Math.round(jornada / SEM_MES);
     const modalidad = semProm >= jornadaSem * 0.8 ? `un/a Referente Técnico a <strong>jornada completa</strong> (${jornadaSem} h semanales)`
       : semProm > 0 ? `un/a Referente Técnico con <strong>${semProm} horas semanales protegidas</strong> (≈ ${String(diasProm).replace(".", ",")} día(s) por semana)`
       : "";
     const nivel = cumple >= 2 ? "danger" : cumple === 1 ? "warn" : "ok";
     const verdict = cumple >= 2 ? "Se justifica un/a Referente Técnico" : cumple === 1 ? "Señales de sobrecarga · aún no basta para justificar" : "Por ahora no se justifica";
-    return { recs, last, base, n6: ult6.length, n12: ult12.length, sobre, gapMes, gapProm, acum, acumMeses, semProm, diasProm,
+    return { recs, last, base, jornada, pctTec: icoPctTec(), n6: ult6.length, n12: ult12.length, sobre, gapMes, gapProm, acum, acumMeses, semProm, diasProm,
       pend: ev.pend, venc: ev.venc, pendientes, hA, audPendMes, audPend12, audHoras12: Math.round(audPend12 * hA), pilares: icoPilares(), umbralMag, c1, c2, c3, cumple, modalidad, nivel, verdict };
   }
   function icoJustTexto(J) {
@@ -553,7 +556,8 @@
     if (!J) return "";
     const per = icoPeriodoLabel(J.last.periodo);
     let t = `La coordinación de la UBPC tiene a cargo ${J.pilares} pilares/programas (entre ellos, el programa RNAO/BPSO), sostenidos por una sola enfermera. `
-      + `En los últimos ${J.n6} meses, el trabajo técnico de la UBPC superó la jornada de una enfermera en ${J.sobre} de ellos. `
+      + `Del total de la jornada (${J.jornada} h/mes), el ${J.pctTec}% (${J.base} h) corresponde a trabajo técnico y el ${100 - J.pctTec}% a coordinación. `
+      + `En los últimos ${J.n6} meses, el trabajo técnico superó las horas técnicas disponibles en ${J.sobre} de ellos. `
       + `En promedio quedan ${J.gapProm} horas mensuales sin cubrir (≈ ${J.semProm} horas semanales)`
       + (J.acum > 0 ? `, acumulando ${J.acum} horas en los últimos ${J.n12} meses, equivalentes a ${String(J.acumMeses).replace(".", ",")} meses de trabajo de una enfermera a jornada completa` : "") + ". ";
     if (J.audPend12 > 0) t += `Por falta de tiempo, quedaron sin realizar ${J.audPend12} medición(es) RNAO/BPSO por unidad en los últimos ${J.n12} meses (${J.audHoras12} horas de trabajo a ${String(J.hA).replace(".", ",")} h cada una), lo que afecta el seguimiento de la implementación de las guías. `;
@@ -571,23 +575,44 @@
       <div><div class="ico-crit__t">${titulo}</div><div class="ico-crit__d">${texto}</div></div></div>`;
     return `<div class="ico-just" style="--jc:${col}">
       <div class="ico-just__head">
-        <div><div class="ico-just__eb">Justificación de Referente Técnico</div>
+        <div><div class="ico-just__eb">¿Se justifica un/a Referente Técnico?</div>
           <div class="ico-just__verdict">${DEC_EMOJI[J.nivel]} ${u.esc(J.verdict)} <span class="ico-just__score">${J.cumple} de 3 criterios</span></div></div>
       </div>
-      <div class="ico-just__nums">
-        <div><b>${J.gapMes} h</b><span>sin cubrir en ${u.esc(icoPeriodoLabel(J.last.periodo))}</span></div>
-        <div><b>${J.semProm} h</b><span>por semana (promedio ${J.n6} meses)</span></div>
-        <div><b>${J.acum} h</b><span>acumuladas en ${J.n12} meses${J.acum ? " = " + String(J.acumMeses).replace(".", ",") + " meses de una EU" : ""}</span></div>
-      </div>
-      <p class="kpi__sub" style="margin:-.3rem 0 .6rem">Horas sin cubrir = trabajo realizado + mediciones RNAO/BPSO no realizadas (${String(J.hA).replace(".", ",")} h c/u) − ${J.base} h de una enfermera. Coordinación a cargo de <strong>${J.pilares} pilares/programas</strong>.</p>
       <div class="ico-just__crits">
-        ${crit(J.c1, "1 · La sobrecarga es permanente", `El trabajo superó las ${J.base} h de una enfermera en <strong>${J.sobre} de los últimos ${J.n6} meses</strong>${J.n6 >= 3 ? " (se cumple con la mitad o más)" : ""}.`)}
-        ${crit(J.c2, "2 · Las horas sin cubrir son significativas", `En promedio faltan <strong>${J.gapProm} h al mes</strong>; el umbral es ${J.umbralMag} h (= 1 día por semana).`)}
-        ${crit(J.c3, "3 · Ya hay trabajo que se está quedando sin hacer", `<strong>${J.audPend12}</strong> medición(es) RNAO/BPSO sin realizar en ${J.n12} meses (${J.audHoras12} h)${J.audPendMes ? `, ${J.audPendMes} este mes` : ""} · <strong>${J.pend}</strong> solicitud(es) pendiente(s) · <strong>${J.venc}</strong> compromiso(s) vencido(s).`)}
+        ${crit(J.c1, "Sobrecarga permanente", `<strong>${J.sobre} de ${J.n6}</strong> meses sobre tus ${J.base} h técnicas.`)}
+        ${crit(J.c2, "Horas sin cubrir significativas", `<strong>${J.gapProm} h/mes</strong> en promedio (≈ ${J.semProm} h por semana) · umbral ${J.umbralMag} h${J.acum ? ` · <strong>${J.acum} h</strong> acumuladas en ${J.n12} meses` : ""}.`)}
+        ${crit(J.c3, "Trabajo que queda sin hacer", `<strong>${J.audPend12}</strong> medición(es) RNAO/BPSO sin realizar · <strong>${J.pend}</strong> solicitud(es) pendiente(s) · <strong>${J.venc}</strong> compromiso(s) vencido(s).`)}
       </div>
       ${J.cumple >= 2 && J.modalidad ? `<div class="ico-just__reco">📌 Se recomienda ${J.modalidad}.</div>` : ""}
-      <div class="ico-just__txt"><div class="ico-just__txt-h"><span>📝 Texto listo para el oficio o informe</span><button class="btn btn--ghost btn--sm" id="ico-copy">📋 Copiar</button></div>
-        <p id="ico-just-txt">${u.esc(icoJustTexto(J))}</p></div>
+      <details class="ico-just__txt"><summary class="ico-just__txt-h"><span>📝 Texto listo para el oficio o informe</span><button class="btn btn--ghost btn--sm" id="ico-copy">📋 Copiar</button></summary>
+        <p id="ico-just-txt">${u.esc(icoJustTexto(J))}</p></details>
+    </div>`;
+  }
+
+  // Resultado del mes en 3 pasos: jornada → reparto técnico/coordinación → trabajo del mes
+  function icoHeroHTML(last, vari) {
+    const u = ui();
+    const D = icoDecision(last);
+    const col = DEC_COLOR[D.nivel];
+    const max = Math.max(D.demanda, D.base) * 1.08 || 1;
+    const wDem = Math.min(100, D.demanda / max * 100), wCap = D.base / max * 100;
+    return `<div class="ico-hero" style="--hc:${col}">
+      <div class="ico-hero__steps">
+        <div class="ico-st"><span class="ico-st__n">1</span><div><em>Tu jornada mensual</em><b>${D.jornada} h</b></div></div>
+        <div class="ico-st ico-st--split"><span class="ico-st__n">2</span><div style="flex:1"><em>Cómo se reparte</em>
+          <div class="ico-split"><div class="ico-split__t" style="flex:${D.pctTec}">${D.pctTec}% técnico · <b>${D.base} h</b></div><div class="ico-split__c" style="flex:${100 - D.pctTec}">${100 - D.pctTec}% coord. · ${D.coord} h</div></div></div></div>
+        <div class="ico-st"><span class="ico-st__n">3</span><div><em>Trabajo técnico de ${u.esc(icoPeriodoLabel(last.periodo))}</em><b style="color:${col}">${D.demanda} h</b></div></div>
+      </div>
+      <div class="ico-hero__res">
+        <div class="ico-hero__pct" style="color:${col}">${D.pct == null ? "—" : D.pct + "%"}</div>
+        <div class="ico-hero__txt">
+          <div class="ico-hero__q">de tu tiempo técnico está ocupado</div>
+          <div class="ico-hero__verdict" style="color:${col}">${DEC_EMOJI[D.nivel]} ${u.esc(D.verdict)}</div>
+          <div class="ico-hero__det">${D.detalle}</div>
+          ${vari || ""}
+        </div>
+      </div>
+      <div class="ico-hero__bar"><div class="ico-hero__fill" style="width:${wDem}%"></div><div class="ico-hero__cap" style="left:${wCap}%"><span>Tus ${D.base} h técnicas</span></div></div>
     </div>`;
   }
 
@@ -662,7 +687,7 @@
     const pct = icoIndex(last), est = icoEstado(pct);
     const D = icoDecision(last);
     const tend = d.actPrev === 0 ? "" : (d.dAct > 0 ? " La actividad va en aumento respecto al mes anterior, lo que proyecta una brecha creciente." : d.dAct < 0 ? " La actividad disminuyó respecto al mes anterior." : "");
-    const parte1 = `En <strong>${u.esc(icoPeriodoLabel(last.periodo))}</strong> el trabajo técnico de la UBPC ocupó el <strong>${pct}% de una enfermera</strong>, es decir, equivalió a <strong>${fteFmt(D.reqR)} enfermera(s)</strong> de dedicación frente a <strong>${D.dotacion}</strong> disponible (el/la coordinador/a).`;
+    const parte1 = `En <strong>${u.esc(icoPeriodoLabel(last.periodo))}</strong> el trabajo técnico de la UBPC fue de <strong>${D.demanda} h</strong>, frente a <strong>${D.base} h técnicas</strong> disponibles del/de la coordinador/a (${D.pctTec}% de una jornada de ${D.jornada} h; el ${100 - D.pctTec}% restante es coordinación). Es decir, ocupó el <strong>${pct}%</strong> del tiempo técnico.`;
     const evid = ` Como respaldo operativo se registran <strong>${d.pend}</strong> solicitud(es) pendiente(s)${d.avgResp != null ? ` (respuesta promedio ${d.avgResp} días)` : ""}, <strong>${d.venc}</strong> compromiso(s) vencido(s) y una cobertura de <strong>${d.cob}/${d.totalUn}</strong> unidades en el mes.`;
     const reco = D.requiere
       ? ` <strong>Recomendación:</strong> ${D.detalle} Se recomienda gestionar ante la Subdirección de Gestión del Cuidado la incorporación de un/a <strong>enfermero/a referente</strong> para asegurar la continuidad técnica y la cobertura de las unidades.`
@@ -748,17 +773,16 @@
           <div class="icr__lbl">Resultado del mes</div>
           <div class="icr__big" style="color:${est.c}">${pct == null ? "—" : pct + "%"}</div>
           <span class="icr__badge b-${est.k}">${est.l}</span>
-          <div class="icr__meta">${last ? u.esc(last.demanda) : "—"} h de trabajo ÷ ${last ? u.esc(last.horas) : "—"} h de una enfermera · 100% = una enfermera</div>
+          <div class="icr__meta">${D ? D.demanda + " h de trabajo técnico ÷ " + D.base + " h técnicas (" + D.pctTec + "% de " + D.jornada + " h; " + (100 - D.pctTec) + "% coordinación)" : "—"}</div>
         </div>
         <div class="icr__box">
-          <div class="icr__lbl">¿Se necesita otra enfermera?</div>
+          <div class="icr__lbl">Horas del mes</div>
           <div class="icr__fte">
-            <div class="icr__fteb"><b>${req != null ? fteFmt(req) : "—"}</b><span>enfermeras de trabajo</span></div>
-            <div class="icr__fteb"><b>${D ? D.dotacion : "—"}</b><span>enfermeras hoy</span></div>
-            <div class="icr__fteb"><b style="color:${deficit != null && deficit > 0 ? "#c62f3b" : "#1c7a4c"}">${deficit != null ? (deficit > 0 ? "+" : "") + fteFmt(deficit) : "—"}</b><span>${deficit != null && deficit > 0 ? "faltan" : "holgura"}</span></div>
+            <div class="icr__fteb"><b>${D ? D.demanda : "—"}</b><span>h de trabajo técnico</span></div>
+            <div class="icr__fteb"><b>${D ? D.base : "—"}</b><span>h técnicas disponibles</span></div>
+            <div class="icr__fteb"><b style="color:${D && D.falta ? "#c62f3b" : "#1c7a4c"}">${D ? (D.falta ? D.falta : D.sobra) : "—"}</b><span>${D && D.falta ? "h faltan" : "h de holgura"}</span></div>
           </div>
           ${D ? `<div style="margin-top:4px"><span class="icr__badge b-${D.nivel}">${u.esc(D.verdict)}</span></div>` : ""}
-          <div class="icr__meta">El trabajo del mes equivale a ${req != null ? fteFmt(req) : "—"} enfermera(s) · 1 enfermera ≈ ${D ? D.base : "—"} h/mes</div>
         </div>
       </div>
 
@@ -773,7 +797,7 @@
             <div class="icr__fteb"><b>${J.acum} h</b><span>acumuladas ${J.n12} meses</span></div>
           </div>
           <div style="font-size:10.5px;line-height:1.5;margin-top:4px">
-            ${ck(J.c1)} Sobrecarga permanente: ${J.sobre} de ${J.n6} meses sobre la jornada de una enfermera.<br>
+            ${ck(J.c1)} Sobrecarga permanente: ${J.sobre} de ${J.n6} meses sobre las ${J.base} h técnicas disponibles.<br>
             ${ck(J.c2)} Horas sin cubrir significativas: ${J.gapProm} h/mes promedio (umbral ${J.umbralMag} h = 1 día/semana).<br>
             ${ck(J.c3)} Trabajo sin hacer: ${J.audPend12} medición(es) RNAO/BPSO no realizadas (${J.audHoras12} h), ${J.pend} solicitud(es) pendiente(s) y ${J.venc} compromiso(s) vencido(s).</div>
           <div style="font-size:10.5px;line-height:1.45;margin-top:6px;text-align:justify">${u.esc(icoJustTexto(J))}</div>
@@ -854,12 +878,12 @@
     // En HORAS (no en fracciones de enfermera): así la distancia entre el trabajo
     // y lo que alcanza a hacer una enfermera se ve tal cual es.
     const reqVals = recs.map(r => Math.round(Number(r.demanda) || 0));
-    const dispVals = recs.map(r => Math.round(Number(r.horas) || icoHorasBase()));
+    const dispVals = recs.map(r => icoCap(r));
     const maxY = Math.ceil(Math.max.apply(null, reqVals.concat(dispVals)) * 1.15 / 50) * 50;
     const chart = recs.length > 1
       ? U.charts.lineChart({ labels, valueSuffix: "", maxY, series: [
           { name: "Horas de trabajo del mes", color: "var(--danger)", values: reqVals },
-          { name: "Horas que alcanza 1 enfermera", color: "#12b5a5", values: dispVals }
+          { name: "Tus horas técnicas (" + icoPctTec() + "% de la jornada)", color: "#12b5a5", values: dispVals }
         ] })
       : `<p class="kpi__sub">Registra al menos dos meses para ver la tendencia.</p>`;
 
@@ -868,7 +892,7 @@
       return `<tr>
         <td><strong>${u.esc(icoPeriodoLabel(r.periodo))}</strong></td>
         <td class="right">${r.demanda != null ? u.esc(r.demanda) : "—"}</td>
-        <td class="right">${r.horas != null ? u.esc(r.horas) : "—"}</td>
+        <td class="right">${r.horas != null ? icoCap(r) + ' <span class="kpi__sub">de ' + u.esc(r.horas) + "</span>" : "—"}</td>
         <td class="right">${Number(r.auditPend) ? u.esc(r.auditPend) + " <span class=\"kpi__sub\">(" + Math.round(Number(r.auditPend) * icoHorasAudit()) + " h)</span>" : "—"}</td>
         <td class="right" style="font-weight:800;color:${e.c}">${pct == null ? "—" : pct + "%"}</td>
         <td><span class="badge badge--${e.k}">${e.l}</span></td>
@@ -878,30 +902,21 @@
     }).join("");
 
     box.innerHTML = `<div class="ico-data__head"><h4 class="ico-sec-title">📊 Resultado del mes</h4>${addBtn}</div>
-      <div class="ico-result">
-        <div class="ico-result__num" style="color:${est.c}">${lp == null ? "—" : lp + "%"}</div>
-        <div class="ico-result__mid">
-          <span class="badge badge--${est.k}">${est.l}</span>
-          <div class="kpi__sub">${u.esc(icoPeriodoLabel(last.periodo))} · ${u.esc(last.demanda)} h de trabajo ÷ ${u.esc(last.horas)} h de una enfermera · <strong>100% = una enfermera</strong></div>
-          ${vari}
-        </div>
-        <div class="ico-result__read" style="--rc:${est.c}">🧮 ${icoFTEline(last)}</div>
-      </div>
+      ${icoHeroHTML(last, vari)}
       ${icoJustHTML(icoJustificacion())}
 
       <details class="ico-mas">
-        <summary class="ico-mas__sum">📈 Ver evolución, cálculo, evidencia y recomendación</summary>
+        <summary class="ico-mas__sum">📈 Ver detalle: cálculo, evolución, evidencia y recomendación</summary>
         <div style="margin-top:.6rem">
-          ${icoFTEcardHTML(last)}
-          <h4 class="ico-sec-title" style="margin:1.1rem 0 .1rem">🧮 Cómo se calcula la demanda · ${u.esc(icoPeriodoLabel(last.periodo))}</h4>
-          <p class="kpi__sub" style="margin:.1rem 0 .4rem">El trabajo (demanda) es la <strong>suma del tiempo de cada actividad</strong> del mes (cantidad × tiempo promedio). Se divide por las horas que alcanza a hacer <strong>una enfermera</strong> (${u.esc(last.horas)} h): <strong>bajo 100%</strong> una enfermera basta; <strong>sobre 100%</strong> el trabajo supera a una persona. Ajusta los tiempos en <strong>⚙️ Parámetros</strong> si no reflejan tu realidad.</p>
+          <h4 class="ico-sec-title" style="margin:.4rem 0 .1rem">🧮 Cómo se calcula la demanda · ${u.esc(icoPeriodoLabel(last.periodo))}</h4>
+          <p class="kpi__sub" style="margin:.1rem 0 .4rem">El trabajo (demanda) es la <strong>suma del tiempo de cada actividad</strong> del mes (cantidad × tiempo promedio). Se divide por tus <strong>horas técnicas</strong> (${icoCap(last)} h = ${icoPctTec()}% de ${u.esc(last.horas)} h; el resto es coordinación): <strong>bajo 100%</strong> alcanza; <strong>sobre 100%</strong> el trabajo supera tu tiempo técnico. Ajusta los tiempos en <strong>⚙️ Parámetros</strong> si no reflejan tu realidad.</p>
           ${icoBreakdownHTML(last.periodo)}
           <div class="btn-row" style="margin:.4rem 0 .2rem"><button class="btn btn--ghost btn--sm" id="ico-recalc-last">🔗 Recalcular ${u.esc(icoPeriodoLabel(last.periodo))} con la actividad del portal</button></div>
-          <h4 class="ico-sec-title" style="margin:1.1rem 0 .1rem">📈 Horas de trabajo vs. horas de una enfermera, mes a mes</h4>
-          <p class="kpi__sub" style="margin:.1rem 0 .3rem">La línea <strong>roja</strong> son las horas de trabajo técnico de cada mes; la <strong>verde</strong>, las horas que alcanza a hacer una enfermera. <strong>La distancia entre ambas son las horas que quedan sin cubrir.</strong></p>
+          <h4 class="ico-sec-title" style="margin:1.1rem 0 .1rem">📈 Trabajo técnico vs. tus horas técnicas, mes a mes</h4>
+          <p class="kpi__sub" style="margin:.1rem 0 .3rem">La línea <strong>roja</strong> son las horas de trabajo técnico de cada mes; la <strong>verde</strong>, tus horas técnicas disponibles. <strong>La distancia entre ambas son las horas que quedan sin cubrir.</strong></p>
           <div style="margin:.4rem 0">${chart}</div>
           <div class="table-wrap"><table class="tbl"><thead><tr>
-            <th>Mes</th><th class="right">Demanda (h)</th><th class="right">Horas disp. (h)</th><th class="right">RNAO no medidas</th><th class="right">Índice</th><th>Estado</th><th></th>
+            <th>Mes</th><th class="right">Demanda (h)</th><th class="right">Horas técnicas (h)</th><th class="right">RNAO no medidas</th><th class="right">Índice</th><th>Estado</th><th></th>
           </tr></thead><tbody>${rows}</tbody></table></div>
           ${icoEvidenciaHTML()}
           ${icoRecomendacionHTML()}
@@ -912,7 +927,7 @@
     document.getElementById("ico-params").onclick = () => icoParams();
     document.getElementById("ico-print").onclick = () => printInformeICO();
     const cpy = document.getElementById("ico-copy");
-    if (cpy) cpy.onclick = () => {
+    if (cpy) cpy.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation();
       const t = (document.getElementById("ico-just-txt") || {}).innerText || "";
       const done = () => u.toast("Texto copiado", "ok");
       try { navigator.clipboard.writeText(t).then(done, () => u.toast("No se pudo copiar; selecciónalo manualmente", "warn")); }
@@ -946,7 +961,7 @@
       ["Responsable", "Coordinador UBPC"]
     ];
     const bandas = [
-      ["ok", "≤ 100%", "Una enfermera basta"],
+      ["ok", "≤ 100%", "Tu tiempo técnico alcanza"],
       ["warn", "101 – 130%", "Al límite · monitorear"],
       ["warn", "131 – 200%", "Refuerzo parcial de EU"],
       ["danger", "> 200%", "Se necesita otra EU"]
@@ -976,7 +991,7 @@
                 <div class="ico-frac">
                   <span class="ico-frac__num">Demanda técnica mensual</span>
                   <span class="ico-frac__bar"></span>
-                  <span class="ico-frac__den">Horas profesionales disponibles</span>
+                  <span class="ico-frac__den">Horas técnicas disponibles (80% de la jornada)</span>
                 </div>
                 <span class="ico-frac__x">× 100</span>
               </div>
@@ -988,7 +1003,7 @@
               ${bandas.map(b => `<div class="ico-sem__band ico-sem__band--${b[0]}">
                 <b>${b[1]}</b><span>${b[2]}</span></div>`).join("")}
             </div>
-            <p class="kpi__sub" style="margin:.5rem 0 0">A menor índice, mayor holgura: un valor sobre 100% indica que la demanda técnica supera las horas profesionales disponibles.</p>
+            <p class="kpi__sub" style="margin:.5rem 0 0">A menor índice, mayor holgura: un valor sobre 100% indica que el trabajo técnico supera las horas técnicas disponibles (la jornada menos el tiempo de coordinación).</p>
           </div>
           <div class="ico-class" style="margin-top:.7rem">
             ${clase.map(c => `<div class="ico-cl"><span>${c[0]}</span><b>${c[1]}</b></div>`).join("")}
