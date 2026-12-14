@@ -702,34 +702,68 @@
   }
 
   function repDocumental() {
+    const u = ui();
     const docs = S().all("documentos").slice().sort((a, b) => (a.codigo || "").localeCompare(b.codigo || ""));
+    const prots = S().all("protocolosEnf");
+    const cods = S().all("codigosInternos");
+    const anio = new Date().getFullYear(), anioS = String(anio);
     const total = docs.length;
-    const vigentes = docs.filter(d => /vigente/i.test(d.estado || "")).length;
-    const revisados = docs.filter(d => /s[íi]/i.test(d.revisadoUBP || "")).length;
-    const pctRev = total ? Math.round(revisados / total * 100) : 0;
-    const enProceso = docs.filter(d => /borrador|revisi|enviado/i.test(d.estado || "")).length;
-    const pctT = n => total ? Math.round(n / total * 100) + "%" : "—";
-    // Por tipo de documento
-    const byTipo = {}; docs.forEach(d => { const t = d.tipo || "Sin tipo"; (byTipo[t] = byTipo[t] || { n: 0, vig: 0 }).n++; if (/vigente/i.test(d.estado || "")) byTipo[t].vig++; });
-    const tipoRows = Object.keys(byTipo).sort((a, b) => byTipo[b].n - byTipo[a].n).map(t => [esc(t), byTipo[t].n, byTipo[t].vig, pctT(byTipo[t].n)]);
-    // Por estado (producción documental y qué falta)
-    const byEstado = {}; docs.forEach(d => { const e = d.estado || "Sin estado"; byEstado[e] = (byEstado[e] || 0) + 1; });
-    const estadoRows = Object.keys(byEstado).sort((a, b) => byEstado[b] - byEstado[a]).map(e => [esc(e), byEstado[e], pctT(byEstado[e])]);
-    const porRevisar = total - revisados;
+    const vig = d => /vigente/i.test(d.estado || "");
+    const proc = d => /borrador|revisi|enviado/i.test(d.estado || "");
+    const vb = d => /s[íi]/i.test(d.revisadoUBP || "");
+    const ver = d => parseFloat(String(d.version || "1").replace(",", ".")) || 1;
+    const fAnio = d => String(d.fecha || d.fechaCreacion || "").slice(0, 4) === anioS;
+    const vigentes = docs.filter(vig).length, enProceso = docs.filter(proc).length, conVB = docs.filter(vb).length;
+    const pct = (n, t) => t ? Math.round(n / t * 100) : 0;
+    // Protocolos de enfermería: próxima revisión según vigencia
+    const VM = { "6 meses": 6, "1 año": 12, "2 años": 24, "3 años": 36, "4 años": 48, "5 años": 60 };
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const protInfo = prots.map(r => { const m = VM[r.vigencia]; let d = null, dias = null;
+      if (m && r.fecha) { d = new Date(r.fecha); if (!isNaN(d)) { d.setMonth(d.getMonth() + m); dias = Math.round((d - hoy) / 86400000); } else d = null; }
+      return { r, d, dias, est: dias == null ? "Sin fecha" : dias < 0 ? "Vencido" : dias <= 90 ? "Por vencer" : "Vigente" }; });
+    const pv = k => protInfo.filter(x => x.est === k).length;
+    const uni = r => Array.isArray(r.unidad) ? r.unidad.join(", ") : (r.unidad || "—");
+    const C = { v: "#2f8a3e", p: "#e0912f", r: "#c62f3b", a: "#176ac0", m: "#7a5cd0" };
+    const kpi = (v, l, c, sub) => `<td class="rcg-kpi" style="border-top-color:${c}"><div class="rcg-kpi__v" style="color:${c}">${v}</div><div class="rcg-kpi__l">${esc(l)}</div>${sub ? `<div class="rcg-kpi__d muted">${sub}</div>` : ""}</td>`;
+    const kpis = `<table class="rcg-kpis"><tbody><tr>
+      ${kpi(total, "Documentos institucionales", C.a, `${docs.filter(fAnio).length} registrados en ${anio}`)}
+      ${kpi(vigentes, "Vigentes", C.v, pct(vigentes, total) + "% del total")}
+      ${kpi(enProceso, "En proceso", C.p, "Borrador · revisión · enviado")}
+      ${kpi(pct(conVB, total) + "%", "Con V°B° UBPC", C.m, `${conVB} de ${total}`)}
+    </tr></tbody></table>`;
+    // 1. Por tipo
+    const tipos = {}; docs.forEach(d => { const t = d.tipo || "Sin tipo"; const o = tipos[t] = tipos[t] || { n: 0, vig: 0, proc: 0, vb: 0, nuevos: 0, act: 0 };
+      o.n++; if (vig(d)) o.vig++; if (proc(d)) o.proc++; if (vb(d)) o.vb++; if (fAnio(d)) { if (ver(d) > 1) o.act++; else o.nuevos++; } });
+    const tipoRows = Object.keys(tipos).sort((a, b) => tipos[b].n - tipos[a].n).map(t => { const o = tipos[t];
+      return [`<strong>${esc(t)}</strong>`, o.n, o.vig, o.proc, o.nuevos, o.act, `${pct(o.vb, o.n)}%`]; });
+    if (tipoRows.length) { const T = k => Object.values(tipos).reduce((a, o) => a + o[k], 0);
+      tipoRows.push(["<strong>Total</strong>", `<strong>${total}</strong>`, `<strong>${T("vig")}</strong>`, `<strong>${T("proc")}</strong>`, `<strong>${T("nuevos")}</strong>`, `<strong>${T("act")}</strong>`, `<strong>${pct(conVB, total)}%</strong>`]); }
+    // 2. Protocolos de enfermería
+    const protRows = protInfo.filter(x => x.est !== "Vigente").sort((a, b) => (a.dias == null ? 1e9 : a.dias) - (b.dias == null ? 1e9 : b.dias)).slice(0, 12)
+      .map(x => [esc(x.r.codigo || "—"), `<div style="text-align:left">${esc(x.r.nombre || "—")}</div>`, esc(uni(x.r)), x.d ? u.fechaCL(x.d) : "—",
+        `<strong style="color:${x.est === "Vencido" ? C.r : x.est === "Por vencer" ? C.p : "#5a6b84"}">${x.est}</strong>`]);
+    const protKpis = `<table class="rcg-kpis"><tbody><tr>${kpi(prots.length, "Protocolos de enfermería", C.a)}${kpi(pv("Vigente"), "Vigentes", C.v)}${kpi(pv("Por vencer"), "Por vencer (≤ 90 días)", C.p)}${kpi(pv("Vencido"), "Vencidos", C.r)}</tr></tbody></table>`;
+    // 3. Pendientes de V°B°
+    const pendVB = docs.filter(d => !vb(d) && !/obsolet/i.test(d.estado || ""));
+    const vbRows = pendVB.slice(0, 12).map(d => [esc(d.codigo || "—"), `<div style="text-align:left">${esc(d.nombre || "—")}</div>`, esc(d.tipo || "—"), "v" + esc(d.version || "1"), esc(d.estado || "—")]);
+    // 4. Códigos internos del año (trabajo hecho fuera del portal)
+    const fam = {}; cods.filter(c => String(c.fecha || "").slice(0, 4) === anioS).forEach(c => { const l = String(c.familiaLabel || c.familia || "Otro").replace(/\s*\(UBPC-\w+\)/, ""); fam[l] = (fam[l] || 0) + 1; });
+    const famRows = Object.keys(fam).sort((a, b) => fam[b] - fam[a]).map(k => [`<div style="text-align:left">${esc(k)}</div>`, fam[k]]);
+    const body = kpis
+      + `<h3 class="rcg-h">1. Producción por tipo de documento</h3>`
+      + table(["Tipo", "Total", "Vigentes", "En proceso", `Nuevos ${anio}`, `Actualizados ${anio}`, "Con V°B°"], tipoRows, ["l"])
+      + `<h3 class="rcg-h">2. Control de protocolos de enfermería</h3>` + protKpis
+      + (protRows.length ? table(["Código", "Protocolo", "Unidad(es)", "Próxima revisión", "Estado"], protRows) : `<p class="muted">Todos los protocolos están vigentes.</p>`)
+      + `<h3 class="rcg-h">3. Documentos pendientes de V°B° UBPC</h3>`
+      + (vbRows.length ? table(["Código", "Documento", "Tipo", "Versión", "Estado"], vbRows) + (pendVB.length > 12 ? `<p class="rcg-nota">Y ${pendVB.length - 12} más (ver Excel).</p>` : "") : `<p class="muted">Todos los documentos tienen V°B° UBPC.</p>`)
+      + `<h3 class="rcg-h">4. Códigos internos emitidos en ${anio}</h3>`
+      + (famRows.length ? table(["Tipo de registro", "Códigos"], famRows) : `<p class="muted">Sin códigos internos emitidos este año.</p>`)
+      + `<p class="rcg-nota">Nuevos = versión 1; actualizados = versión 2 o superior. Protocolos «por vencer»: revisión dentro de los próximos 90 días según su vigencia.</p>`;
     return {
-      titulo: "Reporte de Gestión Documental", periodo: periodoActual(),
-      body: kpiRow([
-        { v: total, l: "Documentos" }, { v: vigentes, l: "Vigentes" },
-        { v: enProceso, l: "En proceso" }, { v: pctRev + "%", l: "Con V°B° UBPC" }
-      ]) + `<h3>Producción por tipo de documento</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Qué ha producido la UBPC y cuántos están vigentes. El inventario completo está en la exportación a Excel.</p>`
-        + table(["Tipo de documento", "Total", "Vigentes", "% del total"], tipoRows)
-        + `<h3>Por estado</h3>` + table(["Estado", "Documentos", "% del total"], estadoRows)
-        + `<h3>Validación UBPC · qué falta</h3>`
-        + kpiRow([{ v: revisados, l: "Con V°B° UBPC" }, { v: porRevisar, l: "Por revisar / validar" }]),
+      titulo: "Reporte de Gestión Documental", periodo: periodoActual(), body, obsTitulo: "5. Observaciones y recomendaciones",
       excel: { headers: ["Código", "Documento", "Tipo", "Versión", "Estado", "V°B° UBPC", "Fecha"],
         rows: docs.map(d => ({ "Código": d.codigo, Documento: d.nombre, Tipo: d.tipo, "Versión": "v" + (d.version || "1"),
-          Estado: d.estado, "V°B° UBPC": /s[íi]/i.test(d.revisadoUBP || "") ? "Sí" : "No", Fecha: ui().fechaCL(d.fecha) })) }
+          Estado: d.estado, "V°B° UBPC": vb(d) ? "Sí" : "No", Fecha: u.fechaCL(d.fecha) })) }
     };
   }
 
@@ -1011,8 +1045,10 @@
     rep.style.zoom = "1";
     rep.style.width = availW + "px";
     rep.style.maxWidth = "none";
-    // Reportes largos (consolidado): se imprimen en varias hojas sin reducir.
-    if (rep.querySelector(".rcg-blk")) {
+    // Reportes largos (consolidado, o que necesitarían reducirse a menos del
+    // 85%): se imprimen en varias hojas a tamaño normal en vez de achicarse.
+    const natH0 = rep.scrollHeight;
+    if (rep.querySelector(".rcg-blk") || natH0 > availH / 0.85) {
       document.body.classList.remove("rep-fitting"); rep.style.width = ""; rep.style.maxWidth = "";
       document.body.classList.add("rep-multi");
       // Margen de página 0 (así el navegador NO imprime fecha, URL ni nº de
