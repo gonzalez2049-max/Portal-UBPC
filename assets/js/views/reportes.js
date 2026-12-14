@@ -522,13 +522,22 @@
     const real = acts.filter(realizada).length;
     const conPob = acts.filter(a => num(a.poblacionObjetivo) > 0);
     const cobProm = conPob.length ? Math.round(conPob.reduce((n, a) => n + num(a.personasCapacitadas), 0) / conPob.reduce((n, a) => n + num(a.poblacionObjetivo), 0) * 100) : null;
-    const unidadesDe = a => [].concat(a.unidadesParticipantes || [], a.unidadResp ? [a.unidadResp] : []).filter(x => x && x !== "—" && !/todas/i.test(x));
+    // Unidades alcanzadas = solo «Unidades participantes» (no la unidad organizadora). Se separan las listas escritas
+    // en un mismo texto, se unifican variantes con el catálogo y se descartan valores que no son unidades (p. ej. números).
+    const nUni = x => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[°º.]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    const ALIAS_U = { sdgc: "Subdirección de Gestión del Cuidado", ubpc: "Buenas Prácticas Clínicas", "unidad de buenas practicas clinicas": "Buenas Prácticas Clínicas" };
+    const catU = {}; ((U.data && U.data.CAT && U.data.CAT.unidades) || []).forEach(c => { catU[nUni(c)] = c; });
+    const canonU = x => ALIAS_U[nUni(x)] || catU[nUni(x)] || String(x).trim();
+    const unidadesDe = a => { const v = a.unidadesParticipantes; if (v == null || v === "") return [];
+      return [...new Set([].concat(v).flatMap(t => String(t).split(/\s*[,;\/]\s*|\s+-\s+/))
+        .map(x => x.trim()).filter(x => x && x !== "—" && !/^\d+$/.test(x) && !/todas/i.test(x)).map(canonU))]; };
+    const sinUni = acts.filter(a => !unidadesDe(a).length).length;
     const uniSet = new Set(); acts.forEach(a => unidadesDe(a).forEach(x => uniSet.add(x)));
     const kpis = `<table class="rcg-kpis"><tbody><tr>
       ${kpi(acts.length, "Actividades", C.t, `${real} realizadas · ${acts.length - real} pendientes/en curso`)}
       ${kpi(total.toLocaleString("es-CL"), "Personas capacitadas", C.c, acts.length ? `Promedio ${Math.round(total / acts.length)} por actividad` : "")}
       ${kpi(cobProm == null ? "—" : cobProm + "%", "Cobertura", C.e, cobProm == null ? "Sin población objetivo registrada" : "Capacitados ÷ población objetivo")}
-      ${kpi(uniSet.size, "Unidades alcanzadas", C.k, "Unidades participantes")}
+      ${kpi(uniSet.size, "Unidades alcanzadas", C.k, sinUni ? `${sinUni} actividad(es) sin unidades registradas` : "Unidades participantes")}
     </tr></tbody></table>`;
     // 1. Mes a mes (últimos 12 meses con actividad)
     const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -567,7 +576,7 @@
       + (uniRows.length ? h(`Unidades alcanzadas${uK.length > 10 ? " (10 principales)" : ""}`) + table(["Unidad", "Actividades", "Participación"], uniRows) : "")
       + h("Por tipo de actividad") + table(["Tipo", "Actividades", "Personas", "Distribución"], tipoRows)
       + (pendRows.length ? h("Actividades pendientes o en curso") + table(["Fecha", "Actividad", "Programa", "Estado"], pendRows) : "")
-      + `<p class="rcg-nota">Cobertura = personas capacitadas ÷ población objetivo (solo actividades con población objetivo registrada). El detalle de cada actividad está en la exportación a Excel.</p>`;
+      + `<p class="rcg-nota">Cobertura = personas capacitadas ÷ población objetivo (solo actividades con población objetivo registrada). Unidades alcanzadas = unidades participantes registradas en cada actividad (no incluye la unidad organizadora). El detalle de cada actividad está en la exportación a Excel.</p>`;
     return {
       titulo: "Reporte de Capacitación y Cobertura", periodo: periodoActual(), body, obsTitulo: (n + 1) + ". Observaciones y recomendaciones",
       excel: { headers: ["Fecha", "Actividad", "Programa", "Tipo", "Estamento", "Capacitados", "Población objetivo", "Cobertura", "Estado"],
