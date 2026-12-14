@@ -2668,7 +2668,7 @@ body.night .ii-top, body.night .ii-card{ background:#132621; } body.night .ii-re
 .dash-leg{ display:flex; flex-wrap:wrap; gap:.3rem .8rem; font-size:11.5px; color:var(--text-2,#40536f); margin-top:.2rem; align-items:center; }
 .dash-leg i{ display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:.3rem; }
 .dash-cmp{ margin-left:auto; font-weight:600; }
-.dash-hb__r{ display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto; gap:.45rem; align-items:center; font-size:12px; padding:.16rem 0; }
+.dash-hb__r{ display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 62px; gap:.45rem; align-items:center; font-size:12px; padding:.16rem 0; }
 .dash-hb__l{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-2,#40536f); }
 .dash-hb__t{ height:8px; border-radius:5px; background:var(--surface-2,#eef3f1); overflow:hidden; }
 .dash-hb__t i{ display:block; height:100%; border-radius:5px; }
@@ -3088,3 +3088,12 @@ body.night .msel__chip{ background:#16302b; color:#a9e3d6; border-color:#24443d;
 .trf-row__b span{display:block;height:100%;border-radius:99px}
 .trf-row__v{text-align:right;color:var(--muted,#6b7785);white-space:nowrap}
 @media(max-width:900px){.trf__kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.trf__tipos{grid-template-columns:1fr}.trf-row{grid-template-columns:140px 1fr 100px}}
+/* Panel "Por unidad" en tarjetas */
+.dash-ut{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.5rem}
+.dash-ut__c{display:flex;align-items:center;gap:.6rem;padding:.45rem .65rem;border-radius:10px;background:color-mix(in srgb,var(--uc) 7%,#fff);border-left:4px solid var(--uc)}
+.dash-ut__n{font-size:1.35rem;font-weight:800;color:var(--uc);min-width:1.6rem;text-align:center;line-height:1}
+.dash-ut__m{display:flex;flex-direction:column;min-width:0;flex:1;gap:.15rem}
+.dash-ut__l{font-size:.8rem;font-weight:600;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dash-ut__bar{height:5px;border-radius:99px;background:#e9edf2;overflow:hidden}
+.dash-ut__bar i{display:block;height:100%;background:var(--uc);border-radius:99px}
+.dash-ut__m small{font-size:.68rem;color:var(--text-muted,#6b7a90)}

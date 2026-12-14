@@ -132,6 +132,16 @@
       <span class="dash-hb__t"><i style="width:${Math.max(3, i.n / max * 100)}%;background:${i.c || DASH_PAL[k % DASH_PAL.length]}"></i></span>
       <b>${i.n}${total ? `<small> ${Math.round(i.n / total * 100)}%</small>` : ""}</b></div>`).join("")}</div>`;
   }
+  // Unidades en tarjetas compactas (cuando el panel es ancho): número grande,
+  // nombre completo y % de los registros, sin barras estiradas ni espacios vacíos.
+  function unidadTilesHTML(items, total) {
+    const u = ui();
+    if (!items.length) return `<p class="dash-empty">Sin datos en el período.</p>`;
+    return `<div class="dash-ut">${items.map((i, k) => { const c = i.c || DASH_PAL[k % DASH_PAL.length]; const pc = total ? Math.round(i.n / total * 100) : 0;
+      return `<div class="dash-ut__c" style="--uc:${c}" title="${u.esc(i.l)}: ${i.n} de ${total} registro(s)">
+        <b class="dash-ut__n">${i.n}</b><div class="dash-ut__m"><span class="dash-ut__l">${u.esc(i.l)}</span>
+        <span class="dash-ut__bar"><i style="width:${Math.max(4, pc)}%"></i></span><small>${pc}% de los registros</small></div></div>`; }).join("")}</div>`;
+  }
   const MULTI_KEYS = ["unidad", "unidades", "unidadesParticipantes"];
   const partes = v => String(v).split(/\s*,\s*/).filter(Boolean);
   function contar(list, key, top) {
@@ -229,7 +239,9 @@
       if (ch === "mes" && D.date) panels.push({ w: 2, t: "📈 Evolución mensual", s: D.dateLabel ? "Según " + D.dateLabel + " · últimos 12 meses" : "Últimos 12 meses", h: mesesHTML(all, D, grupo, perSel) });
       if (ch === "avance") panels.push({ w: 1, t: "🎯 " + (D.avanceTitle || "Avance"), s: (D.labels && D.labels.fin ? D.labels.fin : "Realizados") + " / total (sin " + ((D.labels && D.labels.out) || "suspendidos").toLowerCase() + ")", h: avanceHTML(list, D, grupo) });
       if (ch === "estado" && D.estado) panels.push({ w: 1, t: "🏷️ Por estado", s: list.length + " registro(s)", h: hbarsHTML(contar(list, D.estado).map(x => Object.assign(x, { c: G_COL[grupoDefault(x.l)] })), list.length) });
-      if (ch === "unidad" && D.unidad) panels.push({ w: 1, t: "🏥 Por unidad clínica", s: "Principales unidades", h: hbarsHTML(contar(list, D.unidad, 6), list.length) });
+      if (ch === "unidad" && D.unidad) { const multi = typeof D.unidad === "string" && MULTI_KEYS.includes(D.unidad);
+        panels.push({ w: 1, t: "🏥 Por unidad", s: multi ? "Participación de cada unidad" : "Principales unidades",
+          hf: w => w >= 2 ? unidadTilesHTML(contar(list, D.unidad, w >= 4 ? 11 : 7), list.length) : hbarsHTML(contar(list, D.unidad, 6), list.length) }); }
       if (ch === "tipo" && D.tipo) panels.push({ w: 1, t: "🧩 Por " + (D.tipoLabel || "tipo"), s: "Distribución", h: hbarsHTML(contar(list, D.tipo, 6).map(x => Object.assign(x, { c: x.c || (x.l === "Sin dato" ? "#c9d1da" : tipoCol(D, x.l)) })), list.length) });
       if (ch === "pendientes" && D.pendientes) panels.push({ w: 1, t: "⏳ " + (D.pendTitle || "Pendientes"), s: "Requieren gestión", h: `<div class="dash-pend">${D.pendientes.map(p => { const k = list.filter(p.fn).length;
         return `<div class="dash-pend__r ${k ? "is-on" : ""}"><b>${k}</b><span>${u.esc(p.lab)}</span></div>`; }).join("")}</div>` });
@@ -243,6 +255,7 @@
       pos += p.w; if (pos === COLS) pos = 0;
     });
     if (pos > 0) panels[panels.length - 1].w += COLS - pos;
+    panels.forEach(p => { if (p.hf) p.h = p.hf(p.w); });
     return `<div class="dash-grid">${panels.map(p => `<div class="dash-card" style="grid-column:span ${p.w}">
         <div class="dash-card__h"><h4>${p.t}</h4><span>${u.esc(p.s)}</span></div><div class="dash-card__b">${p.h}</div></div>`).join("")}</div>
       ${analisisDash(list, all, D, grupo, perSel)}`;
