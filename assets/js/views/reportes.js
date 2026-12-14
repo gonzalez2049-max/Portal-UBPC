@@ -269,7 +269,14 @@
     const CH = U.rnaoChamp || {};
     const transf = () => CH.transferEventos ? CH.transferEventos() : [];
     const champs = all("redChampion");
-    return {
+    // Inicio de los registros del portal: un período que termina antes de esa
+    // fecha no tiene información (no es 0), así no se compara contra "vacío".
+    const COLS = ["evaluacionesRNAO","nt234","actividades","colaboraciones","apoyoMejora","planesIntervencion","planesNT234","documentos","entrenamientoBPSO","codigosInternos","redChampion"];
+    let inicio = null;
+    COLS.forEach(c => all(c).forEach(r => { [r.fechaCreacion, fechaDe(r), r.fechaSolicitud].forEach(v => { const i = ymIdx(v); if (i != null && (inicio == null || i < inicio)) inicio = i; }); }));
+    transf().forEach(e => { const i = ymIdx(e.fecha); if (i != null && (inicio == null || i < inicio)) inicio = i; });
+    const conInicio = f => p => (inicio == null || p.end <= inicio) ? null : f(p);
+    const M = {
       destacados: [
         { k: "rnao", l: "Cumplimiento RNAO/BPSO", f: rnao, pct: true, c: "#0f8f83", src: "Evaluaciones RNAO/BPSO del período" },
         { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Mediciones NT 234 (última por unidad)" },
@@ -311,6 +318,9 @@
         ] }
       ]
     };
+    M.destacados.forEach(d => { d.f = conInicio(d.f); });
+    M.bloques.forEach(b => b.items.forEach(it => { it.f = conInicio(it.f); }));
+    return M;
   }
 
   // Mini gráfico de evolución (barras SVG) de los últimos 6 períodos con dato.
@@ -362,7 +372,7 @@
         excelRows.push({ "Sección": b.t, Indicador: it.l, Resultado: v == null ? "Sin información" : (it.pct ? v + "%" : v), "Período anterior": it.snap ? "Estado actual" : (pv == null ? "Sin información" : (it.pct ? pv + "%" : pv)) });
         return `<tr><td class="rcg-ind"><b>${esc(it.l)}</b><div class="rcg-src">${esc(it.src)}${it.snap ? " · estado al cierre" : ""}</div></td>
           <td class="rcg-val">${valFmt(v, it.pct)}${sub ? `<div class="rcg-src">${esc(sub)}</div>` : ""}</td>
-          <td class="rcg-cmp">${it.snap ? '<span class="muted" style="font-size:9pt">Estado actual</span>' : `${pv == null ? '<span class="muted">—</span>' : valFmt(pv, it.pct)}<div>${deltaFmt(v, pv, it.pct)}</div>`}</td>
+          <td class="rcg-cmp">${it.snap ? '<span class="muted" style="font-size:9pt">Estado actual</span>' : (pv == null ? '<span class="muted">—</span>' : `${valFmt(pv, it.pct)}<div>${deltaFmt(v, pv, it.pct)}</div>`)}</td>
           <td class="rcg-spk">${it.snap ? '<span class="muted" style="font-size:9pt">—</span>' : sparkSVG(serie(it.f), b.c, it.pct)}</td></tr>`;
       }).join("");
       return `<table class="rcg-blk"><thead><tr><th colspan="4" style="background:${b.c};border-color:${b.c}">${bi + 1}. ${b.ic} ${esc(b.t)}</th></tr>
@@ -901,6 +911,13 @@
     rep.style.zoom = "1";
     rep.style.width = availW + "px";
     rep.style.maxWidth = "none";
+    // Reportes largos (consolidado): se imprimen en varias hojas sin reducir.
+    if (rep.querySelector(".rcg-blk")) {
+      document.body.classList.remove("rep-fitting"); rep.style.width = ""; rep.style.maxWidth = "";
+      document.body.classList.add("rep-multi");
+      if (!document.getElementById("rep-multi-page")) { const st = document.createElement("style"); st.id = "rep-multi-page"; st.textContent = "@page{size:A4;margin:12mm 0}"; document.head.appendChild(st); }
+      return;
+    }
     const natH = rep.scrollHeight;             // alto real con estilos compactos
     document.body.classList.remove("rep-fitting");
     if (natH > availH) rep.style.zoom = String(Math.max(0.5, (availH / natH)));
@@ -909,7 +926,8 @@
     const rep = document.getElementById("rep-doc");
     if (!rep) return;
     rep.style.zoom = ""; rep.style.width = ""; rep.style.maxWidth = "";
-    document.body.classList.remove("rep-fitting");
+    document.body.classList.remove("rep-fitting", "rep-multi");
+    const st = document.getElementById("rep-multi-page"); if (st) st.remove();
   }
   window.addEventListener("beforeprint", fitRepForPrint);
   window.addEventListener("afterprint", resetRepAfterPrint);
