@@ -132,7 +132,7 @@
     { key: "fichasTec", ic: "📋", l: "Ficha / instrumento", c: "#5f7d76" }
   ];
   const EDU_TIPOS = ["Infografía", "Afiche", "Tríptico / díptico", "Video / cápsula", "Presentación educativa", "Manual / guía de bolsillo", "Material para pacientes y familia", "Caso clínico / simulación", "Evaluación / pre-post test", "Otro"];
-  const EDU_PUBLICO = ["Funcionarios clínicos", "Técnicos (TENS)", "Pacientes y familia", "Estudiantes", "Comunidad hospitalaria"];
+  const EDU_PUBLICO = ["Funcionarios clínicos", "Jefaturas", "Técnicos (TENS)", "Pacientes y familia", "Estudiantes", "Comunidad hospitalaria"];
   const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   function generadorTab(box, famInicial) {
     const u = ui();
