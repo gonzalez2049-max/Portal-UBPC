@@ -112,7 +112,7 @@
     { key: "documentos", label: "Documento institucional (UBPC-DOC)" },
     { key: "informesTec", label: "Informe técnico (UBPC-INF)" },
     { key: "auditorias", label: "Informe de auditoría (UBPC-AUD)" },
-    { key: "recursosEdu", label: "Recurso educativo / capacitación (UBPC-EDU)" },
+    { key: "recursosEdu", label: "Material educativo (UBPC-EDU)" },
     { key: "fichasTec", label: "Ficha técnica / instrumento (UBPC-FIC)" },
     { key: "presentaciones", label: "Presentación / material (UBPC-PPT)" },
     { key: "protocolosEnf", label: "Protocolo de enfermería · control (UBPC-PRO)" },
@@ -122,21 +122,53 @@
     { key: "actividades", label: "Capacitación (UBPC-CAP)" },
     { key: "colaboraciones", label: "Colaboración (UBPC-COL)" }
   ];
-  function generadorTab(box) {
+  // Accesos rápidos: lo que más se registra, con Material educativo destacado
+  const GEN_RAPIDOS = [
+    { key: "recursosEdu", ic: "🎓", l: "Material educativo", c: "#7a5cd0" },
+    { key: "documentos", ic: "📄", l: "Documento", c: "#176ac0" },
+    { key: "informesTec", ic: "📊", l: "Informe técnico", c: "#0f8f83" },
+    { key: "auditorias", ic: "🔍", l: "Auditoría", c: "#e0912f" },
+    { key: "presentaciones", ic: "🖥️", l: "Presentación", c: "#c0447a" },
+    { key: "fichasTec", ic: "📋", l: "Ficha / instrumento", c: "#5f7d76" }
+  ];
+  const EDU_TIPOS = ["Infografía", "Afiche", "Tríptico / díptico", "Video / cápsula", "Presentación educativa", "Manual / guía de bolsillo", "Material para pacientes y familia", "Caso clínico / simulación", "Evaluación / pre-post test", "Otro"];
+  const EDU_PUBLICO = ["Funcionarios clínicos", "Técnicos (TENS)", "Pacientes y familia", "Estudiantes", "Comunidad hospitalaria"];
+  const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  function generadorTab(box, famInicial) {
     const u = ui();
-    const famOpts = GEN_FAMILIAS.map(f => `<option value="${f.key}">${u.esc(f.label)}</option>`).join("");
-    const tipoOpts = CAT().tiposDocumento.map(t => `<option>${u.esc(t)}</option>`).join("");
+    const fam0 = famInicial || box.dataset.genFam || "documentos";
+    const famOpts = GEN_FAMILIAS.map(f => `<option value="${f.key}" ${f.key === fam0 ? "selected" : ""}>${u.esc(f.label)}</option>`).join("");
+    // Recordatorio del mes: cuántos materiales educativos se han registrado
+    const now = new Date(), ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+    const MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][now.getMonth()];
+    const cods = S().all("codigosInternos");
+    const eduMes = cods.filter(c => c.familia === "recursosEdu" && String(c.fecha || "").slice(0, 7) === ym).length;
+    const eduAnio = cods.filter(c => c.familia === "recursosEdu" && String(c.fecha || "").slice(0, 4) === String(now.getFullYear())).length;
+    const recordatorio = eduMes
+      ? `<div class="gen-rec gen-rec--ok">🎓 <span><b>${eduMes}</b> material${eduMes === 1 ? "" : "es"} educativo${eduMes === 1 ? "" : "s"} registrado${eduMes === 1 ? "" : "s"} en ${MES} · <b>${eduAnio}</b> en el año. Se suman solos al Reporte Consolidado.</span></div>`
+      : `<div class="gen-rec">🎓 <span><b>Aún no registras material educativo en ${MES}.</b> ¿Hiciste alguna infografía, afiche, cápsula, video o material para pacientes? Regístralo aunque sea de días anteriores: puedes elegir la fecha real.</span>
+         <button class="btn btn--primary btn--sm" data-genfam="recursosEdu">Registrar material educativo</button></div>`;
     box.innerHTML = `
+      ${recordatorio}
       <div class="card" style="border-left:5px solid var(--morado);margin-bottom:1rem">
         <h3 class="card__title">🔢 Generar código interno</h3>
-        <p class="card__hint">Obtén el siguiente código correlativo de la Unidad para un documento que estás trabajando <strong>fuera del portal</strong>. El contador avanza igual que al crear aquí, así se mantiene la coherencia y no se repiten códigos.</p>
+        <p class="card__hint">Para documentos y materiales trabajados <strong>fuera del portal</strong>. El correlativo es el mismo del portal, así no se repiten códigos.</p>
+        <div class="gen-rap">${GEN_RAPIDOS.map(r => `<button type="button" class="gen-rap__b ${r.key === fam0 ? "is-on" : ""}" data-genfam="${r.key}" style="--gc:${r.c}"><span>${r.ic}</span>${u.esc(r.l)}</button>`).join("")}</div>
         <div class="form-grid">
           <div class="field"><label for="gen-fam">Familia / tipo de registro</label>
             <select id="gen-fam" class="select">${famOpts}</select></div>
-          <div class="field"><label for="gen-tipo">Tipo de documento</label>
-            <select id="gen-tipo" class="select">${tipoOpts}</select></div>
-          <div class="field" style="grid-column:1/-1"><label for="gen-nombre">Nombre del documento</label>
+          <div class="field"><label for="gen-tipo" id="gen-tipo-l">Tipo de documento</label>
+            <select id="gen-tipo" class="select"></select></div>
+          <div class="field"><label for="gen-fecha">Fecha de elaboración</label>
+            <input id="gen-fecha" type="date" class="input" value="${hoyISO()}" max="${hoyISO()}"></div>
+          <div class="field" style="grid-column:1/-1"><label for="gen-nombre" id="gen-nombre-l">Nombre del documento</label>
             <input id="gen-nombre" class="input" placeholder="Ej: Protocolo de manejo de accesos vasculares"></div>
+          <div class="field gen-edu"><label for="gen-pub">Público objetivo</label>
+            <select id="gen-pub" class="select"><option value="">—</option>${EDU_PUBLICO.map(x => `<option>${u.esc(x)}</option>`).join("")}</select></div>
+          <div class="field gen-edu"><label for="gen-uni">Unidad / servicio</label>
+            <select id="gen-uni" class="select"><option value="">—</option>${(CAT().unidades || []).map(x => `<option>${u.esc(x)}</option>`).join("")}</select></div>
+          <div class="field gen-edu"><label for="gen-link">Enlace al material (opcional)</label>
+            <input id="gen-link" class="input" placeholder="Drive, Canva, YouTube…"></div>
           <div class="field"><label for="gen-resp">Responsable</label>
             <input id="gen-resp" class="input" value="${u.esc((U.auth.current() || {}).nombre || "")}"></div>
         </div>
@@ -147,34 +179,52 @@
       </div>
       <div class="section__head"><div><h3 class="section__title">Códigos generados</h3>
         <p class="section__hint">Registro de los códigos internos emitidos (incluye los usados fuera del portal).</p></div></div>
+      <div id="gen-filtros" class="gen-fil"></div>
       <div id="gen-list"></div>`;
 
     const famSel = box.querySelector("#gen-fam");
     const prevEl = box.querySelector("#gen-preview");
-    const paintPreview = () => {
+    const tipoSel = box.querySelector("#gen-tipo");
+    const paintFam = () => {
+      const edu = famSel.value === "recursosEdu";
+      box.dataset.genFam = famSel.value;
+      const tipos = edu ? EDU_TIPOS : CAT().tiposDocumento;
+      tipoSel.innerHTML = tipos.map(t => `<option>${u.esc(t)}</option>`).join("");
+      box.querySelector("#gen-tipo-l").textContent = edu ? "Tipo de material educativo" : "Tipo de documento";
+      box.querySelector("#gen-nombre-l").textContent = edu ? "Nombre o tema del material" : "Nombre del documento";
+      box.querySelector("#gen-nombre").placeholder = edu ? "Ej: Infografía prevención de caídas" : "Ej: Protocolo de manejo de accesos vasculares";
+      box.querySelectorAll(".gen-edu").forEach(f => f.style.display = edu ? "" : "none");
+      box.querySelectorAll(".gen-rap__b").forEach(b => b.classList.toggle("is-on", b.dataset.genfam === famSel.value));
       const code = S().peekCode(famSel.value);
       prevEl.innerHTML = `Próximo código disponible: <span class="gen-code">${u.esc(code || "—")}</span>`;
     };
-    famSel.onchange = paintPreview;
-    paintPreview();
+    famSel.onchange = paintFam;
+    box.querySelectorAll("[data-genfam]").forEach(b => b.onclick = () => {
+      famSel.value = b.dataset.genfam; paintFam();
+      if (b.closest(".gen-rec")) box.querySelector(".card").scrollIntoView({ behavior: "smooth", block: "start" });
+      box.querySelector("#gen-nombre").focus();
+    });
+    paintFam();
 
     box.querySelector("#gen-btn").onclick = () => {
-      const fam = famSel.value;
+      const fam = famSel.value, edu = fam === "recursosEdu";
       const nombre = box.querySelector("#gen-nombre").value.trim();
-      if (!nombre) { u.toast("Indica el nombre del documento", "danger"); return; }
+      if (!nombre) { u.toast(edu ? "Indica el nombre o tema del material" : "Indica el nombre del documento", "danger"); return; }
+      const f = box.querySelector("#gen-fecha").value || hoyISO();
       const codigo = S().nextCode(fam);
       if (!codigo) { u.toast("No se pudo generar el código", "danger"); return; }
-      S().insert("codigosInternos", {
+      const rec = {
         codigo, familia: fam,
-        familiaLabel: (GEN_FAMILIAS.find(f => f.key === fam) || {}).label || fam,
-        tipo: box.querySelector("#gen-tipo").value,
+        familiaLabel: (GEN_FAMILIAS.find(x => x.key === fam) || {}).label || fam,
+        tipo: tipoSel.value,
         nombre, responsable: box.querySelector("#gen-resp").value.trim(),
-        fecha: new Date().toISOString()
-      });
+        // Fecha real de elaboración (permite registrar después), a mediodía para no cambiar de día por zona horaria
+        fecha: f === hoyISO() ? new Date().toISOString() : new Date(f + "T12:00:00").toISOString()
+      };
+      if (edu) Object.assign(rec, { publico: box.querySelector("#gen-pub").value, unidad: box.querySelector("#gen-uni").value, enlace: box.querySelector("#gen-link").value.trim() });
+      S().insert("codigosInternos", rec);
       u.toast("Código generado: " + codigo, "ok");
-      box.querySelector("#gen-nombre").value = "";
-      generadorTab(box); // redibuja (actualiza preview + lista)
-      // Muestra el código recién creado destacado
+      generadorTab(box, fam); // redibuja (actualiza recordatorio, preview y lista)
       setTimeout(() => { const pv = box.querySelector("#gen-preview"); if (pv) pv.innerHTML = `Último código generado: <span class="gen-code gen-code--new">${u.esc(codigo)}</span> <button class="btn btn--ghost btn--sm" data-copy="${u.esc(codigo)}">📋 Copiar</button>`; bindCopy(box); }, 30);
     };
 
@@ -195,16 +245,25 @@
   function renderGenLista(box) {
     const u = ui();
     const el = box.querySelector("#gen-list");
-    const list = S().all("codigosInternos").sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-    if (!list.length) { el.innerHTML = u.empty("Aún no has generado códigos internos.", "Genera el primero arriba para documentos que trabajes fuera del portal.", "🔢"); return; }
+    const all = S().all("codigosInternos").sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const fil = box.dataset.genFil || "";
+    const fe = box.querySelector("#gen-filtros");
+    if (fe) {
+      const cnt = {}; all.forEach(r => { cnt[r.familia] = (cnt[r.familia] || 0) + 1; });
+      fe.innerHTML = all.length ? `<button class="gen-fil__b ${!fil ? "is-on" : ""}" data-genfil="">Todos <b>${all.length}</b></button>` + GEN_FAMILIAS.filter(f => cnt[f.key]).map(f =>
+        `<button class="gen-fil__b ${fil === f.key ? "is-on" : ""}" data-genfil="${f.key}">${u.esc(f.label.replace(/\s*\(UBPC-\w+\)/, ""))} <b>${cnt[f.key]}</b></button>`).join("") : "";
+      fe.querySelectorAll("[data-genfil]").forEach(b => b.onclick = () => { box.dataset.genFil = b.dataset.genfil; renderGenLista(box); });
+    }
+    const list = fil ? all.filter(r => r.familia === fil) : all;
+    if (!all.length) { el.innerHTML = u.empty("Aún no has generado códigos internos.", "Genera el primero arriba para documentos que trabajes fuera del portal.", "🔢"); return; }
     el.innerHTML = `<div class="table-wrap"><table class="tbl"><thead><tr>
-      <th>Código</th><th>Documento</th><th>Tipo</th><th>Responsable</th><th>Fecha</th><th></th></tr></thead><tbody>
+      <th>Código</th><th>Documento / material</th><th class="center">Tipo</th><th class="center">Responsable</th><th class="center">Fecha</th><th></th></tr></thead><tbody>
       ${list.map(r => `<tr>
         <td><span class="mono"><strong>${u.esc(r.codigo)}</strong></span></td>
-        <td>${u.esc(r.nombre || "—")}</td>
-        <td>${r.tipo ? tipoDocChip(r.tipo, u) : "—"}</td>
-        <td>${u.esc(r.responsable || "—")}</td>
-        <td>${u.fechaCL(r.fecha)}</td>
+        <td>${u.esc(r.nombre || "—")}${r.familia === "recursosEdu" && (r.publico || r.unidad) ? `<div class="kpi__sub">${u.esc([r.publico, r.unidad].filter(Boolean).join(" · "))}</div>` : ""}${r.enlace ? ` <a href="${u.esc(r.enlace)}" target="_blank" rel="noopener" title="Abrir material">📎</a>` : ""}</td>
+        <td class="center">${r.tipo ? tipoDocChip(r.tipo, u) : "—"}</td>
+        <td class="center">${u.esc(r.responsable || "—")}</td>
+        <td class="center">${u.fechaCL(r.fecha)}</td>
         <td class="right"><div class="btn-row" style="justify-content:flex-end">
           <button class="btn-icon" data-copy="${u.esc(r.codigo)}" title="Copiar código">📋</button>
           <button class="btn-icon" data-gendel="${r.id}" title="Eliminar del registro">🗑️</button></div></td></tr>`).join("")}
@@ -336,7 +395,9 @@
   // Color propio por tipo documental (distintos entre sí y del color base de las etiquetas)
   const TIPO_DOC_COLOR = {
     "Protocolo": "#1554b8", "Guía": "#2f9d57", "Norma": "#7a5cd0", "Procedimiento": "#e0912f",
-    "Manual": "#0891b2", "Instructivo": "#be185d", "Flujograma": "#b45309", "Otro": "#5f7d76"
+    "Manual": "#0891b2", "Instructivo": "#be185d", "Flujograma": "#b45309", "Otro": "#5f7d76",
+    "Infografía": "#7a5cd0", "Afiche": "#c0447a", "Tríptico / díptico": "#0f8f83", "Video / cápsula": "#c62f3b", "Presentación educativa": "#176ac0",
+    "Manual / guía de bolsillo": "#0891b2", "Material para pacientes y familia": "#2f9d57", "Caso clínico / simulación": "#b45309", "Evaluación / pre-post test": "#5b34b0"
   };
   function tipoDocChip(tipo, u) {
     const t = tipo || "—";
