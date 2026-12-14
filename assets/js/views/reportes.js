@@ -96,6 +96,7 @@
     .rcg-ana{width:100%;border-collapse:separate;border-spacing:6pt} .rcg-ana td{width:50%;vertical-align:top}
     .rcg-ana__t{font-weight:700;color:#0d5044;font-size:10pt;margin-bottom:2pt}
     .rcg-nota{font-size:8pt;color:#6b7a90;margin-top:6pt}
+    .rcg-ana__b{min-height:0;height:auto;line-height:1.35} .rcg-ana__b ul,.rcg-ana__b ol{margin:2pt 0 2pt 14pt;padding:0} .rcg-ana__b li{margin:1pt 0}
   </style>`;
   // Convierte las variables CSS (chips y colores de estado) a colores concretos,
   // porque Word no soporta var() ni custom properties.
@@ -243,6 +244,47 @@
   const hastaFin = (v, p) => { const i = ymIdx(v); return i != null && i < p.end; };
   const fechaDe = r => r.fecha || r.periodo || r.fechaCreacion;
 
+  // ---- Texto enriquecido (viñetas, negrita, saltos de línea) en el análisis ----
+  // Solo se conservan etiquetas de formato básicas; todo lo demás queda como texto.
+  const RICH_OK = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", UL: "ul", OL: "ol", LI: "li", BR: "br", DIV: "div", P: "div" };
+  function richSanitize(html) {
+    const t = document.createElement("template"); t.innerHTML = String(html || "");
+    const walk = (node) => [...node.childNodes].map(n => {
+      if (n.nodeType === 3) return esc(n.nodeValue);
+      if (n.nodeType !== 1) return "";
+      const tag = RICH_OK[n.tagName]; const inner = walk(n);
+      // Negrita aplicada por estilo (p. ej. al pegar desde Word)
+      const neg = n.style && /bold|[6-9]00/.test(n.style.fontWeight || "");
+      if (!tag) return neg && inner ? `<b>${inner}</b>` : inner;
+      if (tag === "br") return "<br>";
+      return `<${tag}>${neg && tag !== "b" ? `<b>${inner}</b>` : inner}</${tag}>`;
+    }).join("");
+    let out = walk(t.content).replace(/<(b|i|u|div|li)><\/\1>/g, "");
+    if (!out.replace(/<[^>]+>|&nbsp;|\s/g, "")) return "";
+    return out;
+  }
+  const esRich = v => /<(b|i|u|ul|ol|li|br|div)>/i.test(String(v || ""));
+  const richRender = v => !v ? "" : (esRich(v) ? richSanitize(v) : esc(v).replace(/\r?\n/g, "<br>"));
+  const conclVal = ce => ce.hasAttribute("data-rich") ? richSanitize(ce.innerHTML) : ce.innerText.trim();
+  const RICH_BAR = '<div class="rich-bar no-print"><button type="button" data-rc="bold" title="Negrita (Ctrl+B)"><b>B</b></button><button type="button" data-rc="insertUnorderedList" title="Viñetas">• Viñetas</button><button type="button" data-rc="insertOrderedList" title="Lista numerada">1. Numerada</button><span>Enter: nueva línea</span></div>';
+  function bindRich(box) {
+    box.querySelectorAll("[data-rich]").forEach(ce => {
+      const bar = ce.previousElementSibling;
+      if (bar && bar.classList.contains("rich-bar")) bar.querySelectorAll("[data-rc]").forEach(b => {
+        b.addEventListener("mousedown", e => e.preventDefault());
+        b.addEventListener("click", () => { ce.focus(); try { document.execCommand(b.dataset.rc, false, null); } catch (e) {} });
+      });
+      // Pegar desde Word/correo: se limpia el formato y se conservan viñetas y negritas
+      ce.addEventListener("paste", e => {
+        const cd = e.clipboardData; if (!cd) return;
+        const h = cd.getData("text/html"), tx = cd.getData("text/plain");
+        e.preventDefault();
+        const clean = h ? richSanitize(h) : esc(tx).replace(/\r?\n/g, "<br>");
+        try { document.execCommand("insertHTML", false, clean); } catch (er) {}
+      });
+    });
+  }
+
   function consolidadoMetricas() {
     const all = c => S().all(c);
     const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
@@ -383,7 +425,7 @@
     const analisis = `<h3 class="rcg-h">Análisis ejecutivo</h3>
       <p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px;text-align:center">Escribe en cada recuadro. Se guarda solo para <b>${esc(perLabel(per))}</b> y aparece en el PDF / Word.</p>
       <table class="rcg-ana"><tbody>${[0, 2].map(i => `<tr>${[i, i + 1].map(j => { const key = "reporte.consolidado." + CAMPOS[j][0] + "." + perKey(per); const t = S().getConfig(key, "");
-        return `<td><div class="rcg-ana__t">${esc(CAMPOS[j][1])}</div><div class="rep-concl rcg-ana__b" contenteditable="true" data-concl="${key}" data-ph="Escribe aquí…">${t ? esc(t).replace(/\r?\n/g, "<br>") : ""}</div></td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+        return `<td><div class="rcg-ana__t">${esc(CAMPOS[j][1])}</div>${RICH_BAR}<div class="rep-concl rcg-ana__b" contenteditable="true" data-rich data-concl="${key}" data-ph="Escribe aquí…">${richRender(t)}</div></td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
     const nota = `<p class="rcg-nota">Datos obtenidos automáticamente desde los módulos del portal. <b>«Sin información»</b>: el indicador no tiene registros o mediciones de origen; <b>0</b>: hubo registro y el resultado fue cero. Los indicadores de estado muestran la situación actual.</p>`;
     return {
       titulo: "Reporte Consolidado de Gestión UBPC", periodo: perLabel(per),
@@ -886,14 +928,16 @@
     box.querySelector("[data-print]").onclick = () => {
       try { fitRepForPrint(); window.print(); } catch (e) {} finally { setTimeout(resetRepAfterPrint, 400); }
     };
-    box.querySelector("[data-word]").onclick = () => { box.querySelectorAll("[data-concl]").forEach(ce2 => S().setConfig(ce2.dataset.concl, ce2.innerText.trim()));
+    box.querySelector("[data-word]").onclick = () => { box.querySelectorAll("[data-concl]").forEach(ce2 => S().setConfig(ce2.dataset.concl, conclVal(ce2)));
       const doc = box.querySelector("#rep-doc").cloneNode(true); doc.querySelectorAll(".no-print, .franja").forEach(n => n.remove());
+      doc.querySelectorAll("[data-rich]").forEach(n => { n.innerHTML = richSanitize(n.innerHTML); n.removeAttribute("contenteditable"); });
       ui().exportWord("reporte-" + key + "-ubpc", rep.titulo, '<div class="reporte"><div class="rep-franja"></div>' + wordify(doc.innerHTML) + "</div>", REP_WORD_CSS); };
     box.querySelector("[data-excel]").onclick = () => rep.excel
       ? ui().exportExcel("reporte-" + key + "-ubpc", rep.excel.rows, rep.excel.headers, rep.titulo)
       : ui().toast("Este reporte no tiene tabla exportable", "danger");
     // Conclusión editable (se guarda sola en la configuración)
-    box.querySelectorAll("[data-concl]").forEach(ce => ce.addEventListener("blur", () => { try { S().setConfig(ce.dataset.concl, ce.innerText.trim()); ui().toast("Guardado", "ok"); } catch (e) {} }));
+    box.querySelectorAll("[data-concl]").forEach(ce => ce.addEventListener("blur", () => { try { S().setConfig(ce.dataset.concl, conclVal(ce)); ui().toast("Guardado", "ok"); } catch (e) {} }));
+    bindRich(box);
     if (rep.bind) rep.bind(box);
     if (!opts || !opts.keepScroll) box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
