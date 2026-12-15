@@ -424,16 +424,13 @@
     const dispPct = A.nDisp && A.lesDispBase ? A.lesDisp / A.lesDispBase * 100 : null;
     const devPts = pts.map(p => ({ k: p.k, v: p.v == null ? null : p.v - cfg.meta, tip: p.v == null ? "" : `Incidencia ${pc(p.v)} · ${pp(p.v - cfg.meta)} respecto de la meta` }));
     const cat24 = A.nCat ? A.cats.cat2 + A.cats.cat3 + A.cats.cat4 : null;
-    const hayCatAll = all.some(r => calc(r).hayCat), hayDispAll = all.some(r => num(r.lesDispositivo) != null);
-    const catCard = () => `<div class="card lpx-ch"><div class="lpx-ch__h"><h3>Lesiones por categoría</h3><span>${A.nCat ? `${nf(A.lesCat)} lesión(es) nuevas clasificadas${cat24 != null ? ` · ${nf(cat24)} categoría II–IV` : ""}` : "Lesiones nuevas intrahospitalarias"}</span></div>${A.nCat ? barsHTML(catItems, { count: true }) : `<p class="lpx-empty">Sin datos: los registros del período no tienen desglose por categoría.</p>`}${A.nCat && A.nCat < A.n ? `<p class="lpx-note">Con desglose: ${A.nCat} de ${A.n} registro(s).</p>` : ""}</div>`;
-    const dispCard = () => `<div class="card lpx-ch"><div class="lpx-ch__h"><h3>LPP relacionadas con dispositivos médicos</h3><span>${esc(keyLabel(K))}</span></div>
-        ${A.nDisp ? `<div class="lpx-disp"><div><b style="color:${C.morado}">${nf(A.lesDisp)}</b><span>lesiones por dispositivo</span></div><div><b>${pc(dispPct)}</b><span>de las lesiones nuevas</span></div><div><b>${A.nPacDisp ? nf(A.pacDisp) : "—"}</b><span>pacientes afectados</span></div></div>${colsSVG(dispPts, { color: C.morado, aria: "Lesiones por dispositivo" })}` : `<p class="lpx-empty">Sin datos de dispositivos médicos en el período.</p>`}</div>`;
     return `<div class="lpx-grid">
       <div class="card lpx-ch lpx-ch--wide"><div class="lpx-ch__h"><h3>Tendencia de la incidencia</h3><span>${esc(G[g].toLowerCase())} a ${esc(G[g].toLowerCase())} · ${esc(st.unidad === "Todas" ? "institucional" : st.unidad)} · pasa el cursor por los puntos</span></div>${trendSVG(pts, cfg, window.innerWidth > 760)}
         <div class="lpx-leg"><span><i style="background:${C.verde}"></i>En meta</span><span><i style="background:${C.amarillo}"></i>En seguimiento</span><span><i style="background:${C.rojo}"></i>Intervención</span><span><i class="lpx-leg__dash"></i>Meta institucional</span></div></div>
       <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Comparación entre unidades</h3><span>${esc(keyLabel(K))} · toca una unidad para filtrar</span></div>${barsHTML(uni, { meta: cfg.meta, umbral: cfg.umbral, click: true })}</div>
-      ${hayCatAll ? catCard() : ""}
-      ${hayDispAll ? dispCard() : ""}
+      <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Lesiones por categoría</h3><span>${A.nCat ? `${nf(A.lesCat)} lesión(es) nuevas clasificadas${cat24 != null ? ` · ${nf(cat24)} categoría II–IV` : ""}` : "Lesiones nuevas intrahospitalarias"}</span></div>${A.nCat ? barsHTML(catItems, { count: true }) : `<p class="lpx-empty">Sin datos: los registros del período no tienen desglose por categoría.</p>`}${A.nCat && A.nCat < A.n ? `<p class="lpx-note">Con desglose: ${A.nCat} de ${A.n} registro(s).</p>` : ""}</div>
+      <div class="card lpx-ch"><div class="lpx-ch__h"><h3>LPP relacionadas con dispositivos médicos</h3><span>${esc(keyLabel(K))}</span></div>
+        ${A.nDisp ? `<div class="lpx-disp"><div><b style="color:${C.morado}">${nf(A.lesDisp)}</b><span>lesiones por dispositivo</span></div><div><b>${pc(dispPct)}</b><span>de las lesiones nuevas</span></div><div><b>${A.nPacDisp ? nf(A.pacDisp) : "—"}</b><span>pacientes afectados</span></div></div>${colsSVG(dispPts, { color: C.morado, aria: "Lesiones por dispositivo" })}` : `<p class="lpx-empty">Sin datos de dispositivos médicos en el período.</p>`}</div>
       <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Evolución respecto de la meta</h3><span>puntos porcentuales sobre (rojo/naranjo) o bajo (verde) la meta de ${pc(cfg.meta)}</span></div>${colsSVG(devPts, { diverge: true, umbral: cfg.umbral, aria: "Desviación respecto de la meta" })}</div>
     </div>`;
   }
@@ -445,16 +442,18 @@
     if (!st.hist && K) list = list.filter(r => keyDe(r.periodo, st.g) === K);
     list = list.slice().sort((a, b) => String(b.periodo).localeCompare(String(a.periodo)) || String(a.unidad).localeCompare(String(b.unidad)));
     const porMes = {}; list.forEach(r => { (porMes[r.periodo] = porMes[r.periodo] || []).push(r); });
-    const rows = Object.keys(porMes).sort().reverse().map(m => `<tr class="lpx-tg"><td colspan="9">${esc(keyLabel(m))}</td></tr>` + porMes[m].map(r => {
+    const rows = Object.keys(porMes).sort().reverse().map(m => `<tr class="lpx-tg"><td colspan="11">${esc(keyLabel(m))}</td></tr>` + porMes[m].map(r => {
       const c = calc(r), v = validar(r, r.id), err = v.errores.length;
       const sem = semDe(c.inc, cfg), pr = planResumen(r);
       const est = err ? `<span class="lpx-st lpx-st--warn" title="${esc(v.errores.join(" "))}">⚠️ Pendiente de validación</span>`
         : esValidado(r) ? `<span class="lpx-st lpx-st--ok" title="${esc(esHistorico(r) ? "Registro previo a esta versión, ya consolidado" : "Validado por " + (r.validadoPor || "—") + " · " + u.fechaCL(r.validadoEn))}">✓ Validado${esHistorico(r) ? " · histórico" : ""}</span>`
         : `<span class="lpx-st lpx-st--pend">Pendiente de validación</span>`;
+      const cat24 = c.hayCat ? (num(r.cat2) || 0) + (num(r.cat3) || 0) + (num(r.cat4) || 0) : null;
       return `<tr>
         <td class="l"><b>${esc(r.unidad || "—")}</b>${r.observaciones || r.brechas ? `<div class="lpx-obs" title="${esc([r.observaciones, r.brechas && "Brechas: " + r.brechas].filter(Boolean).join(" · "))}">💬 ${esc(String(r.observaciones || r.brechas).slice(0, 60))}${String(r.observaciones || r.brechas).length > 60 ? "…" : ""}</div>` : ""}</td>
         <td>${nf(c.ev)}</td><td>${nf(c.ing)}</td>
         <td><b>${nf(c.intra)}</b><small class="lpx-sub">${c.les != null ? nf(c.les) + " lesión(es)" : "lesiones s/d"}</small></td>
+        <td>${cat24 == null ? "—" : nf(cat24)}</td><td>${c.lesDisp == null ? "—" : nf(c.lesDisp)}</td>
         <td><span class="lpx-pill" style="--pc:${C[sem]}">${c.inc == null ? (err ? "Pendiente" : "Sin datos") : pc(c.inc)}</span></td>
         <td>${c.prev == null ? "—" : pc(c.prev)}</td>
         <td>${est}</td>
@@ -465,7 +464,7 @@
       <div class="lpx-ch__h lpx-ch__h--row"><div><h3>Registros mensuales por unidad</h3><span>${st.hist ? "Historial completo" : esc(K ? keyLabel(K) : "")} · Pacientes afectados ≠ total de lesiones</span></div>
         <label class="lpx-chk"><input type="checkbox" id="lpx-hist"${st.hist ? " checked" : ""}> Ver historial completo</label></div>
       ${list.length ? `<div style="overflow-x:auto"><table class="tbl lpx-tbl"><thead><tr>
-        <th class="l">Unidad</th><th>Evaluados</th><th>LPP al ingreso</th><th>Nuevas LPP<small class="lpx-sub">pacientes · lesiones</small></th><th>Incidencia</th><th>Prevalencia</th><th>Estado</th><th>Plan de mejora</th><th></th>
+        <th class="l">Unidad</th><th>Evaluados</th><th>LPP al ingreso</th><th>Nuevas LPP<small class="lpx-sub">pacientes · lesiones</small></th><th>Cat. II–IV<small class="lpx-sub">lesiones</small></th><th>Por dispositivo<small class="lpx-sub">lesiones</small></th><th>Incidencia</th><th>Prevalencia</th><th>Estado</th><th>Plan de mejora</th><th></th>
       </tr></thead><tbody>${rows}</tbody></table></div>` : u.empty("Sin registros para el filtro.", "Agrega el registro mensual de cada unidad.", "🩹")}
     </div>`;
   }
