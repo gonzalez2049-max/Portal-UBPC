@@ -3349,3 +3349,7 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 @media screen and (max-width:560px){.lpx-tiles{grid-template-columns:1fr 1fr}.lpx-hero__v{font-size:1.9rem}.lpx-hero__meta{margin-left:0}}
 .lpx-t__r{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}.lpx-t .lpx-t__r .lpx-d{margin:0}
 .lpx-tiles .lpx-d--na{display:none}
+.lpx-ley{font-size:11.5px;line-height:1.4;color:#7a5200;background:#fff6e0;border-left:3px solid #e0a020;border-radius:6px;padding:.4rem .6rem;margin:.45rem 0 0}
+.lpx-car{font-weight:600;font-size:10.5px;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.lpx-car--p{background:#fff1d6;color:#8a5a00}.lpx-car--c{background:#e3f5ec;color:#1d7a4c}
+[data-theme="dark"] .lpx-ley{background:rgba(224,160,32,.12);color:#f2c46a}

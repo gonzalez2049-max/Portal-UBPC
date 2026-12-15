@@ -99,7 +99,23 @@
     const hayCat = catVals.some(v => v != null);
     const catSum = catVals.reduce((a, v) => a + (v || 0), 0);
     return { ev, ing, intra, sin, inc, prev, lib: inc != null ? 100 - inc : null, les: num(r.lesionesIntra), hayCat, catSum,
-      lesDisp: num(r.lesDispositivo), pacDisp: num(r.pacDispositivo), pac24: num(r.pacIntraII_IV), egr: num(r.egresados) };
+      lesDisp: num(r.lesDispositivo), pacDisp: num(r.pacDispositivo), pac24: num(r.pacIntraII_IV), egr: num(r.egresados),
+      car: caractDe(r, hayCat, catSum) };
+  }
+  /* Estado de caracterización de las lesiones (categorías / dispositivo):
+     Completa = desglose de todas las lesiones nuevas; Parcial = solo las identificadas en los registros disponibles;
+     Sin información = no hay desglose. Si el registro no lo indica (históricos), se deduce de los datos. */
+  const CARACT = ["Completa", "Parcial", "Sin información"];
+  const LEY_PARCIAL = "La distribución por categoría corresponde únicamente a las lesiones identificadas en los registros disponibles y no representa necesariamente el total de lesiones intrahospitalarias del período";
+  function caractAuto(r, hayCat, catSum) {
+    const les = num(r.lesionesIntra), disp = num(r.lesDispositivo);
+    if (!hayCat && disp == null) return "Sin información";
+    return hayCat && les != null && catSum === les ? "Completa" : "Parcial";
+  }
+  function caractDe(r, hayCat, catSum) {
+    if (CARACT.includes(r.caracterizacion)) return r.caracterizacion;
+    if (hayCat == null) { const cv = CATS.map(c => num(r[c.k])); hayCat = cv.some(x => x != null); catSum = cv.reduce((a, x) => a + (x || 0), 0); }
+    return caractAuto(r, hayCat, catSum);
   }
   // Devuelve { errores:[], avisos:[] }. Errores bloquean el guardado.
   function validar(d, idActual) {
@@ -123,14 +139,22 @@
       if (c.les < c.intra) e.push(`El total de lesiones nuevas (${c.les}) no puede ser menor que los pacientes afectados (${c.intra}): cada paciente tiene al menos una.`);
       if (c.intra === 0 && c.les > 0) e.push("Hay lesiones nuevas registradas pero 0 pacientes afectados.");
     }
-    if (c.les == null && c.intra > 0) a.push("Falta el total de lesiones nuevas: no se podrá calcular la distribución por categoría.");
-    if (c.hayCat) {
-      if (c.les == null) e.push("Registraste categorías: indica también el total de lesiones nuevas.");
-      else if (c.catSum !== c.les) e.push(`Las categorías suman ${c.catSum} lesiones, pero el total de lesiones nuevas es ${c.les}.`);
-    } else if (c.les > 0) a.push("Sin desglose por categoría.");
-    if (c.lesDisp != null && c.les != null && c.lesDisp > c.les) e.push("Las lesiones por dispositivo médico no pueden superar el total de lesiones nuevas.");
+    // Caracterización: el total de lesiones es opcional (vacío = sin información) y nunca bloquea el guardado por sí solo.
+    const hayCar = c.hayCat || c.lesDisp != null;
+    if (c.car === "Completa") {
+      if (c.les == null) e.push("Caracterización «Completa»: indica el total de lesiones nuevas, o marca la caracterización como «Parcial».");
+      else if (!c.hayCat) e.push("Caracterización «Completa»: registra la distribución por categoría, o marca «Parcial» / «Sin información».");
+      else if (c.catSum !== c.les) e.push(`Caracterización «Completa»: las categorías suman ${c.catSum} lesiones, pero el total de lesiones nuevas es ${c.les}. Si el desglose viene solo de los registros disponibles, marca «Parcial».`);
+      if (c.lesDisp != null && c.les != null && c.lesDisp > c.les) e.push("Las lesiones por dispositivo médico no pueden superar el total de lesiones nuevas.");
+      if (c.pacDisp != null && c.lesDisp != null && c.pacDisp > c.lesDisp) e.push("Los pacientes con LPP por dispositivo no pueden superar las lesiones por dispositivo.");
+    } else if (c.car === "Parcial") {
+      if (!hayCar) e.push("Caracterización «Parcial»: registra al menos una categoría o las lesiones por dispositivo, o marca «Sin información».");
+      if (c.les != null && c.hayCat && c.catSum > c.les) a.push(`Las categorías registradas (${c.catSum}) superan el total de lesiones nuevas (${c.les}). Revisa ambos datos.`);
+      if (c.les != null && c.lesDisp != null && c.lesDisp > c.les) a.push("Las lesiones por dispositivo superan el total de lesiones nuevas. Revisa ambos datos.");
+      if (c.pacDisp != null && c.lesDisp != null && c.pacDisp > c.lesDisp) a.push("Hay más pacientes con LPP por dispositivo que lesiones por dispositivo registradas (dato parcial).");
+      a.push("Caracterización parcial: " + LEY_PARCIAL + ".");
+    } else if (hayCar) e.push("Registraste categorías o lesiones por dispositivo: marca la caracterización como «Parcial» o «Completa».");
     if (c.pacDisp != null && c.intra != null && c.pacDisp > c.intra) e.push("Los pacientes con LPP por dispositivo no pueden superar a los pacientes con nuevas LPP.");
-    if (c.pacDisp != null && c.lesDisp != null && c.pacDisp > c.lesDisp) e.push("Los pacientes con LPP por dispositivo no pueden superar las lesiones por dispositivo.");
     if (c.lesDisp > 0 && c.pacDisp === 0) e.push("Hay lesiones por dispositivo, pero 0 pacientes afectados por dispositivo.");
     if (c.pac24 != null && c.intra != null && c.pac24 > c.intra) e.push("Los pacientes con LPP categoría II–IV no pueden superar a los pacientes con nuevas LPP.");
     if (c.pac24 === 0 && ["cat2", "cat3", "cat4"].some(k => num(d[k]) > 0)) e.push("Hay lesiones categoría II–IV, pero 0 pacientes con LPP II–IV.");
@@ -165,8 +189,11 @@
       if (c.inc != null) { a.intra += c.intra; a.sin += c.sin; a.nInc++; }
       if (c.prev != null) { a.evP += c.ev; a.conP += c.ing + c.intra; a.nPrev++; }
       if (c.les != null) { a.les += c.les; a.nLes++; }
-      if (c.hayCat && c.les != null && c.catSum === c.les) { CATS.forEach(k => { a.cats[k.k] += num(r[k.k]) || 0; }); a.nCat++; a.lesCat += c.les; }
-      if (c.lesDisp != null && c.les != null) { a.lesDisp += c.lesDisp; a.nDisp++; a.lesDispBase = (a.lesDispBase || 0) + c.les; }
+      if (c.hayCat && c.car !== "Sin información") { CATS.forEach(k => { a.cats[k.k] += num(r[k.k]) || 0; }); a.nCat++; a.lesCat += c.catSum; if (c.car !== "Completa") a.catParcial = true; }
+      if (c.lesDisp != null && c.car !== "Sin información") {
+        a.lesDisp += c.lesDisp; a.nDisp++;
+        if (c.car === "Completa" && c.les != null) { a.lesDispBase = (a.lesDispBase || 0) + c.les; a.nDispBase = (a.nDispBase || 0) + 1; } else a.dispParcial = true;
+      }
       if (c.pacDisp != null) { a.pacDisp += c.pacDisp; a.nPacDisp++; }
     });
     a.inc = a.sin > 0 && a.nInc ? a.intra / a.sin * 100 : null;
@@ -174,6 +201,7 @@
     // Prevalencia: solo es correcta como corte de UN mes (un mismo paciente puede repetirse entre meses).
     a.prev = unMes && a.evP > 0 ? a.conP / a.evP * 100 : null;
     a.prevNA = !unMes;
+    a.car = !a.nCat && !a.nDisp ? "Sin información" : a.catParcial || a.dispParcial ? "Parcial" : "Completa";
     return a;
   }
 
@@ -444,16 +472,16 @@
     const A = agg(base.filter(r => keyDe(r.periodo, g) === K), g === "mes");
     const catItems = A.nCat ? CATS.map(c => ({ l: c.l, v: A.cats[c.k], c: c.c, sub: A.lesCat ? pc(A.cats[c.k] / A.lesCat * 100) : "", tip: `${c.l}: ${A.cats[c.k]} lesión(es)` })) : [];
     const dispPts = ksv.map(k => { const l = base.filter(r => keyDe(r.periodo, g) === k); const a = agg(l, false); return { k, v: l.length && a.nDisp ? a.lesDisp : null, tip: a.nDisp ? `${a.lesDisp} lesión(es) por dispositivo de ${a.lesDispBase || 0}` : "" }; });
-    const dispPct = A.nDisp && A.lesDispBase ? A.lesDisp / A.lesDispBase * 100 : null;
+    const dispPct = A.nDisp && A.lesDispBase && !A.dispParcial ? A.lesDisp / A.lesDispBase * 100 : null;
     const devPts = pts.map(p => ({ k: p.k, v: p.v == null ? null : p.v - cfg.meta, tip: p.v == null ? "" : `Incidencia ${pc(p.v)} · ${pp(p.v - cfg.meta)} respecto de la meta` }));
     const cat24 = A.nCat ? A.cats.cat2 + A.cats.cat3 + A.cats.cat4 : null;
     return `<div class="lpx-grid">
       <div class="card lpx-ch lpx-ch--wide"><div class="lpx-ch__h"><h3>Tendencia de la incidencia</h3><span>${esc(G[g].toLowerCase())} a ${esc(G[g].toLowerCase())} · ${esc(st.unidad === "Todas" ? "institucional" : st.unidad)} · pasa el cursor por los puntos</span></div>${trendSVG(pts, cfg, window.innerWidth > 760)}
         <div class="lpx-leg"><span><i style="background:${C.verde}"></i>En meta</span><span><i style="background:${C.amarillo}"></i>En seguimiento</span><span><i style="background:${C.rojo}"></i>Intervención</span><span><i class="lpx-leg__dash"></i>Meta institucional</span></div></div>
       <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Comparación entre unidades</h3><span>${esc(keyLabel(K))} · toca una unidad para filtrar</span></div>${barsHTML(uni, { meta: cfg.meta, umbral: cfg.umbral, click: true })}</div>
-      <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Lesiones por categoría</h3><span>${A.nCat ? `${nf(A.lesCat)} lesión(es) nuevas clasificadas${cat24 != null ? ` · ${nf(cat24)} categoría II–IV` : ""}` : "Lesiones nuevas intrahospitalarias"}</span></div>${A.nCat ? barsHTML(catItems, { count: true }) : `<p class="lpx-empty">Sin datos: los registros del período no tienen desglose por categoría.</p>`}${A.nCat && A.nCat < A.n ? `<p class="lpx-note">Con desglose: ${A.nCat} de ${A.n} registro(s).</p>` : ""}</div>
+      <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Lesiones por categoría</h3><span>${A.nCat ? `${nf(A.lesCat)} lesión(es) ${A.catParcial ? "identificadas" : "nuevas clasificadas"}${cat24 != null ? ` · ${nf(cat24)} categoría II–IV` : ""} · <b class="lpx-car lpx-car--${A.catParcial ? "p" : "c"}">Caracterización ${A.catParcial ? "parcial" : "completa"}</b>` : "Lesiones nuevas intrahospitalarias · Sin información"}</span></div>${A.nCat ? barsHTML(catItems, { count: true }) : `<p class="lpx-empty">Sin información: los registros del período no tienen desglose por categoría.</p>`}${A.catParcial ? `<p class="lpx-ley">${esc(LEY_PARCIAL)}.</p>` : ""}${A.nCat && A.nCat < A.n ? `<p class="lpx-note">Con desglose: ${A.nCat} de ${A.n} registro(s).</p>` : ""}</div>
       <div class="card lpx-ch"><div class="lpx-ch__h"><h3>LPP relacionadas con dispositivos médicos</h3><span>${esc(keyLabel(K))}</span></div>
-        ${A.nDisp ? `<div class="lpx-disp"><div><b style="color:${C.morado}">${nf(A.lesDisp)}</b><span>lesiones por dispositivo</span></div><div><b>${pc(dispPct)}</b><span>de las lesiones nuevas</span></div><div><b>${A.nPacDisp ? nf(A.pacDisp) : "—"}</b><span>pacientes afectados</span></div></div>${colsSVG(dispPts, { color: C.morado, aria: "Lesiones por dispositivo" })}` : `<p class="lpx-empty">Sin datos de dispositivos médicos en el período.</p>`}</div>
+        ${A.nDisp ? `<div class="lpx-disp"><div><b style="color:${C.morado}">${nf(A.lesDisp)}</b><span>lesiones por dispositivo</span></div><div><b>${dispPct == null ? "Parcial" : pc(dispPct)}</b><span>${dispPct == null ? "sin total completo de lesiones" : "de las lesiones nuevas"}</span></div><div><b>${A.nPacDisp ? nf(A.pacDisp) : "—"}</b><span>pacientes afectados</span></div></div>${colsSVG(dispPts, { color: C.morado, aria: "Lesiones por dispositivo" })}` : `<p class="lpx-empty">Sin datos de dispositivos médicos en el período.</p>`}</div>
       <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Evolución respecto de la meta</h3><span>puntos porcentuales sobre (rojo/naranjo) o bajo (verde) la meta de ${pc(cfg.meta)}</span></div>${colsSVG(devPts, { diverge: true, umbral: cfg.umbral, aria: "Desviación respecto de la meta" })}</div>
     </div>`;
   }
@@ -474,8 +502,8 @@
       return `<tr>
         <td class="l"><b>${esc(r.unidad || "—")}</b>${r.observaciones || r.brechas ? `<div class="lpx-obs" title="${esc([r.observaciones, r.brechas && "Brechas: " + r.brechas].filter(Boolean).join(" · "))}">💬 ${esc(String(r.observaciones || r.brechas).slice(0, 60))}${String(r.observaciones || r.brechas).length > 60 ? "…" : ""}</div>` : ""}</td>
         <td>${nf(c.ev)}</td><td>${nf(c.ing)}</td>
-        <td><b>${nf(c.intra)}</b><small class="lpx-sub">${c.les != null ? nf(c.les) + " lesión(es)" : "lesiones s/d"}</small></td>
-        <td>${cat24 == null ? "—" : nf(cat24)}</td><td>${c.lesDisp == null ? "—" : nf(c.lesDisp)}</td>
+        <td><b>${nf(c.intra)}</b><small class="lpx-sub">${c.les != null ? nf(c.les) + " lesión(es)" : "lesiones: sin información"}</small></td>
+        <td>${cat24 == null ? "—" : nf(cat24)}${c.car !== "Sin información" ? `<small class="lpx-sub">${c.car === "Parcial" ? "parcial" : "completa"}</small>` : ""}</td><td>${c.lesDisp == null ? "—" : nf(c.lesDisp)}</td>
         <td><span class="lpx-pill" style="--pc:${C[sem]}">${c.inc == null ? (err ? "Pendiente" : "Sin datos") : pc(c.inc)}</span></td>
         <td>${c.prev == null ? "—" : pc(c.prev)}</td>
         <td>${est}</td>
@@ -603,7 +631,8 @@
         n("evaluados", "Pacientes distintos evaluados en el mes."), n("lppIngreso", "Ya traían una LPP al ingresar a la unidad."),
         n("lppIntra", "Pacientes (no lesiones) que desarrollaron una o más LPP nuevas en la unidad.")], {})
       + sec("3. Lesiones nuevas intrahospitalarias") + u.formHTML([
-        n("lesionesIntra", "Total de lesiones nuevas (un paciente puede tener varias)."),
+        n("lesionesIntra", "Opcional. Total de lesiones de esos pacientes (uno puede tener varias). Déjalo vacío si no hay registro completo: quedará «Sin información»."),
+        { name: "caracterizacion", label: "Caracterización de las lesiones", type: "select", options: CARACT, value: rec ? caractDe(rec) : "Sin información", hint: "Se sugiere sola según lo que registres; cámbiala si corresponde. «Parcial»: solo las lesiones identificadas en los registros disponibles." },
         n("cat1"), n("cat2"), n("cat3"), n("cat4"), n("catNE"), n("catTPI"),
         n("lesDispositivo", "De las lesiones nuevas, cuántas se relacionan con dispositivos médicos."), n("pacDispositivo")], {})
       + `<details class="lpx-det"${v("pacIntraII_IV") !== "" || v("egresados") !== "" ? " open" : ""}><summary>Datos para la fórmula NQUIRE (opcional)</summary>` + u.formHTML([
@@ -616,9 +645,13 @@
       footer: `<button class="btn btn--ghost" data-close>Cancelar</button>${rec && esValidado(rec) && !esHistorico(rec) ? "" : `<button class="btn btn--ghost" data-save="pend">Guardar como pendiente</button>`}<button class="btn btn--primary" data-save="val">Guardar y validar</button>`,
       onMount(m) {
         const live = m.querySelector("#lpx-live");
+        const selCar = m.querySelector('[name="caracterizacion"]');
+        let carManual = !!(rec && CARACT.includes(rec.caracterizacion));
+        if (selCar) selCar.addEventListener("change", () => { carManual = true; });
         const upd = () => {
+          if (selCar && !carManual) { const d0 = u.readForm(m); const c0 = calc(Object.assign({}, d0, { caracterizacion: "" })); selCar.value = c0.car; }
           const d = u.readForm(m); const c = calc(d); const val = validar(d, rec && rec.id); const cfg = semCfg(); const sem = semDe(c.inc, cfg);
-          live.innerHTML = `<div class="lpx-prev"><div><small>Ingresan sin LPP</small><b>${nf(c.sin)}</b></div><div><small>Incidencia</small><b style="color:${C[sem]}">${val.errores.length && c.inc == null ? "Pendiente" : pc(c.inc)}</b></div><div><small>Prevalencia</small><b>${pc(c.prev)}</b></div><div><small>Libres de nuevas LPP</small><b>${pc(c.lib)}</b></div><div><small>Lesiones por categoría</small><b${c.hayCat && c.les != null && c.catSum !== c.les ? ` style="color:${C.rojo}"` : ""}>${c.hayCat ? c.catSum + (c.les != null ? " / " + c.les : "") : "—"}</b></div></div>`
+          live.innerHTML = `<div class="lpx-prev"><div><small>Ingresan sin LPP</small><b>${nf(c.sin)}</b></div><div><small>Incidencia</small><b style="color:${C[sem]}">${val.errores.length && c.inc == null ? "Pendiente" : pc(c.inc)}</b></div><div><small>Prevalencia</small><b>${pc(c.prev)}</b></div><div><small>Libres de nuevas LPP</small><b>${pc(c.lib)}</b></div><div><small>Lesiones por categoría</small><b${c.car === "Completa" && c.hayCat && c.les != null && c.catSum !== c.les ? ` style="color:${C.rojo}"` : ""}>${c.hayCat ? c.catSum + (c.les != null ? " / " + c.les : "") : "—"}</b><small>${esc(c.car)}</small></div></div>`
             + (val.errores.length ? `<ul class="lpx-err">${val.errores.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="lpx-ok">✓ Datos consistentes</p>`)
             + (val.avisos.length ? `<ul class="lpx-av">${val.avisos.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
         };
@@ -765,7 +798,7 @@
     const pushRes = (g, lab) => filasPeriodo(all, g).forEach(({ k, a, sem }) => rows.push({
       "Nivel": lab, "Período": keyLabel(k), "Unidad": st.unidad === "Todas" ? "Institucional" : st.unidad, "Registros": a.n,
       "Pacientes evaluados": a.ev, "LPP al ingreso": a.ing, "Pacientes con nuevas LPP": a.intra, "Ingresan sin LPP (denominador)": a.sin,
-      "Total lesiones nuevas": a.nLes ? a.les : "", "Lesiones por dispositivo": a.nDisp ? a.lesDisp : "",
+      "Total lesiones nuevas": a.nLes ? a.les : "", "Caracterización": a.car, "Lesiones por dispositivo": a.nDisp ? a.lesDisp : "",
       "Incidencia (%)": a.inc == null ? "Sin datos" : r1(a.inc), "Prevalencia (%)": a.prevNA ? "Solo mensual" : a.prev == null ? "Sin datos" : r1(a.prev),
       "Libres de nuevas LPP (%)": a.lib == null ? "Sin datos" : r1(a.lib), "Semáforo": SEM_LAB[sem], "Meta (%)": "≤ " + cfg.meta,
       "Unidad / mes": "", "Estado": "", "Observaciones": "", "Brechas": "", "Acciones de mejora": "" }));
@@ -773,7 +806,7 @@
     all.filter(r => st.unidad === "Todas" || r.unidad === st.unidad).slice().sort((a, b) => String(a.periodo).localeCompare(String(b.periodo))).forEach(r => {
       const c = calc(r);
       rows.push({ "Nivel": "Registro", "Período": keyLabel(r.periodo), "Unidad": r.unidad, "Registros": 1, "Pacientes evaluados": c.ev, "LPP al ingreso": c.ing,
-        "Pacientes con nuevas LPP": c.intra, "Ingresan sin LPP (denominador)": c.sin, "Total lesiones nuevas": c.les == null ? "" : c.les, "Lesiones por dispositivo": c.lesDisp == null ? "" : c.lesDisp,
+        "Pacientes con nuevas LPP": c.intra, "Ingresan sin LPP (denominador)": c.sin, "Total lesiones nuevas": c.les == null ? "Sin información" : c.les, "Caracterización": c.car, "Lesiones por dispositivo": c.lesDisp == null ? "" : c.lesDisp,
         "Incidencia (%)": c.inc == null ? "Pendiente de validación" : r1(c.inc), "Prevalencia (%)": c.prev == null ? "" : r1(c.prev), "Libres de nuevas LPP (%)": c.lib == null ? "" : r1(c.lib),
         "Semáforo": SEM_LAB[semDe(c.inc, cfg)], "Meta (%)": "≤ " + cfg.meta, "Unidad / mes": r.unidad + " · " + r.periodo,
         "Estado": validar(r, r.id).errores.length ? "Pendiente de validación (inconsistente)" : estadoRec(r), "Observaciones": r.observaciones || "", "Brechas": r.brechas || "",
@@ -815,8 +848,8 @@
         <td style="border-top-color:${C.verde}"><b>${pc(A.lib)}</b><span>Libres de nuevas LPP</span></td>
         <td style="border-top-color:${A.inc == null ? C.sd : A.inc <= cfg.meta ? C.verde : C.rojo}"><b>${A.inc == null ? "Sin datos" : A.inc <= cfg.meta ? "Cumple" : "No cumple"}</b><span>Meta ≤ ${pc(cfg.meta)}</span></td></tr></table>
       <h2>1. Tendencia de la incidencia</h2>${trendSVG(fst > 0 ? pts.slice(fst) : pts, cfg)}
-      <div class="two"><div><h2>2. Comparación entre unidades</h2>${barsHTML(uni, { meta: cfg.meta, umbral: cfg.umbral })}</div><div><h2>3. Lesiones por categoría</h2>${A.nCat ? barsHTML(catItems, { count: true }) : "<p class='m'>Sin datos de categorías.</p>"}
-        <h2>4. Dispositivos médicos</h2>${A.nDisp ? `<p><b>${nf(A.lesDisp)}</b> lesión(es) por dispositivo (${pc(A.lesDispBase ? A.lesDisp / A.lesDispBase * 100 : null)} de las lesiones nuevas)${A.nPacDisp ? ` · <b>${nf(A.pacDisp)}</b> paciente(s)` : ""}.</p>` : "<p class='m'>Sin datos de dispositivos.</p>"}</div></div>
+      <div class="two"><div><h2>2. Comparación entre unidades</h2>${barsHTML(uni, { meta: cfg.meta, umbral: cfg.umbral })}</div><div><h2>3. Lesiones por categoría</h2>${A.nCat ? `<p class='m'>Caracterización ${A.catParcial ? "parcial" : "completa"} · ${nf(A.lesCat)} lesión(es) ${A.catParcial ? "identificadas" : "clasificadas"}</p>` + barsHTML(catItems, { count: true }) + (A.catParcial ? `<p class='ley'>${esc(LEY_PARCIAL)}.</p>` : "") : "<p class='m'>Sin información de categorías.</p>"}
+        <h2>4. Dispositivos médicos</h2>${A.nDisp ? `<p><b>${nf(A.lesDisp)}</b> lesión(es) por dispositivo ${A.dispParcial || !A.lesDispBase ? " (dato parcial, sin total completo de lesiones)" : ` (${pc(A.lesDisp / A.lesDispBase * 100)} de las lesiones nuevas)`}${A.nPacDisp ? ` · <b>${nf(A.pacDisp)}</b> paciente(s)` : ""}.</p>` : "<p class='m'>Sin datos de dispositivos.</p>"}</div></div>
       <h2>5. Resultados por período</h2>${tabla("mes", "Mensual")}${tabla("trim", "Trimestral")}${tabla("sem", "Semestral")}${tabla("anio", "Anual")}
       <h2>6. Observaciones</h2>${obs.length ? `<table><thead><tr><th>Unidad</th><th>Observaciones</th></tr></thead><tbody>${obs.map(r => `<tr><td class="l" style="width:22%"><b>${esc(r.unidad)}</b><br><small>${esc(keyLabel(r.periodo))}</small></td><td class="l">${esc(r.observaciones)}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin observaciones registradas en el período.</p>"}
       <h2>7. Planes de mejora</h2>${planes.length ? `<table><thead><tr><th>Unidad</th><th>Brecha</th><th>Acción</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Evaluación</th></tr></thead><tbody>${planes.map(({ r, p }) => `<tr><td class="l">${esc(r.unidad)}</td><td class="l">${esc(p.brecha || "—")}</td><td class="l">${esc(p.accion || "—")}</td><td>${esc(p.responsable || "—")}</td><td>${p.fecha ? esc(u.fechaCL(p.fecha)) : "—"}</td><td>${esc(p.estado || "Pendiente")}${p.cerrado ? " · cerrado" : ""} (${num(p.avance) || 0}%)</td><td>${esc(p.evaluacion || "—")}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin planes de mejora asociados al período.</p>"}
@@ -828,7 +861,7 @@
       h2{font-size:11pt;color:#0b5d55;border-bottom:1px solid #d6e3e1;padding-bottom:2px;margin:12px 0 6px}h3{font-size:9.5pt;margin:8px 0 4px;color:#33445a}
       table{width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:4px}th{background:#0f8f83;color:#fff;padding:4px;font-weight:600}td{border-bottom:1px solid #e3eaf0;padding:3px 4px;text-align:center}td.l,th.l{text-align:left}
       table.k td{border:1px solid #e3eaf0;border-top:3px solid;border-radius:6px;padding:6px 4px}table.k b{display:block;font-size:14pt}table.k span{font-size:7.5pt;color:#5b6b80}
-      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.obs{border:1px solid #d6e3e1;border-radius:8px;height:70px}
+      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.ley{font-size:7.5pt;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.obs{border:1px solid #d6e3e1;border-radius:8px;height:70px}
       .firma{margin:28px 0 0 auto;width:220px;text-align:center;font-size:8.5pt}.firma span{display:block;border-top:1px solid #333;margin-bottom:3px}
       svg{max-width:100%}.lpx-hb__r{display:grid;grid-template-columns:120px 1fr 70px;gap:6px;align-items:center;margin:3px 0;font-size:8pt}.lpx-hb__t{position:relative;height:9px;background:#eef2f6;border-radius:5px}.lpx-hb__f{display:block;height:100%;border-radius:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.lpx-hb__meta{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #1f9d57}.lpx-hb__v{text-align:right;font-weight:700}.lpx-hb__v small{display:block;font-weight:400;color:#8a94a6}
       h2,h3{break-after:avoid;page-break-after:avoid}tr,.two,.obs,.firma{break-inside:avoid;page-break-inside:avoid}
