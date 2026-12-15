@@ -3353,3 +3353,9 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .lpx-car{font-weight:600;font-size:10.5px;padding:1px 7px;border-radius:999px;white-space:nowrap}
 .lpx-car--p{background:#fff1d6;color:#8a5a00}.lpx-car--c{background:#e3f5ec;color:#1d7a4c}
 [data-theme="dark"] .lpx-ley{background:rgba(224,160,32,.12);color:#f2c46a}
+.lpx-falt{margin-top:.55rem;border:1px solid #f0d9a8;background:#fff8e8;border-radius:10px;padding:.55rem .7rem}
+.lpx-falt p{margin:0 0 .45rem;font-size:12.5px;color:#6b4a00;line-height:1.4}
+.lpx-falt__l{display:flex;flex-wrap:wrap;gap:6px}
+.lpx-falt__b{display:inline-flex;flex-direction:column;align-items:flex-start;border:1px solid #e8c979;background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:600;color:#4a3a10;cursor:pointer}
+.lpx-falt__b small{font-weight:400;font-size:10.5px;color:#8a6a20}.lpx-falt__b:hover{background:#fff1cf}
+[data-theme="dark"] .lpx-falt{background:rgba(224,160,32,.1);border-color:#5a4422}[data-theme="dark"] .lpx-falt p{color:#f2c46a}[data-theme="dark"] .lpx-falt__b{background:transparent;color:#f2d79a;border-color:#5a4422}

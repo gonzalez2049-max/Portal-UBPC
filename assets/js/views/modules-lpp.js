@@ -559,12 +559,17 @@
     else { estado = `Puedes vincular «${esc(ind.nombre)}» para que reciba los resultados validados de este registro.`; cls = "nd";
       btn = `<button class="btn btn--primary btn--sm" id="lpx-link">🔗 Revisar compatibilidad y vincular</button>`; }
     const o = info.omit || {};
+    // Registros validados a los que les faltan los datos que pide la ficha (p. ej. NQUIRE: pacientes II–IV y egresados).
+    const falt = V.activo ? S().all(COL).filter(r => esValidado(r) && !numDenVinculo(r, M.modo)).sort((a, b) => String(b.periodo).localeCompare(String(a.periodo))) : [];
+    const faltHTML = falt.length ? `<div class="lpx-falt"><p><b>Para transferir el resultado a la ficha faltan datos en ${falt.length} registro(s).</b> ${M.modo === "nquire" ? "Completa en cada uno «Pacientes con nuevas LPP categoría II–IV» y «Pacientes egresados del mes» (sección «Datos para la fórmula NQUIRE» del formulario). Al guardar y validar, el resultado se transfiere solo." : "Revisa que tengan pacientes evaluados, LPP al ingreso y nuevas LPP."}</p>
+      <div class="lpx-falt__l">${falt.slice(0, 24).map(r => { const c = calc(r); const miss = M.modo === "nquire" ? [c.pac24 == null && "pacientes II–IV", (c.egr == null || c.egr === 0) && "egresados", c.pac24 != null && c.egr > 0 && c.pac24 > c.egr && "II–IV supera egresados"].filter(Boolean).join(" y ") : "datos del registro"; return `<button class="lpx-falt__b" data-led="${r.id}" title="Completar ${esc(miss)}">✏️ ${esc(r.unidad || "—")} · ${esc(keyShort ? keyShort(r.periodo) : r.periodo)}<small>falta ${esc(miss)}</small></button>`; }).join("")}${falt.length > 24 ? `<span class="lpx-note">y ${falt.length - 24} más…</span>` : ""}</div></div>` : "";
     return `<div class="card lpx-vin lpx-vin--${cls}">
       <div class="lpx-ch__h lpx-ch__h--row"><div><h3>🔗 Integración con Indicadores UBPC</h3><span>Ficha técnica del indicador de incidencia de LPP</span></div><div>${btn}</div></div>
       <p class="lpx-vin__e">${estado}</p>
       ${ind ? `<div class="lpx-vin__g"><div><small>Fórmula de la ficha</small><p>${esc(ind.formula || "Sin fórmula registrada")}</p></div><div><small>${M.modo === "nquire" ? "Cálculo que se transfiere" : "Fórmula de este registro"}</small><p>${esc(M.modo === "nquire" ? `(${M.num} ÷ ${M.den}) × 100` : MOD_FORMULA)}</p></div></div>
       <p class="lpx-note">${esc(M.txt)}</p>` : ""}
       ${V.activo && info.ultimaSync ? `<p class="lpx-note">Última actualización: ${esc(ui().fechaCL(info.ultimaSync))} · ${info.transferidos || 0} resultado(s) transferidos${o.pendientes ? ` · ${o.pendientes} pendientes de validación (no se transfieren)` : ""}${o.faltan ? ` · ${o.faltan} sin los datos que pide la ficha` : ""}${o.conflicto ? ` · ${o.conflicto} omitidos porque la ficha ya tiene ese mes registrado a mano` : ""}.</p>` : ""}
+      ${faltHTML}
     </div>`;
   }
 
@@ -627,6 +632,7 @@
     const v = k => rec && rec[k] != null ? rec[k] : "";
     const n = (k, hint) => ({ name: k, label: LAB[k], type: "number", attrs: 'min="0" step="1" inputmode="numeric"', value: v(k), hint });
     const sec = t => `<h4 class="lpx-fs">${t}</h4>`;
+    const VV = vinculoEstado(); const nqVinc = !!(VV.activo && VV.M && VV.M.modo === "nquire");
     const body = `<p class="card__hint" style="margin:0 0 .5rem">Registra <b>pacientes únicos</b> del mes (cada paciente se cuenta una vez, aunque tenga varias lesiones) y, aparte, el <b>número total de lesiones</b>.</p>`
       + sec("1. Mes y unidad") + u.formHTML([
         { name: "periodo", label: "Mes evaluado", type: "month", required: true, value: rec ? rec.periodo : mesAct, attrs: `max="${mesAct}"` },
@@ -639,7 +645,7 @@
         { name: "caracterizacion", label: "Caracterización de las lesiones", type: "select", options: CARACT, value: rec ? caractDe(rec) : "Sin información", hint: "Se sugiere sola según lo que registres; cámbiala si corresponde. «Parcial»: solo las lesiones identificadas en los registros disponibles." },
         n("cat1"), n("cat2"), n("cat3"), n("cat4"), n("catNE"), n("catTPI"),
         n("lesDispositivo", "De las lesiones nuevas, cuántas se relacionan con dispositivos médicos."), n("pacDispositivo")], {})
-      + `<details class="lpx-det"${v("pacIntraII_IV") !== "" || v("egresados") !== "" ? " open" : ""}><summary>Datos para la fórmula NQUIRE (opcional)</summary>` + u.formHTML([
+      + `<details class="lpx-det"${v("pacIntraII_IV") !== "" || v("egresados") !== "" || nqVinc ? " open" : ""}><summary>Datos para la fórmula NQUIRE ${nqVinc ? "<b>(necesarios para la ficha del indicador)</b>" : "(opcional)"}</summary>${nqVinc ? `<p class="lpx-note" style="margin:.2rem 0 .4rem">La ficha vinculada calcula (pacientes con nuevas LPP II–IV ÷ egresados) × 100: sin estos dos datos el resultado del mes no se transfiere.</p>` : ""}` + u.formHTML([
         n("pacIntraII_IV", "Pacientes con una o más LPP nuevas categoría II a IV."), n("egresados", "Pacientes que egresaron de la unidad en el mes.")], {}) + `</details>`
       + sec("4. Observaciones") + u.formHTML([
         { name: "observaciones", label: "Observaciones del mes", type: "textarea", full: true, value: v("observaciones"), hint: "Las brechas y acciones de mejora se registran en «Plan de mejora», desde la tabla de registros." }], {})
