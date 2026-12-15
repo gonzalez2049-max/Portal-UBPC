@@ -1115,7 +1115,8 @@
         sentido: "Mayor es mejor", meta: NT.meta234 ? NT.meta234() : null, serie: serieC, fecha: maxFecha(meds), nota: "Promedio de unidades del período" });
     }
     // Epidemiología LPP (institucional, por mes)
-    const epi = S().all("epiLPP");
+    // Solo resultados validados (consolidados) del registro de vigilancia LPP
+    const epi = S().all("epiLPP").filter(r => !U.lppEpi || U.lppEpi.esValidado(r));
     if (epi.length && NT.epiMes) {
       const pers = optsDe(epi.map(r => r.periodo));
       const meses = pers.map(p => NT.epiMes(epi, p, () => true));
