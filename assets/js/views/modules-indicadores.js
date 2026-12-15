@@ -121,6 +121,11 @@
       // Limpia duplicados previos y alinea metas a la institucional.
       dedupeIndicadores();
       migrarMetaInst();
+      if (!S().getConfig("migr.eviTrimestral", false)) {
+        S().all("indicadores").filter(i => /evidencia difundida/i.test(i.nombre || "") && i.periodicidad !== "Trimestral")
+          .forEach(i => S().update("indicadores", i.id, { periodicidad: "Trimestral" }));
+        S().setConfig("migr.eviTrimestral", true);
+      }
       if (S().getConfig("seed.rnaoLPP.v2", false)) return;
       const existentes = new Set(S().all("indicadores").map(i => i.codigoNquire).filter(Boolean));
       const nombres = new Set(S().all("indicadores").map(i => normNombre(i.nombre)));
@@ -1224,7 +1229,7 @@
       <div class="ixx-card__g">${u.esc(ind.guia || "General")}${F.unidad ? " · " + u.esc(F.unidad) : ""}</div>
       <div class="ixx-card__fig">
         <div class="ixx-card__v" style="color:${sm.c}">${fmtV(cur, ind)}</div>
-        <div class="ixx-card__m"><span>${u.esc(metaTxt(ind))}</span><span>${per ? "Período " + u.esc(per) : "Sin período"}</span></div>
+        <div class="ixx-card__m"><span>${u.esc(metaTxt(ind))}</span><span>${per ? "Período " + u.esc(perLabel(ind, per)) : "Sin período"}</span></div>
         <div class="ixx-card__t" style="color:${tcol}" title="Variación respecto de la medición anterior">${t.d == null ? "—" : t.arrow + " " + u.esc(t.txt)}<small>${t.fav == null ? "tendencia" : t.fav ? "favorable" : "desfavorable"}</small></div>
       </div>
       ${spark ? `<div class="ixx-card__sp">${spark}</div>` : ""}
@@ -1244,7 +1249,7 @@
       ${list.map(i => { const k = semaforo(i, o), t = tendencia(i, o), pi = proximaInfo(i), comp = fichaCompletitud(i);
         return `<tr><td class="l"><b>${u.esc(i.nombre)}</b><div class="kpi__sub">${u.esc(i.guia || "General")}${pi && pi.overdue ? ` · <span style="color:#c62f3b;font-weight:700">⏰ pendiente</span>` : ""}</div></td>
           <td class="c">${chipTipo(i.tipo)}</td><td class="c">${chipProg(i.programa)}</td>
-          <td class="c"><b class="ixx-res" style="color:${SEM[k].c}">${fmtV(currentValue(i, o), i)}</b></td><td class="c">${u.esc(ultimoPeriodo(i, o) || "—")}</td><td class="c">${u.esc(metaTxt(i))}</td>
+          <td class="c"><b class="ixx-res" style="color:${SEM[k].c}">${fmtV(currentValue(i, o), i)}</b></td><td class="c">${u.esc(perLabel(i, ultimoPeriodo(i, o)) || "—")}</td><td class="c">${u.esc(metaTxt(i))}</td>
           <td class="c">${semBadge(k)}</td><td class="c" style="color:${t.fav == null ? "inherit" : t.fav ? "#1f9d57" : "#c62f3b"};font-weight:700">${t.d == null ? "—" : t.arrow + " " + u.esc(t.txt)}</td>
           <td class="c"><button class="btn btn--ghost btn--sm" data-ificha="${i.id}">📋 ${comp}%</button></td>
           <td class="c"><div class="btn-row" style="justify-content:center;flex-wrap:nowrap"><button class="btn btn--ghost btn--sm" data-idet="${i.id}">Historial</button><button class="btn btn--primary btn--sm" data-iseg="${i.id}">+ Medición</button><button class="btn-icon" data-ied="${i.id}">✏️</button><button class="btn-icon" data-idel="${i.id}">🗑️</button></div></td></tr>`; }).join("")}
@@ -1621,7 +1626,7 @@
     const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     const me = U.auth.current();
     const filas = list.map(i => { const k = semaforo(i, o), t = tendencia(i, o);
-      return `<tr><td><b>${u.esc(i.nombre)}</b><br><small>${u.esc(i.tipo || "")} · ${u.esc(i.programa || "Sin programa")}</small></td><td class="c">${fmtV(currentValue(i, o), i)}</td><td class="c">${u.esc(ultimoPeriodo(i, o) || "—")}</td><td class="c">${u.esc(metaTxt(i))}</td>
+      return `<tr><td><b>${u.esc(i.nombre)}</b><br><small>${u.esc(i.tipo || "")} · ${u.esc(i.programa || "Sin programa")}</small></td><td class="c">${fmtV(currentValue(i, o), i)}</td><td class="c">${u.esc(perLabel(i, ultimoPeriodo(i, o)) || "—")}</td><td class="c">${u.esc(metaTxt(i))}</td>
         <td class="c"><span class="b b-${k}">${SEM[k].l}</span></td><td class="c">${t.d == null ? "—" : u.esc(t.txt) + (t.fav == null ? "" : t.fav ? " ▲" : " ▼")}</td></tr>`; }).join("");
     const con = conectados().filter(c => !c.oficial);
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de indicadores · UBPC</title><style>
@@ -1895,6 +1900,33 @@
     });
   }
 
+  /* ---------- Períodos por bloque (trimestral / semestral) ----------
+     Se guardan como AAAA-MM del ÚLTIMO mes del bloque (T1 → 03, T2 → 06, S1 → 06, S2 → 12),
+     así el resto del portal (orden, gráficos, agrupaciones) sigue funcionando igual. */
+  const MES_C = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function perBloque(ind) { const p = (ind && ind.periodicidad) || ""; return p === "Trimestral" ? 3 : p === "Semestral" ? 6 : 0; }
+  function perAlinear(ind, ym) { const b = perBloque(ind); const m = /^(\d{4})-(\d{2})/.exec(ym || ""); if (!b || !m) return ym || "";
+    return m[1] + "-" + String(Math.ceil(Number(m[2]) / b) * b).padStart(2, "0"); }
+  function perLabel(ind, ym) { const b = perBloque(ind); const m = /^(\d{4})-(\d{2})$/.exec(ym || ""); if (!b || !m) return ym || "";
+    const n = Math.ceil(Number(m[2]) / b); return (b === 3 ? "T" : "S") + n + " " + m[1]; }
+  function perOpciones(ind, actual) {
+    const b = perBloque(ind), y = new Date().getFullYear(), out = [];
+    for (let yy = y - 2; yy <= y; yy++) for (let n = 1; n <= 12 / b; n++) {
+      const fin = n * b, ini = fin - b + 1;
+      out.push({ value: yy + "-" + String(fin).padStart(2, "0"), label: `${b === 3 ? "T" : "S"}${n} ${yy} · ${MES_C[ini - 1]}–${MES_C[fin - 1]}` });
+    }
+    if (actual && !out.some(o => o.value === actual)) out.unshift({ value: actual, label: perLabel(ind, actual) || actual });
+    return out.reverse();
+  }
+  function perCampo(ind, value, edit) {
+    const b = perBloque(ind);
+    if (!b) return edit ? { name: "periodo", label: "Período (mes)", type: "month", value: value || "", hint: "Mes al que corresponde la medición." }
+      : { name: "periodo", label: "Período (mes que reportas)", type: "month", value, hint: "Mes al que corresponde la medición, en formato AAAA-MM (ej. 2026-09). Es el período que reportas a NQUIRE." };
+    const v = perAlinear(ind, value);
+    return { name: "periodo", label: b === 3 ? "Trimestre que reportas" : "Semestre que reportas", type: "select", options: perOpciones(ind, v), value: v,
+      hint: `Indicador ${b === 3 ? "trimestral" : "semestral"}: elige el ${b === 3 ? "trimestre" : "semestre"} al que corresponde la medición.` };
+  }
+
   function addSeguimiento(ind, done, preUnidad) {
     const u = ui();
     const estructura = ind.tipo === "Estructura";
@@ -1905,12 +1937,12 @@
           ? `<p class="card__hint">Indica el resultado del período para este indicador de estructura.</p>`
           : `<p class="card__hint">Ingresa los <strong>dos datos que pide NQUIRE</strong>: el <strong>numerador</strong> (los que cumplen) y el <strong>denominador</strong> (el total). El portal calcula el <strong>resultado (%)</strong> automáticamente.</p>`) +
         u.formHTML([
-          { name: "periodo", label: "Período (mes que reportas)", type: "month", value: ym, hint: "Mes al que corresponde la medición, en formato AAAA-MM (ej. 2026-09). Es el período que reportas a NQUIRE." },
+          perCampo(ind, ym),
           { name: "unidad", label: "Unidad clínica", type: "select", options: ["General / Institucional"].concat(U.data.CAT.unidades), value: preUnidad || "General / Institucional", hint: "Unidad donde se midió. Deja 'General / Institucional' si el dato es global." },
           { name: "fase", label: "Fase de la medición", type: "select", options: ["Pre implementación", "Post implementación", "Seguimiento"], value: "Seguimiento", hint: "Pre implementación = línea base antes de la guía · Post implementación = tras implementarla · Seguimiento = monitoreo continuo." },
           { name: "fecha", label: "Fecha en que registras la medición", type: "date", value: u.hoyISO(), hint: "Día en que ingresas el dato. Se usa para avisar la próxima medición." },
-          estructura ? null : { name: "numerador", label: "Numerador (los que cumplen)", type: "number", full: true, hint: (ind.numeradorDesc ? ind.numeradorDesc + "." : "") + " Cuántos casos cumplen la condición del indicador." },
-          estructura ? null : { name: "denominador", label: "Denominador (el total)", type: "number", full: true, hint: (ind.denominadorDesc ? ind.denominadorDesc + "." : "") + " Total de casos sobre el que se mide." },
+          estructura ? null : { name: "numerador", label: "Numerador (los que cumplen)", type: "number", full: true, hint: (ind.numeradorDesc ? String(ind.numeradorDesc).replace(/\.+\s*$/, "") + "." : "") + " Cuántos casos cumplen la condición del indicador." },
+          estructura ? null : { name: "denominador", label: "Denominador (el total)", type: "number", full: true, hint: (ind.denominadorDesc ? String(ind.denominadorDesc).replace(/\.+\s*$/, "") + "." : "") + " Total de casos sobre el que se mide." },
           { name: "valor", label: "Resultado (%)", type: "number", attrs: 'step="any"', hint: estructura ? "Porcentaje o valor del período (admite decimales)." : "Se calcula solo (numerador ÷ denominador × 100) y conserva los decimales. Solo escríbelo a mano si no tienes numerador y denominador." }
         ].filter(Boolean), {}),
       footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" data-save>Guardar medición</button>`,
@@ -1960,7 +1992,7 @@
       title: "Editar medición · " + (ind.nombre || ""),
       body: `<p class="card__hint">Corrige los datos de esta medición. El <strong>resultado (%)</strong> se recalcula solo y <strong>conserva los decimales</strong>.</p>` +
         u.formHTML([
-          { name: "periodo", label: "Período (mes)", type: "month", value: seg.periodo || "", hint: "Mes al que corresponde la medición." },
+          perCampo(ind, seg.periodo || "", true),
           { name: "unidad", label: "Unidad clínica", type: "select", options: ["General / Institucional"].concat(U.data.CAT.unidades), value: seg.unidad || "General / Institucional" },
           { name: "fase", label: "Fase de la medición", type: "select", options: ["Pre implementación", "Post implementación", "Seguimiento"], value: seg.fase || "Seguimiento" },
           { name: "fecha", label: "Fecha del registro", type: "date", value: seg.fecha || u.hoyISO() },
@@ -2029,7 +2061,7 @@
     // Un punto por período (valor institucional del período), con su fase.
     seriePeriodos(ind).forEach(p => { const f = (segValidos(ind).find(x => (x.periodo || "") === p.periodo) || {}).fase; puntos.push({ periodo: p.periodo || "", valor: p.valor, fase: f || "Seguimiento" }); });
     puntos.sort((a, b) => a.periodo === "Línea base" ? -1 : b.periodo === "Línea base" ? 1 : String(a.periodo).localeCompare(String(b.periodo)));
-    const labels = puntos.map(p => p.periodo || "—");
+    const labels = puntos.map(p => perLabel(ind, p.periodo) || "—");
     const series = FASE_ORDEN.filter(f => puntos.some(p => p.fase === f))
       .map(f => ({ name: f, color: FASE_COLOR[f], values: puntos.map(p => p.fase === f ? p.valor : null) }));
     const chart = puntos.length > 1
@@ -2074,7 +2106,7 @@
         ${(ind.metodologia || "").trim() ? `<div style="grid-column:1/-1"><span class="muted" style="font-size:12px;font-weight:600">Metodología de evaluación</span><ol class="mtx-crit">${ind.metodologia.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(x => `<li>${u.esc(x)}</li>`).join("")}</ol></div>` : ""}
         ${(ind.seguimientos && ind.seguimientos.length) ? `<h4 style="margin:.6rem 0 .2rem">Mediciones registradas · reporte NQUIRE <span class="kpi__sub" style="font-weight:600">· usa ✏️ para corregir o eliminar</span></h4>
           <div class="table-wrap"><table class="tbl"><thead><tr><th>Período</th><th>Unidad</th><th>Fase</th><th class="right">Numerador</th><th class="right">Denominador</th><th class="right">Resultado</th><th>Meta vigente</th><th>Estado</th><th class="right">Editar</th></tr></thead>
-          <tbody>${ind.seguimientos.map((s, i) => ({ s, i })).sort((a, b) => String(b.s.periodo || "").localeCompare(String(a.s.periodo || ""))).map(({ s, i }) => `<tr><td>${u.esc(s.periodo || "—")}</td><td>${u.esc(s.unidad || "General")}</td><td>${u.esc(s.fase || "Seguimiento")}</td><td class="num">${s.numerador != null ? s.numerador : "—"}</td><td class="num">${s.denominador != null ? s.denominador : "—"}</td><td class="num"><strong>${s.valor != null ? s.valor + "%" : "—"}</strong></td><td>${s.metaVigente != null && s.metaVigente !== "" ? s.metaVigente + "%" : (ind.meta !== "" && ind.meta != null ? ind.meta + "% <small class='muted'>(actual)</small>" : "—")}</td><td>${semBadge(semaforoDe(ind, s.valor == null ? null : Number(s.valor), s.metaVigente))}</td><td class="num"><button class="btn-icon" data-editseg="${i}" title="Editar o eliminar esta medición">✏️</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+          <tbody>${ind.seguimientos.map((s, i) => ({ s, i })).sort((a, b) => String(b.s.periodo || "").localeCompare(String(a.s.periodo || ""))).map(({ s, i }) => `<tr><td>${u.esc(perLabel(ind, s.periodo) || "—")}</td><td>${u.esc(s.unidad || "General")}</td><td>${u.esc(s.fase || "Seguimiento")}</td><td class="num">${s.numerador != null ? s.numerador : "—"}</td><td class="num">${s.denominador != null ? s.denominador : "—"}</td><td class="num"><strong>${s.valor != null ? s.valor + "%" : "—"}</strong></td><td>${s.metaVigente != null && s.metaVigente !== "" ? s.metaVigente + "%" : (ind.meta !== "" && ind.meta != null ? ind.meta + "% <small class='muted'>(actual)</small>" : "—")}</td><td>${semBadge(semaforoDe(ind, s.valor == null ? null : Number(s.valor), s.metaVigente))}</td><td class="num"><button class="btn-icon" data-editseg="${i}" title="Editar o eliminar esta medición">✏️</button></td></tr>`).join("")}</tbody></table></div>` : ""}
         <h4 style="margin:.6rem 0 .2rem">Antes vs. ahora (por fase)</h4>${compara}
         <h4 style="margin:.6rem 0 .2rem">Tendencia</h4>${chart}`,
       footer: `<button class="btn btn--ghost" data-close>Cerrar</button>
@@ -2120,7 +2152,7 @@
         fuenteDatos: "Monitoreo y apoyo técnico", periodicidad: "Trimestral", sentido: "Mayor es mejor" } });
     if (S().all("edicionesEVI").length) recs.push({ nombre: "Evidencia difundida (EVI)", tipo: "Impacto", fuente: "Evidencia registrada",
       prefill: { nombre: "Evidencia difundida (EVI)", tipo: "Impacto", objetivo: "Ediciones de evidencia difundidas al equipo clínico.",
-        fuenteDatos: "EVI · Evidencia que transforma", periodicidad: "Semestral", sentido: "Mayor es mejor",
+        fuenteDatos: "EVI · Evidencia que transforma", periodicidad: "Trimestral", sentido: "Mayor es mejor",
         lineaBase: S().all("edicionesEVI").length } });
     return recs;
   }
