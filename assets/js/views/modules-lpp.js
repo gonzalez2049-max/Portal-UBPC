@@ -504,20 +504,20 @@
         : `<span class="lpx-st lpx-st--pend">Pendiente de validación</span>`;
       const cat24 = c.hayCat ? (num(r.cat2) || 0) + (num(r.cat3) || 0) + (num(r.cat4) || 0) : null;
       return `<tr>
-        <td class="l"><b>${esc(r.unidad || "—")}</b>${r.observaciones || r.brechas ? `<div class="lpx-obs" title="${esc([r.observaciones, r.brechas && "Brechas: " + r.brechas].filter(Boolean).join(" · "))}">💬 ${esc(String(r.observaciones || r.brechas).slice(0, 60))}${String(r.observaciones || r.brechas).length > 60 ? "…" : ""}</div>` : ""}</td>
+        <td class="l"><b>${esc(r.unidad || "—")}</b>${!esValidado(r) || err ? `<div>${est}</div>` : ""}${r.observaciones || r.brechas ? `<div class="lpx-obs" title="${esc([r.observaciones, r.brechas && "Brechas: " + r.brechas].filter(Boolean).join(" · "))}">💬 ${esc(String(r.observaciones || r.brechas).slice(0, 60))}${String(r.observaciones || r.brechas).length > 60 ? "…" : ""}</div>` : ""}</td>
         <td>${nf(c.ev)}</td><td>${nf(c.ing)}</td>
-        <td><b>${nf(c.intra)}</b><small class="lpx-sub">${c.les != null ? nf(c.les) + " lesión(es)" : "lesiones: sin información"}</small></td>
+        <td><b>${nf(c.intra)}</b></td>
         <td>${cat24 == null ? "—" : nf(cat24)}${c.car !== "Sin información" ? `<small class="lpx-sub">${c.car === "Parcial" ? "parcial" : "completa"}</small>` : ""}</td><td>${c.lesDisp == null ? "—" : nf(c.lesDisp)}</td>
         <td><span class="lpx-pill" style="--pc:${C[sem]}">${c.inc == null ? (err ? "Pendiente" : "Sin datos") : pc(c.inc)}</span></td>
         <td>${c.prev == null ? "—" : pc(c.prev)}</td>
-        <td>${est}</td>
+        <td>${c.les != null ? `<b>${nf(c.les)}</b>${c.car === "Parcial" ? `<small class="lpx-sub">registro parcial</small>` : ""}` : c.hayCat ? `<b>${nf(c.catSum)}</b><small class="lpx-sub">identificadas</small>` : `<span class="lpx-nd">Sin información</span>`}</td>
         <td>${pr ? `<button class="lpx-plan${pr.venc ? " is-venc" : pr.abiertos ? "" : " is-ok"}" data-lplan="${r.id}">${pr.venc ? "⏰ " : pr.abiertos ? "🛠️ " : "✓ "}${pr.n} acción(es)${pr.venc ? ` · ${pr.venc} vencida(s)` : pr.abiertos ? "" : " · cerrado"}</button>` : `<button class="lpx-plan is-none" data-lplan="${r.id}">+ Plan</button>`}</td>
         <td class="nowrap">${!esValidado(r) && !err ? `<button class="btn btn--primary btn--sm" data-lval="${r.id}" title="Validar y consolidar">✓ Validar</button> ` : ""}${esValidado(r) && !esHistorico(r) ? `<button class="btn-icon" data-lreab="${r.id}" title="Reabrir para corregir">↺</button>` : ""}<button class="btn-icon" data-led="${r.id}" title="Editar">✏️</button><button class="btn-icon" data-ldel="${r.id}" title="Eliminar">🗑️</button></td></tr>`;
     }).join("")).join("");
     return `<div class="card lpx-reg">
       <div class="lpx-ch__h lpx-ch__h--row"><div><h3>Registros mensuales por unidad</h3><span>Historial completo, del mes más reciente al más antiguo · Pacientes afectados ≠ total de lesiones</span></div></div>
       ${list.length ? `<div style="overflow-x:auto"><table class="tbl lpx-tbl"><thead><tr>
-        <th class="l">Unidad</th><th>Evaluados</th><th>LPP al ingreso</th><th>Nuevas LPP<small class="lpx-sub">pacientes · lesiones</small></th><th>Cat. II–IV<small class="lpx-sub">lesiones</small></th><th>Por dispositivo<small class="lpx-sub">lesiones</small></th><th>Incidencia</th><th>Prevalencia</th><th>Estado</th><th>Plan de mejora</th><th></th>
+        <th class="l">Unidad</th><th>Evaluados</th><th>LPP al ingreso</th><th>Nuevas LPP<small class="lpx-sub">pacientes</small></th><th>Cat. II–IV<small class="lpx-sub">lesiones</small></th><th>Por dispositivo<small class="lpx-sub">lesiones</small></th><th>Incidencia</th><th>Prevalencia</th><th>Total lesiones<small class="lpx-sub">del período</small></th><th>Plan de mejora</th><th></th>
       </tr></thead><tbody>${rows}</tbody></table></div>` : u.empty("Sin registros para el filtro.", "Agrega el registro mensual de cada unidad.", "🩹")}
     </div>`;
   }
