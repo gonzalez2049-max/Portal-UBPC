@@ -109,8 +109,9 @@
   const LEY_PARCIAL = "La distribución por categoría corresponde únicamente a las lesiones identificadas en los registros disponibles y no representa necesariamente el total de lesiones intrahospitalarias del período";
   function caractAuto(r, hayCat, catSum) {
     const les = num(r.lesionesIntra), disp = num(r.lesDispositivo);
+    const intra = num(r.lppIntra);
     if (!hayCat && disp == null) return "Sin información";
-    return hayCat && les != null && catSum === les ? "Completa" : "Parcial";
+    return hayCat && les != null && catSum === les && (intra == null || les >= intra) ? "Completa" : "Parcial";
   }
   function caractDe(r, hayCat, catSum) {
     if (CARACT.includes(r.caracterizacion)) return r.caracterizacion;
@@ -136,7 +137,10 @@
     if (c.ev != null && c.ing != null && c.ing > c.ev) e.push("Los pacientes con LPP al ingreso no pueden superar a los evaluados.");
     if (c.sin != null && c.intra != null && c.intra > c.sin) e.push(`Los pacientes con nuevas LPP (${c.intra}) no pueden superar a los que ingresaron sin LPP (${c.sin}).`);
     if (c.les != null && c.intra != null) {
-      if (c.les < c.intra) e.push(`El total de lesiones nuevas (${c.les}) no puede ser menor que los pacientes afectados (${c.intra}): cada paciente tiene al menos una.`);
+      if (c.les < c.intra) {
+        if (c.car === "Completa") e.push(`Caracterización «Completa»: el total de lesiones nuevas (${c.les}) no puede ser menor que los pacientes afectados (${c.intra}), porque cada paciente tiene al menos una. Si las lesiones provienen solo de los registros disponibles, marca la caracterización como «Parcial».`);
+        else a.push(`El total de lesiones (${c.les}) es menor que los pacientes con nuevas LPP (${c.intra}): se considera un dato parcial de las lesiones identificadas en los registros disponibles.`);
+      }
       if (c.intra === 0 && c.les > 0) e.push("Hay lesiones nuevas registradas pero 0 pacientes afectados.");
     }
     // Caracterización: el total de lesiones es opcional (vacío = sin información) y nunca bloquea el guardado por sí solo.
@@ -647,6 +651,8 @@
         const live = m.querySelector("#lpx-live");
         const selCar = m.querySelector('[name="caracterizacion"]');
         let carManual = !!(rec && CARACT.includes(rec.caracterizacion));
+        // Un registro marcado «Completa» con menos lesiones que pacientes se reabre como sugerencia automática («Parcial»).
+        if (carManual && rec.caracterizacion === "Completa" && num(rec.lesionesIntra) != null && num(rec.lppIntra) != null && num(rec.lesionesIntra) < num(rec.lppIntra)) carManual = false;
         if (selCar) selCar.addEventListener("change", () => { carManual = true; });
         const upd = () => {
           if (selCar && !carManual) { const d0 = u.readForm(m); const c0 = calc(Object.assign({}, d0, { caracterizacion: "" })); selCar.value = c0.car; }
