@@ -608,10 +608,8 @@
         n("lesDispositivo", "De las lesiones nuevas, cuántas se relacionan con dispositivos médicos."), n("pacDispositivo")], {})
       + `<details class="lpx-det"${v("pacIntraII_IV") !== "" || v("egresados") !== "" ? " open" : ""}><summary>Datos para la fórmula NQUIRE (opcional)</summary>` + u.formHTML([
         n("pacIntraII_IV", "Pacientes con una o más LPP nuevas categoría II a IV."), n("egresados", "Pacientes que egresaron de la unidad en el mes.")], {}) + `</details>`
-      + sec("4. Análisis") + u.formHTML([
-        { name: "observaciones", label: "Observaciones", type: "textarea", full: true, value: v("observaciones") },
-        { name: "brechas", label: "Brechas identificadas", type: "textarea", full: true, value: v("brechas") },
-        { name: "acciones", label: "Acciones de mejora", type: "textarea", full: true, value: v("acciones"), hint: "Para darles seguimiento (responsable, fecha, avance), créalas en «Plan de mejora» desde la tabla." }], {})
+      + sec("4. Observaciones") + u.formHTML([
+        { name: "observaciones", label: "Observaciones del mes", type: "textarea", full: true, value: v("observaciones"), hint: "Las brechas y acciones de mejora se registran en «Plan de mejora», desde la tabla de registros." }], {})
       + `<div class="lpx-live" id="lpx-live"></div>`;
     u.modal({
       title: rec ? "Editar registro mensual de LPP" : "Nuevo registro mensual de LPP", wide: true, body,
@@ -802,7 +800,7 @@
     const pts = ks.map(k => { const l = val.filter(r => keyDe(r.periodo, g) === k); if (!l.length) return { k, v: null }; const a = agg(l, g === "mes"); return { k, v: a.inc, n: a.intra, d: a.sin }; });
     const fst = pts.findIndex(p => p.v != null);
     const recsK = all.filter(r => keyDe(r.periodo, g) === K && (st.unidad === "Todas" || r.unidad === st.unidad));
-    const obs = recsK.filter(r => r.observaciones || r.brechas || r.acciones);
+    const obs = recsK.filter(r => r.observaciones);
     const planes = []; recsK.forEach(r => planesDe(r).forEach(p => planes.push({ r, p })));
     const sem = semDe(A.inc, cfg);
     const baseU = all.filter(r => esValidado(r) && keyDe(r.periodo, g) === K);
@@ -820,7 +818,7 @@
       <div class="two"><div><h2>2. Comparación entre unidades</h2>${barsHTML(uni, { meta: cfg.meta, umbral: cfg.umbral })}</div><div><h2>3. Lesiones por categoría</h2>${A.nCat ? barsHTML(catItems, { count: true }) : "<p class='m'>Sin datos de categorías.</p>"}
         <h2>4. Dispositivos médicos</h2>${A.nDisp ? `<p><b>${nf(A.lesDisp)}</b> lesión(es) por dispositivo (${pc(A.lesDispBase ? A.lesDisp / A.lesDispBase * 100 : null)} de las lesiones nuevas)${A.nPacDisp ? ` · <b>${nf(A.pacDisp)}</b> paciente(s)` : ""}.</p>` : "<p class='m'>Sin datos de dispositivos.</p>"}</div></div>
       <h2>5. Resultados por período</h2>${tabla("mes", "Mensual")}${tabla("trim", "Trimestral")}${tabla("sem", "Semestral")}${tabla("anio", "Anual")}
-      <h2>6. Observaciones y brechas</h2>${obs.length ? `<table><thead><tr><th>Unidad</th><th>Observaciones</th><th>Brechas</th><th>Acciones</th></tr></thead><tbody>${obs.map(r => `<tr><td class="l"><b>${esc(r.unidad)}</b><br><small>${esc(keyLabel(r.periodo))}</small></td><td class="l">${esc(r.observaciones || "—")}</td><td class="l">${esc(r.brechas || "—")}</td><td class="l">${esc(r.acciones || "—")}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin observaciones registradas en el período.</p>"}
+      <h2>6. Observaciones</h2>${obs.length ? `<table><thead><tr><th>Unidad</th><th>Observaciones</th></tr></thead><tbody>${obs.map(r => `<tr><td class="l" style="width:22%"><b>${esc(r.unidad)}</b><br><small>${esc(keyLabel(r.periodo))}</small></td><td class="l">${esc(r.observaciones)}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin observaciones registradas en el período.</p>"}
       <h2>7. Planes de mejora</h2>${planes.length ? `<table><thead><tr><th>Unidad</th><th>Brecha</th><th>Acción</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Evaluación</th></tr></thead><tbody>${planes.map(({ r, p }) => `<tr><td class="l">${esc(r.unidad)}</td><td class="l">${esc(p.brecha || "—")}</td><td class="l">${esc(p.accion || "—")}</td><td>${esc(p.responsable || "—")}</td><td>${p.fecha ? esc(u.fechaCL(p.fecha)) : "—"}</td><td>${esc(p.estado || "Pendiente")}${p.cerrado ? " · cerrado" : ""} (${num(p.avance) || 0}%)</td><td>${esc(p.evaluacion || "—")}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin planes de mejora asociados al período.</p>"}
       <p class="nota">Solo registros validados. Acumulados = suma de numeradores ÷ suma de denominadores (no promedio de porcentajes). Incidencia = pacientes con nuevas LPP intrahospitalarias ÷ pacientes que ingresaron sin LPP × 100. La prevalencia se informa solo por mes. Semáforo: ${esc(cfg.fuente)} (verde ≤ ${pc(cfg.meta)}; amarillo hasta ${pc(cfg.meta + cfg.umbral)}; rojo sobre ${pc(cfg.meta + cfg.umbral)}).</p>
       <h2>8. Observaciones del informe</h2><div class="obs"></div>
