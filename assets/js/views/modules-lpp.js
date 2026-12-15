@@ -335,21 +335,44 @@
   }
   function kpisHTML(A, Ap, cfg, K, kAnt) {
     const sem = semDe(A.inc, cfg);
-    const card = (cls, v, l, sub, extra, col) => `<div class="lpx-k ${cls || ""}" style="--kc:${col || C.teal}"><div class="lpx-k__v">${v}</div><div class="lpx-k__l">${l}</div>${sub ? `<div class="lpx-k__s">${sub}</div>` : ""}${extra || ""}</div>`;
+    const multi = st.g !== "mes";
     const varInc = A.inc != null && Ap && Ap.inc != null ? A.inc - Ap.inc : null;
     const brecha = A.inc != null ? A.inc - cfg.meta : null;
-    const multi = st.g !== "mes";
-    return `<div class="lpx-kpis">
-      ${card("", nf(A.ev), "Pacientes evaluados", multi ? "Suma de los registros mensuales" : `${A.n} registro(s) de unidad`, "", C.azul)}
-      ${card("", nf(A.ing), "Con LPP al ingreso", A.ev ? pc(A.ing / A.ev * 100) + " de los evaluados" : "", "", C.morado)}
-      ${card("", nf(A.intra), "Con nuevas LPP intrahospitalarias", A.nLes ? `${nf(A.les)} lesión(es) en total${A.nLes < A.n ? ` · dato en ${A.nLes} de ${A.n} registros` : ""}` : "Total de lesiones: sin datos", "", C.amarillo)}
-      ${card("lpx-k--hero", pc(A.inc), "Incidencia", `${nf(A.intra)} / ${nf(A.sin)} que ingresaron sin LPP`, `<span class="lpx-sem" style="background:${C[sem]}">${SEM_LAB[sem]}</span>${deltaChip(A.inc, Ap && Ap.inc, true)}`, C[sem])}
-      ${card("", A.prevNA ? `<span class="lpx-na">Solo mensual</span>` : pc(A.prev), "Prevalencia", A.prevNA ? "Un paciente puede repetirse entre meses" : "Con alguna LPP ÷ evaluados", A.prevNA ? "" : deltaChip(A.prev, Ap && Ap.prev, true), C.morado)}
-      ${card("", pc(A.lib), "Libres de nuevas LPP", "100 − incidencia", deltaChip(A.lib, Ap && Ap.lib, false), C.verde)}
-      ${card("", varInc == null ? `<span class="lpx-na">Sin datos</span>` : `<span style="color:${Math.abs(varInc) < 0.05 ? C.sd : varInc < 0 ? C.verde : C.rojo}">${Math.abs(varInc) < 0.05 ? "=" : varInc < 0 ? "▼" : "▲"} ${pp(varInc)}</span>`, "Variación de la incidencia", `vs ${esc(keyLabel(kAnt))}${Ap ? ` (${pc(Ap.inc)})` : ": sin datos"}`, "", varInc == null ? C.sd : varInc <= 0 ? C.verde : C.rojo)}
-      ${card("", A.inc == null ? `<span class="lpx-na">Sin datos</span>` : (A.inc <= cfg.meta + 1e-9 ? `<span style="color:${C.verde}">✓ Cumple</span>` : `<span style="color:${C.rojo}">✗ No cumple</span>`), "Meta institucional", `Meta ≤ ${pc(cfg.meta)}${brecha != null && brecha > 0 ? ` · brecha ${pp(brecha)}` : ""}`, "", A.inc == null ? C.sd : A.inc <= cfg.meta + 1e-9 ? C.verde : C.rojo)}
+    const cumple = A.inc != null && A.inc <= cfg.meta + 1e-9;
+    // Barra de posición respecto de la meta (zonas verde / amarillo / rojo)
+    const lim = cfg.meta + cfg.umbral;
+    const max = Math.max(lim * 1.6, A.inc != null ? A.inc * 1.15 : 0, Ap && Ap.inc != null ? Ap.inc * 1.15 : 0);
+    const P = v => Math.max(0, Math.min(100, v / max * 100));
+    const gauge = `<div class="lpx-gz" aria-hidden="true">
+        <span class="lpx-gz__z" style="left:0;width:${P(cfg.meta)}%;background:${C.verde}"></span>
+        <span class="lpx-gz__z" style="left:${P(cfg.meta)}%;width:${P(lim) - P(cfg.meta)}%;background:${C.amarillo}"></span>
+        <span class="lpx-gz__z" style="left:${P(lim)}%;width:${100 - P(lim)}%;background:${C.rojo}"></span>
+        ${Ap && Ap.inc != null ? `<i class="lpx-gz__prev" style="left:${P(Ap.inc)}%" title="${esc(keyLabel(kAnt))}: ${pc(Ap.inc)}"></i>` : ""}
+        ${A.inc != null ? `<b class="lpx-gz__m" style="left:${P(A.inc)}%;--mc:${C[sem]}"></b>` : ""}
+      </div><div class="lpx-gz__s"><span style="left:${P(cfg.meta)}%">${pc(cfg.meta)}</span><span style="left:${P(lim)}%">${pc(lim)}</span></div>`;
+    const varTxt = varInc == null ? `<span class="lpx-d lpx-d--na">Sin período anterior</span>`
+      : Math.abs(varInc) < 0.05 ? `<span class="lpx-d lpx-d--eq">= Sin variación</span>`
+      : `<span class="lpx-d lpx-d--${varInc < 0 ? "fav" : "desf"}">${varInc > 0 ? "▲" : "▼"} ${pp(varInc)}</span>`;
+    const t = (v, l, sub, col, chip) => `<div class="lpx-t" style="--kc:${col}"><div class="lpx-t__l">${l}</div><div class="lpx-t__r"><span class="lpx-t__v">${v}</span>${chip || ""}</div><div class="lpx-t__s">${sub || "&nbsp;"}</div></div>`;
+    return `<div class="lpx-kp">
+      <div class="lpx-hero" style="--kc:${C[sem]}">
+        <div class="lpx-hero__top"><span class="lpx-hero__l">Incidencia de LPP intrahospitalaria</span><span class="lpx-sem" style="background:${C[sem]}">${SEM_LAB[sem]}</span></div>
+        <div class="lpx-hero__row"><div class="lpx-hero__v">${A.inc == null ? `<span class="lpx-na">Sin datos</span>` : pc(A.inc)}</div>
+          <div class="lpx-hero__f"><b>${nf(A.intra)}</b> pacientes con nuevas LPP<br>de <b>${nf(A.sin)}</b> que ingresaron sin LPP</div></div>
+        ${A.inc != null ? gauge : ""}
+        <div class="lpx-hero__b">${varTxt}<span class="muted">vs ${esc(keyLabel(kAnt))}${Ap && Ap.inc != null ? ` (${pc(Ap.inc)})` : ""}</span>
+          <span class="lpx-hero__meta" style="color:${A.inc == null ? C.sd : cumple ? C.verde : C.rojo}">${A.inc == null ? "Meta: sin datos" : cumple ? `✓ Cumple la meta (≤ ${pc(cfg.meta)})` : `✗ No cumple la meta (≤ ${pc(cfg.meta)}) · brecha ${pp(brecha)}`}</span></div>
+      </div>
+      <div class="lpx-tiles">
+        ${t(nf(A.ev), "Pacientes evaluados", multi ? "Suma de registros mensuales" : `${A.n} unidad(es) reportan`, C.azul)}
+        ${t(nf(A.ing), "LPP al ingreso", A.ev ? pc(A.ing / A.ev * 100) + " de los evaluados" : "", C.morado)}
+        ${t(nf(A.intra), "Nuevas LPP intrahosp.", A.nLes ? `${nf(A.les)} lesión(es)${A.nLes < A.n ? ` · dato en ${A.nLes}/${A.n}` : ""}` : "pacientes · lesiones s/d", C.amarillo)}
+        ${t(A.prevNA ? `<span class="lpx-na">Solo mensual</span>` : pc(A.prev), "Prevalencia", A.prevNA ? "Se calcula por mes" : "Con alguna LPP ÷ evaluados", C.morado, A.prevNA ? "" : deltaChip(A.prev, Ap && Ap.prev, true))}
+        ${t(pc(A.lib), "Libres de nuevas LPP", "100 − incidencia", C.verde, deltaChip(A.lib, Ap && Ap.lib, false))}
+        ${t(`${A.n}`, "Registros de unidad", A.pend ? `${A.pend} pendiente(s) de validación` : "Todos validados", A.pend ? C.amarillo : C.teal)}
+      </div>
     </div>
-    <p class="lpx-src">Semáforo: ${esc(cfg.fuente)} · verde ≤ ${pc(cfg.meta)} · amarillo hasta ${pc(cfg.meta + cfg.umbral)} · rojo sobre ${pc(cfg.meta + cfg.umbral)}${cfg.margenDef ? " (margen inicial de 2 pp; puedes definirlo en la ficha técnica)" : ""}. Período: <b>${esc(keyLabel(K))}</b>${A.pend ? ` · incluye ${A.pend} registro(s) pendientes de validación` : ""}.</p>`;
+    <p class="lpx-src">Semáforo: ${esc(cfg.fuente)} · verde ≤ ${pc(cfg.meta)} · amarillo hasta ${pc(lim)} · rojo sobre ${pc(lim)}${cfg.margenDef ? " (margen inicial de 2 pp)" : ""} · Período: <b>${esc(keyLabel(K))}</b></p>`;
   }
 
   /* ---------- Gráficos SVG interactivos ---------- */
