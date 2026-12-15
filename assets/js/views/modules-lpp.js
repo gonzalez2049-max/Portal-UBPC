@@ -249,7 +249,7 @@
   const autoSync = () => { try { sincronizar(true); } catch (e) { /* sin vínculo activo */ } };
 
   /* ============================================================ VISTA */
-  const st = { g: "mes", key: null, unidad: "Todas", pend: false, hist: false };
+  const st = { g: "mes", key: null, unidad: "Todas", pend: false };
 
   function render(box) {
     const u = ui();
@@ -439,7 +439,6 @@
   function registrosHTML(all, K, cfg) {
     const u = ui();
     let list = all.filter(r => st.unidad === "Todas" || r.unidad === st.unidad);
-    if (!st.hist && K) list = list.filter(r => keyDe(r.periodo, st.g) === K);
     list = list.slice().sort((a, b) => String(b.periodo).localeCompare(String(a.periodo)) || String(a.unidad).localeCompare(String(b.unidad)));
     const porMes = {}; list.forEach(r => { (porMes[r.periodo] = porMes[r.periodo] || []).push(r); });
     const rows = Object.keys(porMes).sort().reverse().map(m => `<tr class="lpx-tg"><td colspan="11">${esc(keyLabel(m))}</td></tr>` + porMes[m].map(r => {
@@ -461,8 +460,7 @@
         <td class="nowrap">${!esValidado(r) && !err ? `<button class="btn btn--primary btn--sm" data-lval="${r.id}" title="Validar y consolidar">✓ Validar</button> ` : ""}${esValidado(r) && !esHistorico(r) ? `<button class="btn-icon" data-lreab="${r.id}" title="Reabrir para corregir">↺</button>` : ""}<button class="btn-icon" data-led="${r.id}" title="Editar">✏️</button><button class="btn-icon" data-ldel="${r.id}" title="Eliminar">🗑️</button></td></tr>`;
     }).join("")).join("");
     return `<div class="card lpx-reg">
-      <div class="lpx-ch__h lpx-ch__h--row"><div><h3>Registros mensuales por unidad</h3><span>${st.hist ? "Historial completo" : esc(K ? keyLabel(K) : "")} · Pacientes afectados ≠ total de lesiones</span></div>
-        <label class="lpx-chk"><input type="checkbox" id="lpx-hist"${st.hist ? " checked" : ""}> Ver historial completo</label></div>
+      <div class="lpx-ch__h lpx-ch__h--row"><div><h3>Registros mensuales por unidad</h3><span>Historial completo, del mes más reciente al más antiguo · Pacientes afectados ≠ total de lesiones</span></div></div>
       ${list.length ? `<div style="overflow-x:auto"><table class="tbl lpx-tbl"><thead><tr>
         <th class="l">Unidad</th><th>Evaluados</th><th>LPP al ingreso</th><th>Nuevas LPP<small class="lpx-sub">pacientes · lesiones</small></th><th>Cat. II–IV<small class="lpx-sub">lesiones</small></th><th>Por dispositivo<small class="lpx-sub">lesiones</small></th><th>Incidencia</th><th>Prevalencia</th><th>Estado</th><th>Plan de mejora</th><th></th>
       </tr></thead><tbody>${rows}</tbody></table></div>` : u.empty("Sin registros para el filtro.", "Agrega el registro mensual de cada unidad.", "🩹")}
@@ -527,7 +525,6 @@
     q("#lpx-key") && (q("#lpx-key").onchange = e => { st.key = e.target.value; re(); });
     q("#lpx-uni").onchange = e => { st.unidad = e.target.value; re(); };
     q("#lpx-pend").onchange = e => { st.pend = e.target.checked; re(); };
-    q("#lpx-hist") && (q("#lpx-hist").onchange = e => { st.hist = e.target.checked; re(); });
     q("#lpx-new").onclick = () => formRegistro(null, re);
     // Bloque de análisis mensual existente (se conserva)
     q("#epa-per") && (q("#epa-per").onchange = e => { st.key = e.target.value; re(); });
