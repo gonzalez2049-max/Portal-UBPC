@@ -198,7 +198,31 @@
     const prest = (n, title) => `<h2 class="sdg-h2 sdg-h2--${n}"><span>${n}</span>${esc(title)}</h2>`;
     let sub = 0, pil = 0;
     const pilar = title => { sub = 0; return prest(++pil, title); };
+    const progR = (name, html) => `<h3 class="rcg-h sdg-h3">${pil}.${++sub} ${esc(name)}</h3>` + (html || '<p class="muted">Sin datos para el período.</p>');
     const prog = (name, html) => `<h3 class="rcg-h sdg-h3">${pil}.${++sub} ${esc(name)}</h3>` + limpiar(html, null);
+    // Resumen de un programa: sus indicadores principales y solo las secciones que se indican
+    // (las que muestran resultados clave o lo que requiere acción). El detalle queda en el reporte del módulo.
+    const resumen = (html, secciones, maxFilas) => {
+      const d = document.createElement("div"); d.innerHTML = html; const out = [];
+      const kp = [...d.children].find(e => e.matches("table.rep-kpis, table.rcg-kpis")); if (kp) out.push(kp.outerHTML);
+      [...d.querySelectorAll("h3")].forEach(h => {
+        const t = h.textContent.replace(/^\s*\d+(\.\d+)*\.?\s*/, "").trim();
+        if (!secciones.some(rx => rx.test(t))) return;
+        const sig = []; let n = h.nextElementSibling; while (n && !/^H[23]$/.test(n.tagName)) { sig.push(n); n = n.nextElementSibling; }
+        const cont = sig.filter(x => !x.matches(".no-print, .rcg-nota, [data-concl]") && !(x.matches("p.muted") && !/^\s*(todos |todas |no hay)/i.test(x.textContent)));
+        if (!cont.length) return;
+        cont.forEach(x => x.querySelectorAll && x.querySelectorAll("table").forEach(tb => {
+          const filas = [...tb.querySelectorAll("tbody > tr")]; const max = maxFilas || 8;
+          if (filas.length > max) { filas.slice(max).forEach(r => r.remove()); const tr = document.createElement("tr"); const ncol = (filas[0].children || []).length || 1;
+            tr.innerHTML = `<td colspan="${ncol}" class="sdg-mas">y ${filas.length - max} más · detalle en el reporte del módulo</td>`; tb.querySelector("tbody").appendChild(tr); }
+        }));
+        out.push(`<h4 class="sdg-h4">${esc(t)}</h4>` + cont.map(x => x.outerHTML).join(""));
+      });
+      return out.join("");
+    };
+    // Análisis del pilar (opcional): se imprime solo si tiene texto.
+    const comentario = k => { const key = "informe.sdgc.pilar." + k; const t = S().getConfig(key, "");
+      return `<div class="sdg-com"><div class="sdg-com__t">Análisis del pilar</div>${RICH_BAR}<div class="rep-concl sdg-com__b" contenteditable="true" data-rich data-concl="${key}" data-ph="Opcional: logros, brechas y próximos pasos de este pilar…">${richRender(t)}</div></div>`; };
     const PILARES = ["Apoyo y mejora continua en gestión del cuidado", "Gestión Documental", "Programa RNAO / BPSO", "Programa de fortalecimiento de Buenas Prácticas"];
     const concl = S().getConfig("informe.sdgc.conclusion", "");
 
@@ -216,25 +240,29 @@
       ])
 
       + pilar(PILARES[0])
-      + prog("Norma Técnica 234 · Prevención de LPP", repNT234().body)
-      + prog("Indicadores de cuidado (UBPC)", repIndicadores().body)
-      + prog("Intervenciones y gestión de apoyo", kpiRow([
+      + progR("Norma Técnica 234 · Prevención de LPP", resumen(repNT234().body, [/resumen por unidad/i, /planes de mejora/i]))
+      + progR("Indicadores de cuidado (UBPC)", resumen(repIndicadores().body, [/requieren acci/i]))
+      + progR("Intervenciones y gestión de apoyo", kpiRow([
         { v: accRNAO.length, l: "Acciones de mejora pendientes" },
         { v: apoyoActivo, l: "Procesos de apoyo activos" },
         { v: sols.length, l: "Solicitudes gestionadas" },
         { v: planesNT.length, l: "Planes de mejora NT 234" }
       ]))
-      + prog("Articulación y red de colaboración", repColaboracion().body)
+      + progR("Articulación y red de colaboración", resumen(repColaboracion().body, [/aporte por pilar/i]))
+      + comentario("cuidado")
 
       + pilar(PILARES[1])
-      + limpiar(repDocumental().body, pil)
+      + progR("Producción y estado documental", resumen(repDocumental().body, [/pendientes de v/i]))
+      + comentario("documental")
 
       + pilar(PILARES[2])
-      + limpiar(repRNAO().body, pil)
+      + progR("Implementación de Guías de Buenas Prácticas", resumen(repRNAO().body, [/cumplimiento por gu/i, /cumplimiento por unidad/i, /acciones de mejora/i]))
+      + comentario("rnao")
 
       + pilar(PILARES[3])
-      + prog("Capacitación y cobertura", repCapacitacion().body)
-      + prog("Evidencia entregada", repEvidencia().body)
+      + progR("Capacitación y cobertura", resumen(repCapacitacion().body, [/por programa/i]))
+      + progR("Evidencia entregada", resumen(repEvidencia().body, []))
+      + comentario("fortalecimiento")
 
       + `<h2 class="sdg-h2 sdg-h2--c"><span>${pil + 1}</span>Conclusiones y solicitudes a la SDGC</h2>`
       + `<p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px">Escribe aquí tus conclusiones y solicitudes. Se guarda sola y aparece en el PDF / Word.</p>`
