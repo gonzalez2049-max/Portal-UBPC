@@ -590,7 +590,7 @@
     q("#epa-per") && (q("#epa-per").onchange = e => { st.key = e.target.value; re(); });
     q("#epa-metas") && (q("#epa-metas").onclick = () => U.ntUtil.epiMetasForm(re));
     q("#lpx-xls").onclick = () => exportar();
-    q("#lpx-pdf").onclick = () => conclusionesPDF();
+    q("#lpx-pdf").onclick = () => informePDF();
     box.querySelectorAll("[data-uclick]").forEach(el => el.onclick = () => { st.unidad = el.dataset.uclick; re(); });
     box.querySelectorAll("[data-led]").forEach(b => b.onclick = () => formRegistro(S().get(COL, b.dataset.led), re));
     box.querySelectorAll("[data-lplan]").forEach(b => b.onclick = () => planModal(S().get(COL, b.dataset.lplan), re));
@@ -891,21 +891,29 @@
       <h2>6. Observaciones</h2>${obs.length ? `<table><thead><tr><th>Unidad</th><th>Observaciones</th></tr></thead><tbody>${obs.map(r => `<tr><td class="l" style="width:22%"><b>${esc(r.unidad)}</b><br><small>${esc(keyLabel(r.periodo))}</small></td><td class="l">${esc(r.observaciones)}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin observaciones registradas en el período.</p>"}
       <h2>7. Planes de mejora</h2>${planes.length ? `<table><thead><tr><th>Unidad</th><th>Brecha</th><th>Acción</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Evaluación</th></tr></thead><tbody>${planes.map(({ r, p }) => `<tr><td class="l">${esc(r.unidad)}</td><td class="l">${esc(p.brecha || "—")}</td><td class="l">${esc(p.accion || "—")}</td><td>${esc(p.responsable || "—")}</td><td>${p.fecha ? esc(u.fechaCL(p.fecha)) : "—"}</td><td>${esc(p.estado || "Pendiente")}${p.cerrado ? " · cerrado" : ""} (${num(p.avance) || 0}%)</td><td>${esc(p.evaluacion || "—")}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin planes de mejora asociados al período.</p>"}
       <p class="nota">Solo registros validados. Acumulados = suma de numeradores ÷ suma de denominadores (no promedio de porcentajes). Incidencia = pacientes con nuevas LPP intrahospitalarias ÷ pacientes que ingresaron sin LPP × 100. La prevalencia se informa solo por mes. Semáforo: ${esc(cfg.fuente)} (verde ≤ ${pc(cfg.meta)}; amarillo hasta ${pc(cfg.meta + cfg.umbral)}; rojo sobre ${pc(cfg.meta + cfg.umbral)}).</p>
-      ${concl ? `<h2>8. Conclusiones</h2><div class="concl">${esc(concl).replace(/\r?\n/g, "<br>")}</div>` : ""}
+      <div class="concl-w${concl ? "" : " vacia"}"><h2>8. Conclusiones</h2><div class="concl" id="concl" contenteditable="true" data-ph="Escribe aquí las conclusiones del período…">${esc(concl).replace(/\r?\n/g, "<br>")}</div></div>
       <div class="firma"><span></span>Coordinador/a UBPC</div>`;
     const css = `@page{size:A4;margin:0}body{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;font-size:9.5pt;padding:0 14mm;margin:0 auto;max-width:210mm;box-sizing:border-box}
       .hd{display:flex;justify-content:space-between;align-items:flex-end;border-top:4px solid #0f8f83;padding-top:8px;margin-bottom:8px}.hd span{color:#5b6b80;font-size:8.5pt}.hd .r{text-align:right}h1{font-size:15pt;color:#0b5d55;margin:0 0 2px}
       h2{font-size:11pt;color:#0b5d55;border-bottom:1px solid #d6e3e1;padding-bottom:2px;margin:12px 0 6px}h3{font-size:9.5pt;margin:8px 0 4px;color:#33445a}
       table{width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:4px}th{background:#0f8f83;color:#fff;padding:4px;font-weight:600}td{border-bottom:1px solid #e3eaf0;padding:3px 4px;text-align:center}td.l,th.l{text-align:left}
       table.k td{border:1px solid #e3eaf0;border-top:3px solid;border-radius:6px;padding:6px 4px}table.k b{display:block;font-size:14pt}table.k span{font-size:7.5pt;color:#5b6b80}
-      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.ley{font-size:7.5pt;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.concl{border:1px solid #d6e3e1;border-left:4px solid #0f8f83;border-radius:8px;padding:7px 10px;font-size:9.5pt;line-height:1.45}
+      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.ley{font-size:7.5pt;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.concl{border:1px solid #d6e3e1;border-left:4px solid #0f8f83;border-radius:8px;padding:7px 10px;font-size:9.5pt;line-height:1.45;min-height:60px;outline:none}.concl:focus{box-shadow:0 0 0 2px #0f8f8344}.concl:empty:before{content:attr(data-ph);color:#9aa7b5}
+      .barra{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#eef8f6;border:1px solid #cfe6e1;border-radius:10px;padding:8px 12px;margin:10px 0;font-size:10pt}.barra button{white-space:nowrap;background:#0f8f83;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;font-size:10pt;cursor:pointer}.barra span{color:#33525a}
+      @media print{.barra{display:none}.concl-w.vacia{display:none}.concl{min-height:0}}
       .firma{margin:28px 0 0 auto;width:220px;text-align:center;font-size:8.5pt}.firma span{display:block;border-top:1px solid #333;margin-bottom:3px}
       svg{max-width:100%}.lpx-hb__r{display:grid;grid-template-columns:120px 1fr 70px;gap:6px;align-items:center;margin:3px 0;font-size:8pt}.lpx-hb__t{position:relative;height:9px;background:#eef2f6;border-radius:5px}.lpx-hb__f{display:block;height:100%;border-radius:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.lpx-hb__meta{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #1f9d57}.lpx-hb__v{text-align:right;font-weight:700}.lpx-hb__v small{display:block;font-weight:400;color:#8a94a6}
       h2,h3{break-after:avoid;page-break-after:avoid}tr,.two,.concl,.firma{break-inside:avoid;page-break-inside:avoid}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
     const w = window.open("", "_blank");
     if (!w) { u.toast("Permite las ventanas emergentes para generar el PDF", "danger"); return; }
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Informe de vigilancia de LPP · ${esc(keyLabel(K))}</title><style>${css}</style></head><body>${u.printPaged ? u.printPaged(html, 12) : html}<script>setTimeout(function(){window.print()},400)<\/script></body></html>`);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Informe de vigilancia de LPP · ${esc(keyLabel(K))}</title><style>${css}</style></head><body><div class="barra"><span>✍️ Escribe las conclusiones en la sección 8 (al final) y luego imprime o guarda como PDF.</span><span><button id="ir" style="background:#fff;color:#0f8f83;border:1px solid #0f8f83">Ir a conclusiones</button> <button id="imp">🖨️ Imprimir / Guardar PDF</button></span></div>${u.printPaged ? u.printPaged(html, 12) : html}<script>var KEY=${JSON.stringify(conclKey()).replace(/</g, "\\u003c")};<\/script><script>
+      var c=document.getElementById("concl"),w=c.closest(".concl-w");
+      function guardar(){var t=c.innerText.replace(/\u00a0/g," ").trim();w.classList.toggle("vacia",!t);try{window.opener&&window.opener.UBPC.store.setConfig(${JSON.stringify("")}+KEY,t)}catch(e){}}
+      c.addEventListener("input",guardar);c.addEventListener("blur",guardar);
+      document.getElementById("imp").onclick=function(){guardar();window.print()};
+      document.getElementById("ir").onclick=function(){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus()};
+    <\/script></body></html>`);
     w.document.close();
   }
 
