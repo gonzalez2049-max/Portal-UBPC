@@ -98,6 +98,9 @@
     .rcg-anc--avances{border-top-color:#2f8a3e} .rcg-anc--brechas{border-top-color:#c9762b} .rcg-anc--acciones{border-top-color:#176ac0} .rcg-anc--prioridades{border-top-color:#7a5cd0}
     .rcg-anc .rep-concl{border:none;min-height:0}
     .rcg-nota{font-size:8pt;color:#6b7a90;margin-top:6pt}
+    .sdg-h2{background:#0f8f83;color:#fff;padding:4pt 8pt;font-size:13pt;text-align:left;margin:14pt 0 4pt} .sdg-h2 span{margin-right:6pt}
+    .sdg-h2--c{background:#176ac0} .sdg-h3{color:#0d5044;font-size:11.5pt} .sdg-h4{color:#40536f;font-size:10.5pt;text-align:left;margin:8pt 0 3pt}
+    .sdg-idx{background:#f4f8fb;border:1px solid #dbe6f2;padding:4pt 8pt 4pt 22pt;font-size:10pt}
     .rico-grid{width:100%;border-collapse:separate;border-spacing:0} .rico-box{border:1px solid #dbe6f2;padding:6pt 8pt;vertical-align:top}
     .rico-dec{width:32%;border:1px solid #dbe6f2;border-top:4px solid #c62f3b;padding:6pt;text-align:center;vertical-align:top}
     .rico-bars{width:100%;border-collapse:collapse} .rico-l{width:55pt;font-weight:700;font-size:9.5pt;color:#40536f;padding:3pt 0}
@@ -166,12 +169,41 @@
         esc(p.estadoCierre || "Abierto"), esc(p.coordinador || "—")];
     });
 
-    const prest = (n, title, desc) => `<h2 style="margin:18pt 0 1pt;padding-top:7pt;border-top:3px solid #0f8f83;color:#0f8f83;font-size:14.5pt">${n}. ${esc(title)}</h2>`
-      + (desc ? `<p class="muted" style="margin:.1rem 0 .5rem;font-size:12px">${esc(desc)}</p>` : "");
-    const prog = (name, rep) => `<p style="font-weight:800;font-size:11.5pt;color:#176ac0;margin:13pt 0 1pt">▸ ${esc(name)}</p>` + rep.body;
+    // Estructura ordenada por pilar: 1 · 1.1 · subtítulos. Los reportes de cada programa se reutilizan,
+    // pero sin textos de ayuda, notas metodológicas ni la sección de códigos internos.
+    const limpiar = (html, num) => {
+      const d = document.createElement("div"); d.innerHTML = html;
+      d.querySelectorAll(".no-print, .rcg-nota, [data-concl]").forEach(n => n.remove());
+      [...d.querySelectorAll("h3")].forEach(h => {
+        if (!/c[óo]digos internos/i.test(h.textContent)) return;
+        let n = h.nextElementSibling; while (n && !/^H[23]$/.test(n.tagName)) { const x = n.nextElementSibling; n.remove(); n = x; } h.remove();
+      });
+      // Textos explicativos (no los estados como «Sin datos…» o «Todos los…»)
+      d.querySelectorAll("p.muted").forEach(n => { if (!/^\s*(sin |todos |todas |no hay)/i.test(n.textContent)) n.remove(); });
+      // Subsecciones sin datos: se agrupan en una sola línea en vez de repetir «Sin datos» en cada una.
+      let vacias = 0;
+      [...d.querySelectorAll("h3")].forEach(h => {
+        const sig = []; let n = h.nextElementSibling; while (n && !/^H[23]$/.test(n.tagName)) { sig.push(n); n = n.nextElementSibling; }
+        if (sig.length && sig.every(x => x.matches("p.muted") && /^\s*sin (datos|informaci)/i.test(x.textContent))) { sig.forEach(x => x.remove()); h.remove(); vacias++; }
+      });
+      if (vacias && !d.textContent.trim()) d.innerHTML = '<p class="muted">Sin datos para el período.</p>';
+      let k = 0;
+      d.querySelectorAll("h3").forEach(h => {
+        const t = h.textContent.replace(/^\s*\d+(\.\d+)*\.?\s*/, "").trim();
+        const nh = document.createElement(num ? "h3" : "h4");
+        nh.className = num ? "rcg-h sdg-h3" : "sdg-h4"; nh.textContent = num ? `${num}.${++k} ${t}` : t; h.replaceWith(nh);
+      });
+      return d.innerHTML;
+    };
+    const prest = (n, title) => `<h2 class="sdg-h2"><span>${n}</span>${esc(title)}</h2>`;
+    let sub = 0, pil = 0;
+    const pilar = title => { sub = 0; return prest(++pil, title); };
+    const prog = (name, html) => `<h3 class="rcg-h sdg-h3">${pil}.${++sub} ${esc(name)}</h3>` + limpiar(html, null);
+    const PILARES = ["Apoyo y mejora continua en gestión del cuidado", "Gestión Documental", "Programa RNAO / BPSO", "Programa de fortalecimiento de Buenas Prácticas"];
     const concl = S().getConfig("informe.sdgc.conclusion", "");
 
-    const body = `<p style="font-size:10.5pt;color:#334;margin:.2rem 0 .7rem">Informe de gestión de la <b>Unidad de Buenas Prácticas Clínicas (UBPC)</b> para la <b>Subdirección de Gestión del Cuidado (SDGC)</b>. Se presenta separado por <b>prestación</b>, con los <b>datos</b> y las <b>intervenciones</b> de cada una.</p>`
+    const body = `<p style="font-size:10.5pt;color:#334;margin:.2rem 0 .5rem">Informe de gestión de la <b>Unidad de Buenas Prácticas Clínicas (UBPC)</b> para la <b>Subdirección de Gestión del Cuidado (SDGC)</b>, organizado por pilar de la cartera de servicios.</p>`
+      + `<ol class="sdg-idx">${PILARES.map(t => `<li>${esc(t)}</li>`).join("")}<li>Conclusiones y solicitudes a la SDGC</li></ol>`
       + kpiRow([
         { v: pctFmt(rnao), l: "Cumplimiento RNAO" },
         { v: pctFmt(inst.pct), l: "Cumplimiento NT 234" },
@@ -184,33 +216,29 @@
         { v: totalInterv, l: "Intervenciones" }
       ])
 
-      + prest(1, "Apoyo y mejora continua en gestión del cuidado", "Prevención de LPP (NT 234), indicadores de cuidado, intervenciones y articulación institucional.")
-      + prog("Norma Técnica 234 · Prevención de LPP", repNT234())
-      + prog("Indicadores de cuidado (UBPC)", repIndicadores())
-      + `<p style="font-weight:800;font-size:11.5pt;color:#176ac0;margin:13pt 0 1pt">▸ Intervenciones y gestión de apoyo</p>`
-      + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12px">Acciones y procesos de apoyo gestionados por la UBPC.</p>`
-      + kpiRow([
+      + pilar(PILARES[0])
+      + prog("Norma Técnica 234 · Prevención de LPP", repNT234().body)
+      + prog("Indicadores de cuidado (UBPC)", repIndicadores().body)
+      + prog("Intervenciones y gestión de apoyo", kpiRow([
         { v: accRNAO.length, l: "Acciones de mejora pendientes" },
         { v: apoyoActivo, l: "Procesos de apoyo activos" },
         { v: sols.length, l: "Solicitudes gestionadas" },
         { v: planesNT.length, l: "Planes de mejora NT 234" }
-      ])
-      + prog("Articulación y red de colaboración", repColaboracion())
+      ]))
+      + prog("Articulación y red de colaboración", repColaboracion().body)
 
-      + prest(2, "Gestión Documental", "Producción documental de la UBPC y estado de validación.")
-      + repDocumental().body
+      + pilar(PILARES[1])
+      + limpiar(repDocumental().body, pil)
 
-      + prest(3, "Programa RNAO / BPSO", "Implementación de Guías de Buenas Prácticas: cumplimiento, acciones y planes de intervención.")
-      + repRNAO().body
-      + `<h3>Planes de intervención RNAO / BPSO · recomendación trabajada por unidad</h3>`
-      + table(["Unidad", "Guía", "Recomendación trabajada", "Avance", "Estado", "Responsable"], planIntRows, ["c", "c", "j", "c", "c", "c"])
+      + pilar(PILARES[2])
+      + limpiar(repRNAO().body, pil)
 
-      + prest(4, "Programa de fortalecimiento Buenas Prácticas", "Capacitación, difusión de evidencia y reconocimiento de los equipos.")
-      + prog("Capacitación y cobertura", repCapacitacion())
-      + prog("Evidencia entregada", repEvidencia())
+      + pilar(PILARES[3])
+      + prog("Capacitación y cobertura", repCapacitacion().body)
+      + prog("Evidencia entregada", repEvidencia().body)
 
-      + `<h2 style="margin:18pt 0 1pt;padding-top:7pt;border-top:3px solid #176ac0;color:#176ac0;font-size:14.5pt">Conclusiones y solicitudes a la SDGC</h2>`
-      + `<p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px">Escribe aquí tus conclusiones y solicitudes a la Subdirección de Gestión del Cuidado. Se guarda sola y aparece en el PDF / Word.</p>`
+      + `<h2 class="sdg-h2 sdg-h2--c"><span>${pil + 1}</span>Conclusiones y solicitudes a la SDGC</h2>`
+      + `<p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px">Escribe aquí tus conclusiones y solicitudes. Se guarda sola y aparece en el PDF / Word.</p>`
       + `<div class="rep-concl" contenteditable="true" data-concl="informe.sdgc.conclusion">${concl ? esc(concl).replace(/\r?\n/g, "<br>") : ""}</div>`;
 
     return {
