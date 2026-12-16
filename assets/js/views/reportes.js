@@ -93,8 +93,10 @@
     .rcg-src{font-size:8pt;color:#6b7a90;font-weight:400}
     .rcg-sin{font-size:9pt;font-style:italic;color:#8a97a8;font-weight:600}
     .rcg-d{font-size:8.5pt;font-weight:700} .rcg-d--up{color:#2f8a3e} .rcg-d--down{color:#c62f3b} .rcg-d--eq{color:#5a6b84}
-    .rcg-ana{width:100%;border-collapse:separate;border-spacing:6pt} .rcg-ana td{width:50%;vertical-align:top}
-    .rcg-ana__t{font-weight:700;color:#0d5044;font-size:10pt;margin-bottom:2pt}
+    .rcg-anc{border:1px solid #dbe6f2;border-top:3px solid #0f8f83;margin:0 0 6pt;padding:0}
+    .rcg-anc__h{font-weight:700;color:#0d5044;font-size:10.5pt;background:#f4f8fb;padding:3pt 7pt} .rcg-anc__n{display:none}
+    .rcg-anc--avances{border-top-color:#2f8a3e} .rcg-anc--brechas{border-top-color:#c9762b} .rcg-anc--acciones{border-top-color:#176ac0} .rcg-anc--prioridades{border-top-color:#7a5cd0}
+    .rcg-anc .rep-concl{border:none;min-height:0}
     .rcg-nota{font-size:8pt;color:#6b7a90;margin-top:6pt}
     .rico-grid{width:100%;border-collapse:separate;border-spacing:0} .rico-box{border:1px solid #dbe6f2;padding:6pt 8pt;vertical-align:top}
     .rico-dec{width:32%;border:1px solid #dbe6f2;border-top:4px solid #c62f3b;padding:6pt;text-align:center;vertical-align:top}
@@ -435,8 +437,8 @@
     const CAMPOS = [["avances", "Principales avances y resultados"], ["brechas", "Brechas y barreras identificadas"], ["acciones", "Acciones realizadas y seguimiento"], ["prioridades", "Prioridades y requerimientos a la SDGC"]];
     const analisis = `<h3 class="rcg-h">Análisis ejecutivo</h3>
       <p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px;text-align:center">Escribe en cada recuadro. Se guarda solo para <b>${esc(perLabel(per))}</b> y aparece en el PDF / Word.</p>
-      <table class="rcg-ana"><tbody>${[0, 2].map(i => `<tr>${[i, i + 1].map(j => { const key = "reporte.consolidado." + CAMPOS[j][0] + "." + perKey(per); const t = S().getConfig(key, "");
-        return `<td><div class="rcg-ana__t">${esc(CAMPOS[j][1])}</div>${RICH_BAR}<div class="rep-concl rcg-ana__b" contenteditable="true" data-rich data-concl="${key}" data-ph="Escribe aquí…">${richRender(t)}</div></td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+      <div class="rcg-ana">${CAMPOS.map(([k, tit], j) => { const key = "reporte.consolidado." + k + "." + perKey(per); const t = S().getConfig(key, "");
+        return `<section class="rcg-anc rcg-anc--${k}"><div class="rcg-anc__h"><span class="rcg-anc__n">${j + 1}</span>${esc(tit)}</div>${RICH_BAR}<div class="rep-concl rcg-ana__b" contenteditable="true" data-rich data-concl="${key}" data-ph="Escribe aquí…">${richRender(t)}</div></section>`; }).join("")}</div>`;
     const nota = `<p class="rcg-nota">Datos obtenidos automáticamente desde los módulos del portal. <b>«Sin información»</b>: el indicador no tiene registros o mediciones de origen; <b>0</b>: hubo registro y el resultado fue cero. Los indicadores de estado muestran la situación actual.</p>`;
     return {
       titulo: "Reporte Consolidado de Gestión UBPC", periodo: perLabel(per),
