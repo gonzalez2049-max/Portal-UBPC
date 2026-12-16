@@ -1051,6 +1051,67 @@
     };
   }
 
+  /* ---------- Reporte: Vigilancia epidemiológica de LPP ----------
+     Mismo contenido que el registro de LPP (módulo NT 234 · Epidemiología), con el
+     formato común de los reportes. Solo registros validados. */
+  // Informe institucional NT 234 (A4): documento propio con su encabezado,
+  // observaciones y firmas; antes vivía como pestaña del módulo NT 234.
+  function repNT234A4() {
+    const N = U.ntInforme;
+    if (!N) return { titulo: "Informe institucional NT 234", periodo: "", body: ui().empty("Módulo NT 234 no disponible.", "", "🛡️"), raw: true };
+    if (!document.getElementById("nt-inf-style")) { const st = document.createElement("style"); st.id = "nt-inf-style"; st.textContent = N.css; document.head.appendChild(st); }
+    const periodos = N.periodos();
+    const guard = S().getConfig("reporte.nt234a4.per", "");
+    const per = periodos.indexOf(guard) >= 0 ? guard : (periodos[periodos.length - 1] || "");
+    const inner = per ? N.inner(per) : null;
+    const sel = periodos.length > 1 ? `<label>Período: <select class="input input--sm" data-nta-per style="max-width:190px">${periodos.slice().reverse().map(p => `<option value="${esc(p)}"${p === per ? " selected" : ""}>${esc(N.periodoLabel(p))}</option>`).join("")}</select></label>` : "";
+    const barra = `<div class="rcg-sel no-print" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem">${sel}<button class="btn btn--ghost btn--sm" data-nta-datos>✏️ Datos y observaciones</button></div>`;
+    return {
+      titulo: "Informe institucional NT 234 (A4)", periodo: per ? N.periodoLabel(per) : "", raw: true,
+      body: barra + (inner ? `<div class="informe-a4">${inner}</div>` : ui().empty("Sin datos para el informe.", "Registra el cumplimiento por unidad o la epidemiología de LPP primero.", "🖨️")),
+      bind: box => {
+        const s2 = box.querySelector("[data-nta-per]");
+        if (s2) s2.onchange = () => { S().setConfig("reporte.nt234a4.per", s2.value); renderReport("nt234a4", { keepScroll: true }); };
+        const d = box.querySelector("[data-nta-datos]");
+        if (d) d.onclick = () => N.editDatos(() => renderReport("nt234a4", { keepScroll: true }));
+        const ob = box.querySelector("#nt-obs");
+        if (ob) ob.addEventListener("blur", () => { S().setConfig("nt234.observaciones", ob.innerText.trim()); ui().toast("Guardado", "ok"); });
+      }
+    };
+  }
+
+  function repLPP() {
+    const E = U.lppEpi;
+    if (!E || !E.informeCuerpo) return { titulo: "Vigilancia epidemiológica de LPP", periodo: "", body: `<p class="muted">El módulo de LPP no está disponible.</p>` };
+    const G = E.G || { mes: "Mes", trim: "Trimestre", sem: "Semestre", anio: "Año" };
+    const sel = Object.assign({ g: "mes", key: null, unidad: "Todas" }, S().getConfig("reporte.lpp.sel", {}) || {});
+    if (!G[sel.g]) sel.g = "mes";
+    const op = E.opcionesInforme(sel.g);
+    if (!op.keys.some(x => x.k === sel.key)) sel.key = op.keys.length ? op.keys[0].k : null;
+    if (sel.unidad !== "Todas" && !op.unidades.includes(sel.unidad)) sel.unidad = "Todas";
+    const selector = `<div class="rcg-sel no-print">
+      <label>Agrupar por<select class="select" data-lpp-g>${Object.keys(G).map(k => `<option value="${k}"${k === sel.g ? " selected" : ""}>${esc(G[k])}</option>`).join("")}</select></label>
+      <label>Período<select class="select" data-lpp-k>${op.keys.map(x => `<option value="${esc(x.k)}"${x.k === sel.key ? " selected" : ""}>${esc(x.l)}</option>`).join("") || "<option>Sin registros validados</option>"}</select></label>
+      <label>Unidad<select class="select" data-lpp-u><option value="Todas">Institucional (todas)</option>${op.unidades.map(x => `<option${x === sel.unidad ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label></div>`;
+    const cuerpo = sel.key ? E.informeCuerpo(sel) : "";
+    const lbl = sel.key ? (op.keys.find(x => x.k === sel.key) || {}).l : "";
+    const ckey = `epi.informe.conclusiones.${sel.g}.${sel.key}.${sel.unidad}`;
+    const concl = S().getConfig(ckey, "");
+    const body = selector + (cuerpo ? `<div class="lpp-rep">${cuerpo}</div>` : `<p class="muted">Sin registros validados de LPP.</p>`)
+      + `<h3 class="rcg-h">8. Conclusiones</h3><p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px">Escribe aquí las conclusiones de ${esc(lbl || "este período")}. Se guardan solas por período y unidad, y aparecen en el PDF / Word.</p>${RICH_BAR}<div class="rep-concl rcg-ana__b" contenteditable="true" data-rich data-concl="${esc(ckey)}" data-ph="Escribe aquí…">${richRender(concl)}</div>`;
+    return {
+      titulo: "Informe de vigilancia de LPP", periodo: (lbl || "—") + " · " + (sel.unidad === "Todas" ? "Institucional" : sel.unidad), body,
+      excelFn: () => E.exportarSel(sel),
+      bind: box => {
+        const set = o => { S().setConfig("reporte.lpp.sel", Object.assign({}, sel, o)); renderReport("lpp", { keepScroll: true }); };
+        const g = box.querySelector("[data-lpp-g]"), k = box.querySelector("[data-lpp-k]"), un = box.querySelector("[data-lpp-u]");
+        if (g) g.onchange = () => set({ g: g.value, key: null });
+        if (k) k.onchange = () => set({ key: k.value });
+        if (un) un.onchange = () => set({ unidad: un.value });
+      }
+    };
+  }
+
   function periodoActual() {
     const y = new Date().getFullYear();
     return y + (new Date().getMonth() < 6 ? "-S1" : "-S2");
@@ -1192,8 +1253,16 @@
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
     { key: "champion", title: "Estado Red Champion HUAP", icon: "⭐", desc: "Champions por unidad, participación, transferencia a los equipos y quiénes requieren seguimiento.", build: repChampion },
     { key: "nt234", title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
+    { key: "nt234a4", title: "Informe institucional NT 234 (A4)", icon: "🏛️", desc: "Documento institucional A4 del período, con observaciones y firmas.", build: repNT234A4 },
+    { key: "lpp", title: "Vigilancia epidemiológica de LPP", icon: "🩹", desc: "Incidencia, tendencia mensual, unidades, categorías, dispositivos, planes de mejora y conclusiones.", build: repLPP },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
-    { key: "indicadores", title: "Indicadores UBPC", icon: "📏", desc: "Semáforo, cumplimiento, tendencias y alertas por indicador.", build: repIndicadores },
+    { key: "indicadores", title: "Indicadores UBPC", icon: "📏", desc: "Semáforo, cumplimiento, tendencias y alertas por indicador.", build: () => {
+      const r = repIndicadores(); const api = U.indicadoresApi || {};
+      if (api.informePersonalizado) {
+        r.body = `<div class="rcg-sel no-print" style="display:flex;justify-content:flex-end;margin-bottom:.4rem"><button class="btn btn--ghost btn--sm" data-ind-pers title="Elegir período, programa, unidad y secciones">⚙️ Informe personalizado</button></div>` + r.body;
+        r.bind = box => { const b = box.querySelector("[data-ind-pers]"); if (b) b.onclick = () => api.informePersonalizado(); };
+      }
+      return r; } },
     { key: "ico", title: "Índice de Capacidad Operativa", icon: "⏱️", desc: "Tu tiempo técnico vs. el trabajo del mes, evolución y justificación de Referente Técnico.", build: repICO },
     { key: "capacidad", title: "Capacidad Operativa y Producción", icon: "🧮", desc: "Índice de capacidad (¿se necesita otra enfermera?), evolución y producción de la UBPC del mes, para la SDGC.", build: repCapacidadProduccion },
     { key: "evidencia", title: "Evidencia entregada", icon: "🔬", desc: "Cantidad y tipo de evidencia difundida: EVI Científica y EVI Clínico.", build: repEvidencia },
@@ -1225,7 +1294,7 @@
     const obsHTML = /data-concl=/.test(rep.body) ? "" : `<h3 ${rep.obsTitulo ? 'class="rcg-h"' : 'style="text-align:left"'}>${esc(rep.obsTitulo || "Observaciones")}</h3>
       <p class="muted no-print" style="margin:.1rem 0 .4rem;font-size:12px">Escribe aquí tu análisis u observaciones del período. Se guarda sola y aparece en el PDF / Word.</p>
       <div class="rep-concl" contenteditable="true" data-concl="${obsKey}">${obs ? esc(obs).replace(/\r?\n/g, "<br>") : ""}</div>`;
-    const full = `${hdrHTML(rep.titulo, rep.periodo, rep.filtros)}${rep.body}${obsHTML}${firmaHTML()}`;
+    const full = rep.raw ? rep.body : `${hdrHTML(rep.titulo, rep.periodo, rep.filtros)}${rep.body}${obsHTML}${firmaHTML()}`;
     const box = document.getElementById("rep-view");
     box.innerHTML = `
       <div class="rep-actions no-print">
@@ -1236,7 +1305,7 @@
           <button class="btn btn--ghost btn--sm" data-excel>📊 Excel</button>
         </div>
       </div>
-      <div class="reporte" id="rep-doc"><div class="franja" style="border-radius:3px"></div>${full}</div>`;
+      <div class="reporte${rep.raw ? " reporte--raw" : ""}" id="rep-doc">${rep.raw ? "" : '<div class="franja" style="border-radius:3px"></div>'}${full}</div>`;
     // Impresión WYSIWYG: se imprime la misma vista en pantalla (idéntica al preview)
     box.querySelector("[data-print]").onclick = () => {
       try { fitRepForPrint(); window.print(); } catch (e) {} finally { setTimeout(resetRepAfterPrint, 400); }
@@ -1245,7 +1314,7 @@
       const doc = box.querySelector("#rep-doc").cloneNode(true); doc.querySelectorAll(".no-print, .franja").forEach(n => n.remove());
       doc.querySelectorAll("[data-rich]").forEach(n => { n.innerHTML = richSanitize(n.innerHTML); n.removeAttribute("contenteditable"); });
       ui().exportWord("reporte-" + key + "-ubpc", rep.titulo, '<div class="reporte"><div class="rep-franja"></div>' + wordify(doc.innerHTML) + "</div>", REP_WORD_CSS); };
-    box.querySelector("[data-excel]").onclick = () => rep.excel
+    box.querySelector("[data-excel]").onclick = () => rep.excelFn ? rep.excelFn() : rep.excel
       ? ui().exportExcel("reporte-" + key + "-ubpc", rep.excel.rows, rep.excel.headers, rep.titulo)
       : ui().toast("Este reporte no tiene tabla exportable", "danger");
     // Conclusión editable (se guarda sola en la configuración)

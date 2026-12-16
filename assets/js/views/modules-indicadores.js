@@ -851,7 +851,7 @@
     const box = document.getElementById("ico-data");
     if (!box) return;
     const recs = icoOrdenados();
-    const addBtn = `<div class="btn-row"><button class="btn btn--ghost btn--sm" id="ico-print" title="Informe imprimible para Subdirección">🖨️ Informe</button><button class="btn btn--ghost btn--sm" id="ico-params" title="Parámetros de estimación">⚙️ Parámetros</button><button class="btn btn--primary btn--sm" id="ico-add">+ Registrar mes</button></div>`;
+    const addBtn = `<div class="btn-row"><button class="btn btn--ghost btn--sm" id="ico-print" title="Abrir el informe en Reportes">📄 Ver en Reportes</button><button class="btn btn--ghost btn--sm" id="ico-params" title="Parámetros de estimación">⚙️ Parámetros</button><button class="btn btn--primary btn--sm" id="ico-add">+ Registrar mes</button></div>`;
     if (!recs.length) {
       box.innerHTML = `<div class="ico-data__head"><h4 class="ico-sec-title">📊 Resultado del mes</h4>${addBtn}</div>
         ${u.empty("Aún sin registros mensuales.", "Ingresa el primer mes o estímalo desde el portal para calcular el índice.", "🗓️")}
@@ -1382,7 +1382,7 @@
       ["Acción recomendada", A.acciones.length ? A.acciones[0].t + "." : "Mantener la medición según la periodicidad de cada ficha."]
     ];
     box.innerHTML = `
-      ${head("📊", "Resumen ejecutivo", "Estado, brechas y acciones", "Los indicadores <b>oficiales</b> (registrados, con ficha) y los <b>conectados</b> (calculados desde otros módulos) se cuentan por separado y sin duplicar. Estado = cumplimiento de la meta de la ficha; tendencia = variación respecto de la medición anterior (se leen por separado).", `<button class="btn btn--primary btn--sm" id="ixx-inf">📄 Informe</button>`)}
+      ${head("📊", "Resumen ejecutivo", "Estado, brechas y acciones", "Los indicadores <b>oficiales</b> (registrados, con ficha) y los <b>conectados</b> (calculados desde otros módulos) se cuentan por separado y sin duplicar. Estado = cumplimiento de la meta de la ficha; tendencia = variación respecto de la medición anterior (se leen por separado).", `<button class="btn btn--primary btn--sm" id="ixx-inf">📄 Ver en Reportes</button>`)}
       ${filtrosHTML(["per", "prog", "guia", "unidad", "tipo", "fuente"])}
       <div class="grid grid--kpi ixx-kpis4">
         ${k("Indicadores oficiales", list.length, conAct.length + " conectados aparte", "info", "📏")}
@@ -1413,7 +1413,7 @@
       </div>`;
     bindFiltros(box); bindIndActions(box);
     const g = box.querySelector("#ixx-gran"); if (g) g.onchange = () => { _gran = g.value; renderTab(); };
-    box.querySelector("#ixx-inf").onclick = () => informeModal();
+    box.querySelector("#ixx-inf").onclick = () => { location.hash = "#/coord/reportes?rep=indicadores"; };
   }
 
   /* ---------- Pestaña: Indicadores registrados ---------- */
@@ -1430,7 +1430,7 @@
       ${filtrosHTML(["per", "prog", "guia", "unidad", "tipo", "estado", "fuente"])}
       <div class="ixx-bar"><div class="agx-views"><button type="button" class="agx-vb${_vista === "tarjetas" ? " is-on" : ""}" data-vis="tarjetas">▦ Tarjetas</button><button type="button" class="agx-vb${_vista === "tabla" ? " is-on" : ""}" data-vis="tabla">☰ Tabla</button></div>
         <span class="kpi__sub">${list.length} indicador(es)</span><span style="flex:1"></span>
-        <button class="btn btn--ghost btn--sm" id="ixx-inf">📄 Generar informe</button><button class="btn btn--primary btn--sm" id="ind-new">+ Nuevo indicador</button></div>
+        <button class="btn btn--ghost btn--sm" id="ixx-inf">📄 Ver en Reportes</button><button class="btn btn--primary btn--sm" id="ind-new">+ Nuevo indicador</button></div>
       ${prio.length ? `<div class="ind-prio"><span class="ind-prio__t">⚠️ Dónde intervenir</span>${prio.map(i => `<span class="ind-prio__chip" data-idet="${i.id}" style="--pc:${SEM[semaforo(i, o)].c}">${u.esc(i.nombre)} <b>${fmtV(currentValue(i, o), i)}</b></span>`).join("")}</div>` : ""}
       ${!list.length ? u.empty("No hay indicadores con estos filtros.", "Crea uno o revisa las recomendaciones de EVI.", "📏")
         : _vista === "tabla" ? indTabla(list.slice().sort(worst))
@@ -1439,7 +1439,7 @@
     bindFiltros(box); bindIndActions(box);
     box.querySelectorAll("[data-vis]").forEach(b => b.onclick = () => { _vista = b.dataset.vis; renderTab(); });
     box.querySelector("#ind-new").onclick = () => ficha(null);
-    box.querySelector("#ixx-inf").onclick = () => informeModal();
+    box.querySelector("#ixx-inf").onclick = () => { location.hash = "#/coord/reportes?rep=indicadores"; };
   }
 
   /* ---------- Pestañas conectadas ---------- */
@@ -2189,7 +2189,7 @@
     try { S().all("indicadores").forEach(i => { if (esRnaoLPP(i)) { S().update("indicadores", i.id, { meta: Number(v) }); n++; } }); } catch (e) {}
     return n;
   }
-  U.indicadoresApi = { registrarMedicion: addSeguimiento, verEvolucion: detalle, editarFicha: ficha, seedRnaoLPP: seedRnaoLPP, aplicarMetaInst: aplicarMetaInst };
+  U.indicadoresApi = { informePersonalizado: informeModal, registrarMedicion: addSeguimiento, verEvolucion: detalle, editarFicha: ficha, seedRnaoLPP: seedRnaoLPP, aplicarMetaInst: aplicarMetaInst };
   // API del Índice de Capacidad Operativa (para reusar en Reportes).
   U.icoApi = {
     ordenados: icoOrdenados, index: icoIndex, estado: icoEstado, decision: icoDecision,

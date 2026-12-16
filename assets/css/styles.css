@@ -3391,3 +3391,24 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 @media print{.reporte .rep-concl{break-inside:avoid;page-break-inside:avoid}.reporte h3{break-after:avoid;page-break-after:avoid}}
 .reporte .rcg-two{width:100%;border-collapse:separate;border-spacing:10px 0;margin:0 -10px;table-layout:fixed}.reporte .rcg-two>tbody>tr>td{vertical-align:top;padding:0;border:none}
 @media screen and (max-width:760px){.reporte .rcg-two,.reporte .rcg-two>tbody,.reporte .rcg-two>tbody>tr,.reporte .rcg-two>tbody>tr>td{display:block;width:100%;margin:0}}
+/* Informe de vigilancia de LPP dentro de Reportes */
+.reporte .lpp-rep h2{font-size:13pt;color:#0d5044;text-align:left;border-bottom:2px solid #dbe6f2;padding-bottom:3px;margin:14px 0 6px;break-after:avoid;page-break-after:avoid}
+.reporte .lpp-rep h3{font-size:11pt;color:#33445a;text-align:left;margin:8px 0 4px;break-after:avoid;page-break-after:avoid}
+.reporte .lpp-rep table{width:100%;border-collapse:collapse;font-size:10px;margin:0 0 6px}
+.reporte .lpp-rep th{background:#0f8f83;color:#fff;padding:5px 4px;font-weight:600;border:none}
+.reporte .lpp-rep td{border:none;border-bottom:1px solid #e3eaf0;padding:4px;text-align:center}
+.reporte .lpp-rep td.l,.reporte .lpp-rep th.l{text-align:left}
+.reporte .lpp-rep tr{break-inside:avoid;page-break-inside:avoid}
+.reporte .lpp-rep table.k{border-collapse:separate;border-spacing:6px 0;margin:0 -6px 6px;table-layout:fixed}
+.reporte .lpp-rep table.k td{border:1px solid #dbe6f2;border-top:4px solid;border-radius:10px;padding:8px 4px;background:#fff}
+.reporte .lpp-rep table.k b{display:block;font-size:18px;font-family:var(--font-display,Georgia,serif)}
+.reporte .lpp-rep table.k span{font-size:10px;color:#5b6b80}
+.reporte .lpp-rep .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;break-inside:avoid}
+.reporte .lpp-rep .m{color:#8a94a6;font-size:11px}
+.reporte .lpp-rep .ley{font-size:10px;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}
+.reporte .lpp-rep .nota{font-size:10px;color:#6b7a90;margin-top:6px}
+.reporte .lpp-rep svg{width:100%;height:auto;max-height:260px}
+@media screen and (max-width:760px){.reporte .lpp-rep .two{grid-template-columns:1fr}}
+/* Informe institucional NT 234 dentro de Reportes */
+.reporte--raw .informe-a4{ padding:0; }
+@media print{ .reporte--raw [data-ph]:empty::before{ content:none !important; } }

@@ -325,7 +325,7 @@
       </div>
       <div class="lpx-bar__r">
         <button class="btn btn--ghost btn--sm" id="lpx-xls">⬇️ Excel</button>
-        <button class="btn btn--ghost btn--sm" id="lpx-pdf">🖨️ Informe PDF</button>
+        <button class="btn btn--ghost btn--sm" id="lpx-pdf" title="El informe se genera en el módulo Reportes">📄 Ver informe en Reportes</button>
         <button class="btn btn--primary btn--sm" id="lpx-new">+ Registro mensual</button>
       </div></div>`;
   }
@@ -590,7 +590,7 @@
     q("#epa-per") && (q("#epa-per").onchange = e => { st.key = e.target.value; re(); });
     q("#epa-metas") && (q("#epa-metas").onclick = () => U.ntUtil.epiMetasForm(re));
     q("#lpx-xls").onclick = () => exportar();
-    q("#lpx-pdf").onclick = () => informePDF();
+    q("#lpx-pdf").onclick = () => verEnReportes();
     box.querySelectorAll("[data-uclick]").forEach(el => el.onclick = () => { st.unidad = el.dataset.uclick; re(); });
     box.querySelectorAll("[data-led]").forEach(b => b.onclick = () => formRegistro(S().get(COL, b.dataset.led), re));
     box.querySelectorAll("[data-lplan]").forEach(b => b.onclick = () => planModal(S().get(COL, b.dataset.lplan), re));
@@ -829,21 +829,6 @@
 
   // Conclusiones del informe: se escriben antes de generar el PDF y se guardan por período y unidad.
   const conclKey = () => `epi.informe.conclusiones.${st.g}.${st.key}.${st.unidad}`;
-  function conclusionesPDF() {
-    const u = ui();
-    if (!st.key) { u.toast("No hay registros para el informe", "danger"); return; }
-    const t = S().getConfig(conclKey(), "");
-    u.modal({
-      title: "Informe de vigilancia de LPP · " + keyLabel(st.key), wide: true,
-      body: `<p class="card__hint" style="margin:0 0 .5rem">Escribe las conclusiones del período (${esc(keyLabel(st.key))} · ${esc(st.unidad === "Todas" ? "Institucional" : st.unidad)}). Se guardan y aparecen al final del informe. Puedes dejarlo vacío.</p>
-        <textarea class="textarea" id="lpx-concl" rows="9" style="width:100%" placeholder="Ej.: análisis del resultado, unidades que requieren intervención, acciones comprometidas…">${esc(t)}</textarea>`,
-      footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" id="lpx-concl-ok">🖨️ Generar informe PDF</button>`,
-      onMount(m) {
-        const ta = m.querySelector("#lpx-concl"); ta.focus();
-        m.querySelector("#lpx-concl-ok").onclick = () => { S().setConfig(conclKey(), ta.value.trim()); u.closeModal(); informePDF(); };
-      }
-    });
-  }
   // Últimos 12 meses hasta el fin del período elegido (sin pasar del mes actual).
   function mesesHasta(K) {
     let m = /^(\d{4})(?:-(\d{2})|-T(\d)|-S(\d))?$/.exec(K || ""); if (!m) return [];
@@ -851,12 +836,12 @@
     const hoy = new Date(); const lim = hoy.getFullYear() * 12 + hoy.getMonth(); let i = Math.min(y * 12 + mo - 1, lim);
     const out = []; for (let n = 0; n < 12; n++, i--) out.unshift(Math.floor(i / 12) + "-" + String(i % 12 + 1).padStart(2, "0")); return out;
   }
-  function informePDF() {
+  function informeHTML() {
     const u = ui();
     const all = S().all(COL);
     const cfg = semCfg();
     const val = all.filter(esValidado).filter(r => st.unidad === "Todas" || r.unidad === st.unidad);
-    if (!val.length) { u.toast("No hay registros validados para el informe", "danger"); return; }
+    if (!val.length) return "";
     const K = st.key;
     const g = st.g;
     const A = agg(val.filter(r => keyDe(r.periodo, g) === K), g === "mes");
@@ -893,29 +878,30 @@
       <p class="nota">Solo registros validados. Acumulados = suma de numeradores ÷ suma de denominadores (no promedio de porcentajes). Incidencia = pacientes con nuevas LPP intrahospitalarias ÷ pacientes que ingresaron sin LPP × 100. La prevalencia se informa solo por mes. Semáforo: ${esc(cfg.fuente)} (verde ≤ ${pc(cfg.meta)}; amarillo hasta ${pc(cfg.meta + cfg.umbral)}; rojo sobre ${pc(cfg.meta + cfg.umbral)}).</p>
       <div class="concl-w${concl ? "" : " vacia"}"><h2>8. Conclusiones</h2><div class="concl" id="concl" contenteditable="true" data-ph="Escribe aquí las conclusiones del período…">${esc(concl).replace(/\r?\n/g, "<br>")}</div></div>
       <div class="firma"><span></span>Coordinador/a UBPC</div>`;
-    const css = `@page{size:A4;margin:0}body{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;font-size:9.5pt;padding:0 14mm;margin:0 auto;max-width:210mm;box-sizing:border-box}
-      .hd{display:flex;justify-content:space-between;align-items:flex-end;border-top:4px solid #0f8f83;padding-top:8px;margin-bottom:8px}.hd span{color:#5b6b80;font-size:8.5pt}.hd .r{text-align:right}h1{font-size:15pt;color:#0b5d55;margin:0 0 2px}
-      h2{font-size:11pt;color:#0b5d55;border-bottom:1px solid #d6e3e1;padding-bottom:2px;margin:12px 0 6px}h3{font-size:9.5pt;margin:8px 0 4px;color:#33445a}
-      table{width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:4px}th{background:#0f8f83;color:#fff;padding:4px;font-weight:600}td{border-bottom:1px solid #e3eaf0;padding:3px 4px;text-align:center}td.l,th.l{text-align:left}
-      table.k td{border:1px solid #e3eaf0;border-top:3px solid;border-radius:6px;padding:6px 4px}table.k b{display:block;font-size:14pt}table.k span{font-size:7.5pt;color:#5b6b80}
-      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.ley{font-size:7.5pt;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.concl{border:1px solid #d6e3e1;border-left:4px solid #0f8f83;border-radius:8px;padding:7px 10px;font-size:9.5pt;line-height:1.45;min-height:60px;outline:none}.concl:focus{box-shadow:0 0 0 2px #0f8f8344}.concl:empty:before{content:attr(data-ph);color:#9aa7b5}
-      .barra{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#eef8f6;border:1px solid #cfe6e1;border-radius:10px;padding:8px 12px;margin:10px 0;font-size:10pt}.barra button{white-space:nowrap;background:#0f8f83;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;font-size:10pt;cursor:pointer}.barra span{color:#33525a}
-      @media print{.barra{display:none}.concl-w.vacia{display:none}.concl{min-height:0}}
-      .firma{margin:28px 0 0 auto;width:220px;text-align:center;font-size:8.5pt}.firma span{display:block;border-top:1px solid #333;margin-bottom:3px}
-      svg{max-width:100%}.lpx-hb__r{display:grid;grid-template-columns:120px 1fr 70px;gap:6px;align-items:center;margin:3px 0;font-size:8pt}.lpx-hb__t{position:relative;height:9px;background:#eef2f6;border-radius:5px}.lpx-hb__f{display:block;height:100%;border-radius:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.lpx-hb__meta{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #1f9d57}.lpx-hb__v{text-align:right;font-weight:700}.lpx-hb__v small{display:block;font-weight:400;color:#8a94a6}
-      h2,h3{break-after:avoid;page-break-after:avoid}tr,.two,.concl,.firma{break-inside:avoid;page-break-inside:avoid}
-      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
-    const w = window.open("", "_blank");
-    if (!w) { u.toast("Permite las ventanas emergentes para generar el PDF", "danger"); return; }
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Informe de vigilancia de LPP · ${esc(keyLabel(K))}</title><style>${css}</style></head><body><div class="barra"><span>✍️ Escribe las conclusiones en la sección 8 (al final) y luego imprime o guarda como PDF.</span><span><button id="ir" style="background:#fff;color:#0f8f83;border:1px solid #0f8f83">Ir a conclusiones</button> <button id="imp">🖨️ Imprimir / Guardar PDF</button></span></div>${u.printPaged ? u.printPaged(html, 12) : html}<script>var KEY=${JSON.stringify(conclKey()).replace(/</g, "\\u003c")};<\/script><script>
-      var c=document.getElementById("concl"),w=c.closest(".concl-w");
-      function guardar(){var t=c.innerText.replace(/\u00a0/g," ").trim();w.classList.toggle("vacia",!t);try{window.opener&&window.opener.UBPC.store.setConfig(${JSON.stringify("")}+KEY,t)}catch(e){}}
-      c.addEventListener("input",guardar);c.addEventListener("blur",guardar);
-      document.getElementById("imp").onclick=function(){guardar();window.print()};
-      document.getElementById("ir").onclick=function(){c.scrollIntoView({behavior:"smooth",block:"center"});c.focus()};
-    <\/script></body></html>`);
-    w.document.close();
+    return html;
+  }
+  // Cuerpo del informe para el módulo Reportes (encabezado, conclusiones y firma los pone Reportes).
+  function informeCuerpo(sel) {
+    const prev = Object.assign({}, st);
+    Object.assign(st, sel || {});
+    try {
+      const html = informeHTML(); if (!html) return "";
+      const d = document.createElement("div"); d.innerHTML = html;
+      d.querySelectorAll(".hd, .concl-w, .firma").forEach(n => n.remove());
+      return d.innerHTML;
+    } finally { Object.assign(st, prev); }
+  }
+  // Opciones de período/unidad para el selector del reporte
+  function opcionesInforme(g) {
+    const all = S().all(COL).filter(esValidado);
+    return { keys: [...new Set(all.map(r => keyDe(r.periodo, g)).filter(Boolean))].sort().reverse().map(k => ({ k, l: keyLabel(k) })),
+      unidades: [...new Set(all.map(r => r.unidad).filter(Boolean))].sort() };
+  }
+  // Abre el informe en el módulo Reportes con el período y la unidad que se están viendo.
+  function verEnReportes() {
+    S().setConfig("reporte.lpp.sel", { g: st.g, key: st.key, unidad: st.unidad });
+    U.router.go("#/coord/reportes?rep=lpp");
   }
 
-  U.lppEpi = { render, calc, validar, agg, esValidado, semCfg, semDe, sincronizar, keyDe, keyLabel };
+  U.lppEpi = { informeCuerpo, exportarSel: sel => { const prev = Object.assign({}, st); Object.assign(st, sel || {}); try { exportar(); } finally { Object.assign(st, prev); } }, opcionesInforme, G, render, calc, validar, agg, esValidado, semCfg, semDe, sincronizar, keyDe, keyLabel };
 })();

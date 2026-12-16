@@ -11,7 +11,7 @@
     { key: "seguimiento", label: "Seguimiento NT 234" },
     { key: "epi", label: "Epidemiología LPP" },
     { key: "alertas", label: "Alertas y Plan de Mejora · NT 234" },
-    { key: "informe", label: "Informe A4" }
+    { key: "informe", label: "📄 Informe A4 → Reportes" }
   ];
   // Indicadores de la NT 234. SON INDEPENDIENTES: cada uno tiene su propio
   // numerador y denominador y NO se suman ni promedian entre sí.
@@ -94,7 +94,7 @@
   function m6Bind(main, params) {
     const tab = (params && params.tab) || "seguimiento";
     const box = document.getElementById("m6-body");
-    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), alertas: alertasPlanes234, planes: alertasPlanes234, informe: informe234 }[tab] || seguimiento234)(box);
+    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[tab] || seguimiento234)(box);
   }
 
   // Versión embebida dentro de «Apoyo y Mejora Continua» (m1?tab=nt234). Usa
@@ -106,7 +106,7 @@
     box.innerHTML = `<div class="tabs no-print" style="margin-bottom:1rem">${M6_TABS.map((t, i) =>
       `<a class="tab ${t.key === (sub === "planes" ? "alertas" : sub) ? "active" : ""}" style="--tab-c:${NT_SUB_COLORS[i % NT_SUB_COLORS.length]}" href="#/coord/m1?tab=nt234&sub=${t.key}"><span class="tab__dot"></span>${u.esc(t.label)}</a>`).join("")}</div><div id="m6-body"></div>`;
     const inner = box.querySelector("#m6-body");
-    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), alertas: alertasPlanes234, planes: alertasPlanes234, informe: informe234 }[sub] || seguimiento234)(inner);
+    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[sub] || seguimiento234)(inner);
   }
 
   /* ---------- Tab: Epidemiología LPP (incidencia / prevalencia / % libres) ---------- */
@@ -1294,5 +1294,6 @@
     const pct = Math.round(gs.reduce((a, b) => a + b, 0) / gs.length);
     return { pct, estado: estadoNT(pct), unidades: gs.length };
   }
+  U.ntInforme = { inner: informeInner, periodos: periodosInforme, editDatos: editDatos234, css: NT_INF_CSS, periodoLabel: p => periodoNT(p) };
   U.ntUtil = { globalNT, estadoNT, periodosNT, institNT, NT_IND, meta234, auditoria8NT, epiMes, epiAnalisis, epiMeta, EPI_IND, epiAnalisisHTML, epiMetasForm };
 })();
