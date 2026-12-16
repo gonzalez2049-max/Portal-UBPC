@@ -195,7 +195,7 @@
       });
       return d.innerHTML;
     };
-    const prest = (n, title) => `<h2 class="sdg-h2"><span>${n}</span>${esc(title)}</h2>`;
+    const prest = (n, title) => `<h2 class="sdg-h2 sdg-h2--${n}"><span>${n}</span>${esc(title)}</h2>`;
     let sub = 0, pil = 0;
     const pilar = title => { sub = 0; return prest(++pil, title); };
     const prog = (name, html) => `<h3 class="rcg-h sdg-h3">${pil}.${++sub} ${esc(name)}</h3>` + limpiar(html, null);
@@ -203,7 +203,6 @@
     const concl = S().getConfig("informe.sdgc.conclusion", "");
 
     const body = `<p style="font-size:10.5pt;color:#334;margin:.2rem 0 .5rem">Informe de gestión de la <b>Unidad de Buenas Prácticas Clínicas (UBPC)</b> para la <b>Subdirección de Gestión del Cuidado (SDGC)</b>, organizado por pilar de la cartera de servicios.</p>`
-      + `<ol class="sdg-idx">${PILARES.map(t => `<li>${esc(t)}</li>`).join("")}<li>Conclusiones y solicitudes a la SDGC</li></ol>`
       + kpiRow([
         { v: pctFmt(rnao), l: "Cumplimiento RNAO" },
         { v: pctFmt(inst.pct), l: "Cumplimiento NT 234" },
