@@ -1306,7 +1306,8 @@
       <div class="rep-actions no-print">
         <strong>${esc(rep.titulo)} <span class="rep-ver" title="Versión del portal cargada">v53</span></strong>
         <div class="btn-row">
-          <button class="btn btn--ghost btn--sm" data-print>🖨️ Imprimir / PDF</button>
+          <button class="btn btn--primary btn--sm" data-pdf title="Descarga el archivo PDF con el mismo formato de la impresión">⬇️ Descargar PDF</button>
+          <button class="btn btn--ghost btn--sm" data-print>🖨️ Imprimir</button>
           <button class="btn btn--ghost btn--sm" data-word>📄 Word</button>
           <button class="btn btn--ghost btn--sm" data-excel>📊 Excel</button>
         </div>
@@ -1316,6 +1317,7 @@
     box.querySelector("[data-print]").onclick = () => {
       try { fitRepForPrint(); window.print(); } catch (e) {} finally { setTimeout(resetRepAfterPrint, 400); }
     };
+    box.querySelector("[data-pdf]").onclick = () => descargarPDF(rep.titulo, rep.periodo);
     box.querySelector("[data-word]").onclick = () => { box.querySelectorAll("[data-concl]").forEach(ce2 => S().setConfig(ce2.dataset.concl, conclVal(ce2)));
       const doc = box.querySelector("#rep-doc").cloneNode(true); doc.querySelectorAll(".no-print, .franja").forEach(n => n.remove());
       doc.querySelectorAll("[data-rich]").forEach(n => { n.innerHTML = richSanitize(n.innerHTML); n.removeAttribute("contenteditable"); });
@@ -1365,6 +1367,133 @@
     document.body.classList.remove("rep-fitting");
     if (natH > availH) rep.style.zoom = String(Math.max(0.5, (availH / natH)));
   }
+  /* ---------- Descargar PDF (mismo formato que la impresión) ----------
+     Aplica en pantalla las mismas reglas @media print, decide igual que
+     fitRepForPrint (1 hoja compactada o varias hojas a tamaño normal), corta
+     las páginas sin partir filas, tarjetas ni bloques, y descarga el archivo. */
+  const VEND_V = "20260731";
+  function cargarScript(src) {
+    return new Promise((ok, err) => {
+      if (document.querySelector(`script[data-src="${src}"]`)) return ok();
+      const s = document.createElement("script"); s.src = src + "?v=" + VEND_V; s.dataset.src = src;
+      s.onload = () => ok(); s.onerror = () => err(new Error("No se pudo cargar " + src)); document.head.appendChild(s);
+    });
+  }
+  function cortesPagina(rep, pageH, win) {
+    const getComputedStyle = (win || window).getComputedStyle.bind(win || window);
+    const r0 = rep.getBoundingClientRect().top;
+    const total = rep.scrollHeight;
+    const atom = [], heads = [], forced = [];
+    const SEL = "tr, li, p, h1, h2, h3, h4, svg, img, .rep-kpi, .rep-kpis, .rep-firma, .rep-concl, .rcg-anc, .rcg-kpis, .nt-inf__blk, .nt-inf__cierre, .nt-inf__kpis, .nt-inf__duo, .nt-inf__firmas, .nt-inf__obs";
+    rep.querySelectorAll("*").forEach(el => {
+      const cs = getComputedStyle(el); if (cs.display === "none" || el.closest("[data-pdf-hide]")) return;
+      const b = el.getBoundingClientRect(); if (!b.height) return;
+      const top = b.top - r0, bot = b.bottom - r0;
+      if (el.matches(SEL) || cs.breakInside === "avoid" || cs.breakInside === "avoid-page" || cs.pageBreakInside === "avoid") atom.push([top, bot]);
+      if (/^H[1-4]$/.test(el.tagName) || cs.breakAfter === "avoid" || cs.pageBreakAfter === "avoid") heads.push([top, bot]);
+      if (cs.breakBefore === "page" || cs.pageBreakBefore === "always") forced.push(top);
+    });
+    const cuts = []; let start = 0;
+    while (start < total - 2) {
+      let cut = start + pageH;
+      if (cut >= total) { cuts.push([start, total]); break; }
+      const f = forced.filter(t => t > start + 20 && t < cut); if (f.length) cut = Math.min(...f);
+      for (let i = 0; i < 12; i++) {
+        let nc = cut;
+        atom.forEach(([t, b]) => { if (t < nc && b > nc + 0.5 && t > start + 1 && b - t <= pageH) nc = Math.min(nc, t); });
+        heads.forEach(([t, b]) => { if (t > start + 1 && b <= nc && nc - b < 46) nc = Math.min(nc, t); });
+        if (nc === cut) break; cut = nc;
+      }
+      if (cut <= start + 40) cut = start + pageH; // bloque más alto que una hoja: se corta
+      cuts.push([start, cut]); start = cut;
+    }
+    return cuts;
+  }
+  // Documento aislado de ancho A4 (como la impresión real: 210 mm = 794 px),
+  // con las hojas de estilo del portal y las reglas @media print activas.
+  const _cssCache = {};
+  async function marcoA4(rep, multi) {
+    const fr = document.createElement("iframe");
+    fr.setAttribute("aria-hidden", "true");
+    fr.style.cssText = "position:fixed;left:-12000px;top:0;width:794px;height:1123px;border:0;visibility:hidden";
+    document.body.appendChild(fr);
+    const d = fr.contentDocument;
+    // Hojas de estilo con las reglas de impresión ACTIVAS y en su orden original
+    // (igual que al imprimir): @media print → all, @media screen → desactivada.
+    const comoPrint = (css, base) => css
+      .replace(/@media\s+(only\s+)?screen\b/gi, "@media __scr__")
+      .replace(/@media\s+print\b/gi, "@media all")
+      .replace(/@media __scr__/g, "@media print")
+      .replace(/url\((['"]?)(?!data:|https?:|blob:|#)([^'")]+)\1\)/g, (m, q, u) => `url("${new URL(u, base).href}")`);
+    let css = "";
+    for (const l of document.querySelectorAll('link[rel="stylesheet"]')) {
+      if (!_cssCache[l.href]) _cssCache[l.href] = await (await fetch(l.href)).text();
+      css += comoPrint(_cssCache[l.href], l.href) + "\n";
+    }
+    document.querySelectorAll("style").forEach(x => { css += comoPrint(x.textContent, document.baseURI) + "\n"; });
+    // Reproduce la cadena de contenedores del reporte (mismas clases que en el portal)
+    let html = rep.outerHTML;
+    for (let el = rep.parentElement; el && el !== document.body; el = el.parentElement) {
+      const t = el.tagName.toLowerCase();
+      html = `<${t}${el.id ? ` id="${el.id}"` : ""}${el.className && typeof el.className === "string" ? ` class="${el.className}"` : ""}>${html}</${t}>`;
+    }
+    d.open();
+    d.write(`<!doctype html><html lang="es" class="${document.documentElement.className}"${document.documentElement.dataset.theme ? ` data-theme="${document.documentElement.dataset.theme}"` : ""}><head><meta charset="utf-8"><base href="${document.baseURI}"><style>${css}</style><style>[data-pdf-hide]{display:none !important}</style></head>
+      <body class="${document.body.className}${multi ? " rep-multi" : ""}">${html}</body></html>`);
+    d.close();
+    await new Promise(r => { if (d.readyState === "complete") r(); else fr.onload = () => r(); setTimeout(r, 3000); });
+    if (d.fonts && d.fonts.ready) await d.fonts.ready;
+    await Promise.all([...d.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
+    const r2 = d.getElementById("rep-doc");
+    r2.style.zoom = "1"; r2.style.width = ""; r2.style.maxWidth = "";
+    return { fr, d, rep: r2 };
+  }
+  async function descargarPDF(titulo, periodo) {
+    const rep = document.getElementById("rep-doc"); if (!rep) return;
+    const btn = document.querySelector("[data-pdf]"); if (btn) { btn.disabled = true; btn.textContent = "Generando PDF…"; }
+    let M = null;
+    try {
+      document.querySelectorAll("[data-concl]").forEach(ce => S().setConfig(ce.dataset.concl, conclVal(ce)));
+      await cargarScript("assets/vendor/html2canvas-pro.min.js"); await cargarScript("assets/vendor/jspdf.umd.min.js");
+      const mm = MMPX;
+      // Misma decisión que la impresión: una hoja compactada, o varias hojas.
+      M = await marcoA4(rep, false);
+      const fitH = (297 - 18) * mm;
+      const multi = !!M.rep.querySelector(".rcg-blk") || M.rep.scrollHeight > fitH / 0.85;
+      if (multi) { M.fr.remove(); M = await marcoA4(rep, true); }
+      const mx = multi ? 14 : 11, my = multi ? 11 : 9;
+      // Lo que la impresión oculta, se marca para que el render lo respete.
+      M.rep.querySelectorAll("*").forEach(el => { if (M.fr.contentWindow.getComputedStyle(el).display === "none") el.setAttribute("data-pdf-hide", ""); });
+      const W = M.rep.getBoundingClientRect().width;
+      const pageH = (297 - my * 2) * mm;
+      const cuts = multi ? cortesPagina(M.rep, pageH, M.fr.contentWindow) : [[0, M.rep.scrollHeight]];
+      const SC = 2;
+      const h2c = typeof window.html2canvas === "function" ? window.html2canvas : window.html2canvas.html2canvas;
+      const canvas = await h2c(M.rep, { scale: SC, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0 });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+      const k = canvas.width / W; // px de canvas por px CSS
+      cuts.forEach(([a, b], i) => {
+        const y0 = Math.round(a * k), h = Math.max(1, Math.min(canvas.height - y0, Math.round((b - a) * k)));
+        const pc = document.createElement("canvas"); pc.width = canvas.width; pc.height = h;
+        const ctx = pc.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, pc.width, h);
+        ctx.drawImage(canvas, 0, y0, canvas.width, h, 0, 0, canvas.width, h);
+        if (i) pdf.addPage();
+        let wmm = W / mm, hmm = (h / k) / mm;
+        if (!multi) { const z = Math.min(1, (297 - my * 2) / hmm); wmm *= z; hmm *= z; }
+        pdf.addImage(pc.toDataURL("image/jpeg", 0.93), "JPEG", mx + ((210 - mx * 2) - wmm) / 2, my, wmm, hmm, undefined, "FAST");
+      });
+      const nombre = (titulo + (periodo ? " - " + periodo : "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[–—]/g, "-").replace(/[^A-Za-z0-9 ()._,-]+/g, " ").replace(/\s+/g, " ").trim();
+      pdf.save((nombre.replace(/[\s-]+$/, "") || "reporte-ubpc") + ".pdf");
+      ui().toast("PDF descargado", "ok");
+    } catch (e) {
+      console.error(e); ui().toast("No se pudo generar el PDF. Usa «Imprimir» y elige «Guardar como PDF».", "danger");
+    } finally {
+      if (M) M.fr.remove();
+      if (btn) { btn.disabled = false; btn.textContent = "⬇️ Descargar PDF"; }
+    }
+  }
+
   function resetRepAfterPrint() {
     const rep = document.getElementById("rep-doc");
     if (!rep) return;
