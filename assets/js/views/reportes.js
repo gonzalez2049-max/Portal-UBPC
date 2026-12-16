@@ -1393,6 +1393,13 @@
       if (/^H[1-4]$/.test(el.tagName) || cs.breakAfter === "avoid" || cs.pageBreakAfter === "avoid") heads.push([top, bot]);
       if (cs.breakBefore === "page" || cs.pageBreakBefore === "always") forced.push(top);
     });
+    // Cada línea de texto también es indivisible (nunca se corta una línea).
+    const doc = rep.ownerDocument, tw = doc.createTreeWalker(rep, 4 /* SHOW_TEXT */), rg = doc.createRange();
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.nodeValue.trim() || n.parentElement.closest("[data-pdf-hide]")) continue;
+      rg.selectNodeContents(n);
+      for (const rc of rg.getClientRects()) if (rc.height) atom.push([rc.top - r0 - 1, rc.bottom - r0 + 1]);
+    }
     const cuts = []; let start = 0;
     while (start < total - 2) {
       let cut = start + pageH;
@@ -1464,12 +1471,20 @@
       const mx = multi ? 14 : 11, my = multi ? 11 : 9;
       // Lo que la impresión oculta, se marca para que el render lo respete.
       M.rep.querySelectorAll("*").forEach(el => { if (M.fr.contentWindow.getComputedStyle(el).display === "none") el.setAttribute("data-pdf-hide", ""); });
-      const W = M.rep.getBoundingClientRect().width;
       const pageH = (297 - my * 2) * mm;
-      const cuts = multi ? cortesPagina(M.rep, pageH, M.fr.contentWindow) : [[0, M.rep.scrollHeight]];
       const SC = 2;
       const h2c = typeof window.html2canvas === "function" ? window.html2canvas : window.html2canvas.html2canvas;
-      const canvas = await h2c(M.rep, { scale: SC, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0 });
+      // Los cortes se miden en la MISMA copia que se dibuja (así coinciden exacto).
+      let W = M.rep.getBoundingClientRect().width, cuts = null;
+      const canvas = await h2c(M.rep, { scale: SC, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0,
+        onclone: async (cd) => {
+          if (cd.fonts && cd.fonts.ready) { try { await cd.fonts.ready; } catch (e) {} }
+          const cr = cd.getElementById("rep-doc") || cd.querySelector(".reporte");
+          if (!cr) return;
+          W = cr.getBoundingClientRect().width;
+          cuts = multi ? cortesPagina(cr, pageH, cd.defaultView) : [[0, cr.scrollHeight]];
+        } });
+      if (!cuts) cuts = multi ? cortesPagina(M.rep, pageH, M.fr.contentWindow) : [[0, M.rep.scrollHeight]];
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const k = canvas.width / W; // px de canvas por px CSS
