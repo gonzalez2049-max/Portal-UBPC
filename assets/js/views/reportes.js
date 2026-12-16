@@ -223,6 +223,9 @@
     // Análisis del pilar (opcional): se imprime solo si tiene texto.
     const comentario = k => { const key = "informe.sdgc.pilar." + k; const t = S().getConfig(key, "");
       return `<div class="sdg-com"><div class="sdg-com__t">Análisis del pilar</div>${RICH_BAR}<div class="rep-concl sdg-com__b" contenteditable="true" data-rich data-concl="${key}" data-ph="Opcional: logros, brechas y próximos pasos de este pilar…">${richRender(t)}</div></div>`; };
+    // Indicadores por programa: los de RNAO/BPSO van en su pilar; el resto, en mejora continua.
+    const esRNAOind = i => /rnao|bpso/i.test((i.programa || "") + " " + (i.nombre || ""));
+    const indRNAO = inds.filter(esRNAOind), indOtros = inds.filter(i => !esRNAOind(i));
     const PILARES = ["Apoyo y mejora continua en gestión del cuidado", "Gestión Documental", "Programa RNAO / BPSO", "Programa de fortalecimiento de Buenas Prácticas"];
     const concl = S().getConfig("informe.sdgc.conclusion", "");
 
@@ -241,7 +244,7 @@
 
       + pilar(PILARES[0])
       + progR("Norma Técnica 234 · Prevención de LPP", resumen(repNT234().body, [/resumen por unidad/i, /planes de mejora/i]))
-      + progR("Indicadores de cuidado (UBPC)", resumen(repIndicadores().body, [/requieren acci/i]))
+      + (indOtros.length ? progR("Indicadores de cuidado (UBPC)", resumen(repIndicadores(i => !esRNAOind(i)).body, [/requieren acci/i])) : "")
       + progR("Intervenciones y gestión de apoyo", kpiRow([
         { v: accRNAO.length, l: "Acciones de mejora pendientes" },
         { v: apoyoActivo, l: "Procesos de apoyo activos" },
@@ -257,6 +260,7 @@
 
       + pilar(PILARES[2])
       + progR("Implementación de Guías de Buenas Prácticas", resumen(repRNAO().body, [/cumplimiento por gu/i, /cumplimiento por unidad/i, /acciones de mejora/i]))
+      + (indRNAO.length ? progR("Indicadores del programa RNAO / BPSO", resumen(repIndicadores(esRNAOind).body, [/requieren acci/i])) : "")
       + comentario("rnao")
 
       + pilar(PILARES[3])
@@ -670,10 +674,10 @@
     };
   }
 
-  function repIndicadores() {
+  function repIndicadores(filtro) {
     const IC = U.indicadoresCalc || {};
     const ORD = { Estructura: 0, Proceso: 1, Resultado: 2, Impacto: 3 };
-    const list = S().all("indicadores").slice().sort((x, y) => ((ORD[x.tipo] ?? 9) - (ORD[y.tipo] ?? 9)) || String(x.nombre || "").localeCompare(String(y.nombre || "")));
+    const list = S().all("indicadores").filter(filtro || (() => true)).sort((x, y) => ((ORD[x.tipo] ?? 9) - (ORD[y.tipo] ?? 9)) || String(x.nombre || "").localeCompare(String(y.nombre || "")));
     const C = { verde: "#1f9d55", amarillo: "#e0912f", rojo: "#c62f3b", sd: "#8a97a8", t: "#0f8f83" };
     const semLabel = { verde: "En meta", amarillo: "En seguimiento", rojo: "Intervención", sd: "Sin datos" };
     const TC = IC.TIPO_COLOR || {};
