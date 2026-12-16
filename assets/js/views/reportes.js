@@ -98,6 +98,7 @@
     .rcg-anc--avances{border-top-color:#2f8a3e} .rcg-anc--brechas{border-top-color:#c9762b} .rcg-anc--acciones{border-top-color:#176ac0} .rcg-anc--prioridades{border-top-color:#7a5cd0}
     .rcg-anc .rep-concl{border:none;min-height:0}
     .rcg-nota{font-size:8pt;color:#6b7a90;margin-top:6pt}
+    .rcg-two{width:100%;border-collapse:separate;border-spacing:6pt 0} .rcg-two>tbody>tr>td{width:50%;vertical-align:top}
     .sdg-h2{background:#0f8f83;color:#fff;padding:4pt 8pt;font-size:13pt;text-align:left;margin:14pt 0 4pt} .sdg-h2 span{margin-right:6pt}
     .sdg-h2--c{background:#176ac0} .sdg-h3{color:#0d5044;font-size:11.5pt} .sdg-h4{color:#40536f;font-size:10.5pt;text-align:left;margin:8pt 0 3pt}
     .sdg-idx{background:#f4f8fb;border:1px solid #dbe6f2;padding:4pt 8pt 4pt 22pt;font-size:10pt}
@@ -260,6 +261,7 @@
 
       + pilar(PILARES[2])
       + progR("Implementación de Guías de Buenas Prácticas", resumen(repRNAO().body, [/cumplimiento por gu/i, /cumplimiento por unidad/i, /acciones de mejora/i]))
+      + (S().all("redChampion").length ? progR("Red Champion HUAP", resumen(repChampion().body, [/estado de la red por unidad/i])) : "")
       + (indRNAO.length ? progR("Indicadores del programa RNAO / BPSO", resumen(repIndicadores(esRNAOind).body, [/requieren acci/i])) : "")
       + comentario("rnao")
 
@@ -961,6 +963,94 @@
     };
   }
 
+  /* ---------- Reporte: Estado Red Champion HUAP ----------
+     Datos del submódulo Red Champion (registro de Champions, bitácora de participación
+     y convocatorias). La participación se cuenta sin duplicar bitácora y convocatorias. */
+  function repChampion() {
+    const u = ui(); const RC = U.rnaoChamp || {};
+    const fmtDur = RC.fmtDur || (h => Math.round((h || 0) * 60) + " min");
+    const evDe = id => (RC.eventos ? RC.eventos(id) : []);
+    const stDe = id => (RC.stats ? RC.stats(id) : { total: 0, horas: 0, ultima: null, dias: null, nivel: "sindatos" });
+    const TRANSF = RC.tiposTransferencia || [];
+    const C = { t: "#0f8f83", v: "#1f9d55", a: "#e0912f", r: "#c62f3b", s: "#8a97a8", c: "#176ac0", e: "#7a5cd0" };
+    const NIV = { activo: ["Activo", C.v], riesgo: ["En riesgo", C.a], inactivo: ["Sin participación (> 120 días)", C.r], sindatos: ["Sin actividad aún", C.s] };
+    const champs = S().all("redChampion");
+    const red = champs.filter(c => c.estado !== "Inactivo");
+    const info = red.map(c => ({ c, s: stDe(c.id), ev: evDe(c.id), as: RC.asistencia ? RC.asistencia(c.id) : null }));
+    const nNiv = k => info.filter(x => x.s.nivel === k).length;
+    const pct = (n, d) => d ? Math.round(n / d * 100) : null;
+    const bar = (n, max, c) => `<div class="rev-bar"><span style="width:${max && n ? Math.max(3, Math.round(n / max * 100)) : 0}%;background:${c}"></span></div>`;
+    const kpi = (v, l, c, sub) => `<td class="rcg-kpi" style="border-top-color:${c}"><div class="rcg-kpi__v" style="color:${c}">${v}</div><div class="rcg-kpi__l">${esc(l)}</div>${sub ? `<div class="rcg-kpi__d muted">${sub}</div>` : ""}</td>`;
+    const ym = d => String(d || "").slice(0, 7);
+    const now = new Date();
+    const meses = []; for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); meses.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
+    const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const todos = []; info.forEach(x => x.ev.forEach(e => todos.push(Object.assign({ ch: x.c.id }, e))));
+    const ev12 = todos.filter(e => meses.includes(ym(e.fecha)));
+    const tr = todos.filter(e => TRANSF.includes(e.tipo)); const tr12 = tr.filter(e => meses.includes(ym(e.fecha)));
+    const minTr = tr.reduce((a, e) => a + Math.round((e.horas || 0) * 60), 0);
+    const transfieren = new Set(tr.map(e => e.ch)).size;
+    const activosRec = nNiv("activo");
+
+    const kpis = `<table class="rcg-kpis"><tbody><tr>
+      ${kpi(red.length, "Champions en la red", C.t, `${champs.length - red.length} dado(s) de baja`)}
+      ${kpi(activosRec, "Con participación reciente", activosRec ? C.v : C.a, red.length ? `${pct(activosRec, red.length)}% · últimos 60 días` : "")}
+      ${kpi(ev12.length, "Participaciones", C.c, `últimos 12 meses · ${fmtDur(ev12.reduce((a, e) => a + (e.horas || 0), 0))}`)}
+      ${kpi(fmtDur(minTr / 60), "Transferencia a los equipos", C.e, `${transfieren} de ${red.length} Champion(s) transfieren`)}
+    </tr></tbody></table>`;
+
+    // 1. Estado por unidad
+    const unidades = [...new Set(red.map(c => (c.unidad || "").trim() || "Sin unidad"))].sort((a, b) => a.localeCompare(b));
+    const uniRows = unidades.map(un => { const l = info.filter(x => ((x.c.unidad || "").trim() || "Sin unidad") === un);
+      const n = k => l.filter(x => x.s.nivel === k).length; const p = l.reduce((a, x) => a + x.s.total, 0); const pa = pct(n("activo"), l.length);
+      return [`<div style="text-align:left"><b>${esc(un)}</b></div>`, l.length, `<b style="color:${C.v}">${n("activo") || "—"}</b>`, n("riesgo") ? `<b style="color:${C.a}">${n("riesgo")}</b>` : "—",
+        n("inactivo") ? `<b style="color:${C.r}">${n("inactivo")}</b>` : "—", n("sindatos") || "—", p || "—",
+        `<b style="color:${pa >= 70 ? C.v : pa >= 40 ? C.a : C.r}">${pa == null ? "—" : pa + "%"}</b>`]; });
+    // 2. Composición
+    const cuenta = key => { const m = {}; red.forEach(c => { const k = (c[key] || "").trim() || "Sin especificar"; m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort((a, b) => m[b] - m[a]).map(k => [k, m[k]]); };
+    const compTabla = (tit, arr, c) => { const mx = arr.length ? arr[0][1] : 1; return table([tit, "Champions", "%", "Distribución"], arr.map(([k, n]) => [`<div style="text-align:left">${esc(k)}</div>`, n, pct(n, red.length) + "%", bar(n, mx, c)])); };
+    // 3. Mes a mes
+    const mrow = meses.map(m => { const l = todos.filter(e => ym(e.fecha) === m);
+      return { m, b: l.filter(e => e.origen === "bitacora").length, cv: l.filter(e => e.origen === "convocatoria").length, ch: new Set(l.map(e => e.ch)).size, h: l.reduce((a, e) => a + (e.horas || 0), 0),
+        t: l.filter(e => TRANSF.includes(e.tipo)).reduce((a, e) => a + (e.horas || 0), 0) }; })
+      .filter((r, i, arr) => r.b + r.cv > 0 || arr.slice(0, i).some(x => x.b + x.cv > 0));
+    const maxM = Math.max(1, ...mrow.map(r => r.b + r.cv));
+    const mesRows = mrow.map(r => [`<strong>${MES[Number(r.m.slice(5)) - 1]} ${r.m.slice(0, 4)}</strong>`, r.b || "—", r.cv || "—", `<strong>${r.b + r.cv || "—"}</strong>`, r.ch || "—", r.h ? fmtDur(r.h) : "—", r.t ? fmtDur(r.t) : "—", bar(r.b + r.cv, maxM, C.c)]);
+    // 4. Transferencia por tipo
+    const porTipo = {}; tr.forEach(e => { porTipo[e.tipo] = (porTipo[e.tipo] || 0) + (e.horas || 0); });
+    const tKeys = Object.keys(porTipo).sort((a, b) => porTipo[b] - porTipo[a]); const totT = tKeys.reduce((a, k) => a + porTipo[k], 0);
+    const tipoRows = tKeys.map(k => [`<div style="text-align:left">${esc(k)}</div>`, tr.filter(e => e.tipo === k).length, fmtDur(porTipo[k]), (pct(porTipo[k], totT) || 0) + "%", bar(porTipo[k], porTipo[tKeys[0]], C.e)]);
+    // 5. Seguimiento
+    const seg = info.filter(x => x.s.nivel !== "activo").sort((a, b) => (b.s.dias == null ? 1e9 : b.s.dias) - (a.s.dias == null ? 1e9 : a.s.dias));
+    const segRows = seg.slice(0, 20).map(x => { const n = NIV[x.s.nivel] || NIV.sindatos;
+      return [`<div style="text-align:left"><b>${esc(x.c.nombre || "—")}</b></div>`, esc(x.c.unidad || "—"), esc(x.c.estamento || "—"), x.s.ultima ? u.fechaCL(x.s.ultima.toISOString()) + ` <span class="muted">(${x.s.dias} d)</span>` : "—",
+        `<b style="color:${n[1]}">${n[0]}</b>`]; });
+
+    const body = kpis
+      + `<h3 class="rcg-h">1. Estado de la red por unidad</h3>`
+      + (uniRows.length ? table(["Unidad", "Champions", "Activos", "En riesgo", "Sin participación", "Sin actividad aún", "Participaciones", "% activos"], uniRows, ["l"]) : `<p class="muted">Sin Champions registrados.</p>`)
+      + `<h3 class="rcg-h">2. Composición de la red</h3>`
+      + (red.length ? `<table class="rcg-two"><tbody><tr><td>${compTabla("Estamento", cuenta("estamento"), C.c)}</td><td>${compTabla("Jornada", cuenta("turno"), C.t)}</td></tr></tbody></table>` : `<p class="muted">Sin datos para el período.</p>`)
+      + `<h3 class="rcg-h">3. Participación mes a mes</h3>`
+      + (mesRows.length ? table(["Mes", "Bitácora", "Convocatorias", "Total", "Champions", "Tiempo", "Transferencia", "Volumen"], mesRows, ["l"]) : `<p class="muted">Sin datos para el período.</p>`)
+      + `<h3 class="rcg-h">4. Transferencia a los equipos</h3>`
+      + (tipoRows.length ? table(["Tipo de actividad", "Actividades", "Tiempo", "%", "Distribución"], tipoRows) : `<p class="muted">Sin actividades de transferencia registradas.</p>`)
+      + `<h3 class="rcg-h">5. Champions que requieren seguimiento</h3>`
+      + (segRows.length ? table(["Champion", "Unidad", "Estamento", "Última participación", "Estado"], segRows, ["l"]) + (seg.length > 20 ? `<p class="muted">y ${seg.length - 20} más.</p>` : "") : `<p class="muted">Todos los Champions tienen participación reciente.</p>`);
+
+    return {
+      titulo: "Estado Red Champion HUAP", periodo: periodoActual(), body, obsTitulo: "6. Observaciones y recomendaciones",
+      excel: {
+        headers: ["Champion", "Unidad", "Estamento", "Jornada", "Guía", "Estado en la red", "Participaciones", "Tiempo", "Transferencia", "Última participación", "Asistencia a convocatorias"],
+        rows: champs.map(c => { const s = stDe(c.id); const ev = evDe(c.id); const as = RC.asistencia ? RC.asistencia(c.id) : null;
+          return { Champion: c.nombre || "", Unidad: c.unidad || "", Estamento: c.estamento || "", Jornada: c.turno || "", "Guía": c.guia || "",
+            "Estado en la red": c.estado === "Inactivo" ? "Dado de baja" : (NIV[s.nivel] || NIV.sindatos)[0], Participaciones: s.total, Tiempo: fmtDur(s.horas),
+            Transferencia: fmtDur(ev.filter(e => TRANSF.includes(e.tipo)).reduce((a, e) => a + (e.horas || 0), 0)),
+            "Última participación": s.ultima ? u.fechaCL(s.ultima.toISOString()) : "", "Asistencia a convocatorias": as && as.tasa != null ? `${as.asistio}/${as.convocado} (${as.tasa}%)` : "" }; })
+      }
+    };
+  }
+
   function periodoActual() {
     const y = new Date().getFullYear();
     return y + (new Date().getMonth() < 6 ? "-S1" : "-S2");
@@ -1100,6 +1190,7 @@
     { key: "sdgc", title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
     { key: "consolidado", title: "Reporte Consolidado de Gestión UBPC", icon: "🏛️", desc: "Resumen ejecutivo por cartera de servicios, con período seleccionable y comparación con el período anterior.", build: repConsolidado },
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
+    { key: "champion", title: "Estado Red Champion HUAP", icon: "⭐", desc: "Champions por unidad, participación, transferencia a los equipos y quiénes requieren seguimiento.", build: repChampion },
     { key: "nt234", title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
     { key: "indicadores", title: "Indicadores UBPC", icon: "📏", desc: "Semáforo, cumplimiento, tendencias y alertas por indicador.", build: repIndicadores },

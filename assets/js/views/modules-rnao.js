@@ -1709,5 +1709,5 @@
     S().all("redChampion").forEach(c => champEventos(c.id).forEach(e => { if (esTransf(e)) out.push({ fecha: e.fecha, tipo: e.tipo, minutos: Math.round((e.horas || 0) * 60) }); }));
     return out;
   }
-  U.rnaoChamp = { stats: (id) => champStats(id), transferEventos, tiposTransferencia: CH_TRANSF };
+  U.rnaoChamp = { stats: (id) => champStats(id), transferEventos, tiposTransferencia: CH_TRANSF, eventos: (id) => champEventos(id), asistencia: (id) => champAsistencia(id), fmtDur, NIVEL };
 })();
