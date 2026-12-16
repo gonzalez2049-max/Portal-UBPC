@@ -590,7 +590,7 @@
     q("#epa-per") && (q("#epa-per").onchange = e => { st.key = e.target.value; re(); });
     q("#epa-metas") && (q("#epa-metas").onclick = () => U.ntUtil.epiMetasForm(re));
     q("#lpx-xls").onclick = () => exportar();
-    q("#lpx-pdf").onclick = () => informePDF();
+    q("#lpx-pdf").onclick = () => conclusionesPDF();
     box.querySelectorAll("[data-uclick]").forEach(el => el.onclick = () => { st.unidad = el.dataset.uclick; re(); });
     box.querySelectorAll("[data-led]").forEach(b => b.onclick = () => formRegistro(S().get(COL, b.dataset.led), re));
     box.querySelectorAll("[data-lplan]").forEach(b => b.onclick = () => planModal(S().get(COL, b.dataset.lplan), re));
@@ -827,6 +827,30 @@
     u.exportExcel("Vigilancia_LPP_" + (st.unidad === "Todas" ? "institucional" : st.unidad.replace(/\s+/g, "_")), rows, null, "Registro y vigilancia de LPP · resultados validados (acumulados = suma de numeradores ÷ suma de denominadores)");
   }
 
+  // Conclusiones del informe: se escriben antes de generar el PDF y se guardan por período y unidad.
+  const conclKey = () => `epi.informe.conclusiones.${st.g}.${st.key}.${st.unidad}`;
+  function conclusionesPDF() {
+    const u = ui();
+    if (!st.key) { u.toast("No hay registros para el informe", "danger"); return; }
+    const t = S().getConfig(conclKey(), "");
+    u.modal({
+      title: "Informe de vigilancia de LPP · " + keyLabel(st.key), wide: true,
+      body: `<p class="card__hint" style="margin:0 0 .5rem">Escribe las conclusiones del período (${esc(keyLabel(st.key))} · ${esc(st.unidad === "Todas" ? "Institucional" : st.unidad)}). Se guardan y aparecen al final del informe. Puedes dejarlo vacío.</p>
+        <textarea class="textarea" id="lpx-concl" rows="9" style="width:100%" placeholder="Ej.: análisis del resultado, unidades que requieren intervención, acciones comprometidas…">${esc(t)}</textarea>`,
+      footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" id="lpx-concl-ok">🖨️ Generar informe PDF</button>`,
+      onMount(m) {
+        const ta = m.querySelector("#lpx-concl"); ta.focus();
+        m.querySelector("#lpx-concl-ok").onclick = () => { S().setConfig(conclKey(), ta.value.trim()); u.closeModal(); informePDF(); };
+      }
+    });
+  }
+  // Últimos 12 meses hasta el fin del período elegido (sin pasar del mes actual).
+  function mesesHasta(K) {
+    let m = /^(\d{4})(?:-(\d{2})|-T(\d)|-S(\d))?$/.exec(K || ""); if (!m) return [];
+    const y = Number(m[1]); let mo = m[2] ? Number(m[2]) : m[3] ? Number(m[3]) * 3 : m[4] ? Number(m[4]) * 6 : 12;
+    const hoy = new Date(); const lim = hoy.getFullYear() * 12 + hoy.getMonth(); let i = Math.min(y * 12 + mo - 1, lim);
+    const out = []; for (let n = 0; n < 12; n++, i--) out.unshift(Math.floor(i / 12) + "-" + String(i % 12 + 1).padStart(2, "0")); return out;
+  }
   function informePDF() {
     const u = ui();
     const all = S().all(COL);
@@ -841,9 +865,10 @@
       return `<h3>${lab}</h3><table><thead><tr><th>Período</th><th>Evaluados</th><th>LPP ingreso</th><th>Nuevas LPP (pac.)</th><th>Lesiones</th><th>Incidencia</th><th>Prevalencia</th><th>% libres</th><th>Semáforo</th></tr></thead><tbody>
         ${f.slice(-12).map(({ k, a, sem }) => `<tr><td class="l">${esc(keyLabel(k))}</td><td>${nf(a.ev)}</td><td>${nf(a.ing)}</td><td>${nf(a.intra)}</td><td>${a.nLes ? nf(a.les) : "—"}</td><td><b style="color:${C[sem]}">${pc(a.inc)}</b></td><td>${a.prevNA ? "—" : pc(a.prev)}</td><td>${pc(a.lib)}</td><td style="color:${C[sem]};font-weight:700">${SEM_LAB[sem]}</td></tr>`).join("")}</tbody></table>`;
     };
-    const ks = serieKeys(K, g === "mes" ? 12 : 8);
-    const pts = ks.map(k => { const l = val.filter(r => keyDe(r.periodo, g) === k); if (!l.length) return { k, v: null }; const a = agg(l, g === "mes"); return { k, v: a.inc, n: a.intra, d: a.sin }; });
+    const ks = mesesHasta(K);
+    const pts = ks.map(k => { const l = val.filter(r => keyDe(r.periodo, "mes") === k); if (!l.length) return { k, v: null }; const a = agg(l, true); return { k, v: a.inc, n: a.intra, d: a.sin }; });
     const fst = pts.findIndex(p => p.v != null);
+    const concl = S().getConfig(conclKey(), "");
     const recsK = all.filter(r => keyDe(r.periodo, g) === K && (st.unidad === "Todas" || r.unidad === st.unidad));
     const obs = recsK.filter(r => r.observaciones);
     const planes = []; recsK.forEach(r => planesDe(r).forEach(p => planes.push({ r, p })));
@@ -859,24 +884,24 @@
         <td style="border-top-color:${C[sem]}"><b style="color:${C[sem]}">${pc(A.inc)}</b><span>Incidencia · ${SEM_LAB[sem]}</span></td>
         <td style="border-top-color:${C.verde}"><b>${pc(A.lib)}</b><span>Libres de nuevas LPP</span></td>
         <td style="border-top-color:${A.inc == null ? C.sd : A.inc <= cfg.meta ? C.verde : C.rojo}"><b>${A.inc == null ? "Sin datos" : A.inc <= cfg.meta ? "Cumple" : "No cumple"}</b><span>Meta ≤ ${pc(cfg.meta)}</span></td></tr></table>
-      <h2>1. Tendencia de la incidencia</h2>${trendSVG(fst > 0 ? pts.slice(fst) : pts, cfg)}
+      <h2>1. Tendencia mensual de la incidencia</h2>${trendSVG(fst > 0 ? pts.slice(fst) : pts, cfg)}
       <div class="two"><div><h2>2. Comparación entre unidades</h2>${barsHTML(uni, { meta: cfg.meta, umbral: cfg.umbral })}</div><div><h2>3. Lesiones por categoría</h2>${A.nCat ? `<p class='m'>Caracterización ${A.catParcial ? "parcial" : "completa"} · ${nf(A.lesCat)} lesión(es) ${A.catParcial ? "identificadas" : "clasificadas"}</p>` + barsHTML(catItems, { count: true }) + (A.catParcial ? `<p class='ley'>${esc(LEY_PARCIAL)}.</p>` : "") : "<p class='m'>Sin información de categorías.</p>"}
         <h2>4. Dispositivos médicos</h2>${A.nDisp ? `<p><b>${nf(A.lesDisp)}</b> lesión(es) por dispositivo ${A.dispParcial || !A.lesDispBase ? " (dato parcial, sin total completo de lesiones)" : ` (${pc(A.lesDisp / A.lesDispBase * 100)} de las lesiones nuevas)`}${A.nPacDisp ? ` · <b>${nf(A.pacDisp)}</b> paciente(s)` : ""}.</p>` : "<p class='m'>Sin datos de dispositivos.</p>"}</div></div>
       <h2>5. Resultados por período</h2>${tabla("mes", "Mensual")}${tabla("trim", "Trimestral")}${tabla("sem", "Semestral")}${tabla("anio", "Anual")}
       <h2>6. Observaciones</h2>${obs.length ? `<table><thead><tr><th>Unidad</th><th>Observaciones</th></tr></thead><tbody>${obs.map(r => `<tr><td class="l" style="width:22%"><b>${esc(r.unidad)}</b><br><small>${esc(keyLabel(r.periodo))}</small></td><td class="l">${esc(r.observaciones)}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin observaciones registradas en el período.</p>"}
       <h2>7. Planes de mejora</h2>${planes.length ? `<table><thead><tr><th>Unidad</th><th>Brecha</th><th>Acción</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Evaluación</th></tr></thead><tbody>${planes.map(({ r, p }) => `<tr><td class="l">${esc(r.unidad)}</td><td class="l">${esc(p.brecha || "—")}</td><td class="l">${esc(p.accion || "—")}</td><td>${esc(p.responsable || "—")}</td><td>${p.fecha ? esc(u.fechaCL(p.fecha)) : "—"}</td><td>${esc(p.estado || "Pendiente")}${p.cerrado ? " · cerrado" : ""} (${num(p.avance) || 0}%)</td><td>${esc(p.evaluacion || "—")}</td></tr>`).join("")}</tbody></table>` : "<p class='m'>Sin planes de mejora asociados al período.</p>"}
       <p class="nota">Solo registros validados. Acumulados = suma de numeradores ÷ suma de denominadores (no promedio de porcentajes). Incidencia = pacientes con nuevas LPP intrahospitalarias ÷ pacientes que ingresaron sin LPP × 100. La prevalencia se informa solo por mes. Semáforo: ${esc(cfg.fuente)} (verde ≤ ${pc(cfg.meta)}; amarillo hasta ${pc(cfg.meta + cfg.umbral)}; rojo sobre ${pc(cfg.meta + cfg.umbral)}).</p>
-      <h2>8. Observaciones del informe</h2><div class="obs"></div>
+      ${concl ? `<h2>8. Conclusiones</h2><div class="concl">${esc(concl).replace(/\r?\n/g, "<br>")}</div>` : ""}
       <div class="firma"><span></span>Coordinador/a UBPC</div>`;
-    const css = `@page{size:A4;margin:0}body{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;font-size:9.5pt;padding:0 14mm;margin:0}
+    const css = `@page{size:A4;margin:0}body{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;font-size:9.5pt;padding:0 14mm;margin:0 auto;max-width:210mm;box-sizing:border-box}
       .hd{display:flex;justify-content:space-between;align-items:flex-end;border-top:4px solid #0f8f83;padding-top:8px;margin-bottom:8px}.hd span{color:#5b6b80;font-size:8.5pt}.hd .r{text-align:right}h1{font-size:15pt;color:#0b5d55;margin:0 0 2px}
       h2{font-size:11pt;color:#0b5d55;border-bottom:1px solid #d6e3e1;padding-bottom:2px;margin:12px 0 6px}h3{font-size:9.5pt;margin:8px 0 4px;color:#33445a}
       table{width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:4px}th{background:#0f8f83;color:#fff;padding:4px;font-weight:600}td{border-bottom:1px solid #e3eaf0;padding:3px 4px;text-align:center}td.l,th.l{text-align:left}
       table.k td{border:1px solid #e3eaf0;border-top:3px solid;border-radius:6px;padding:6px 4px}table.k b{display:block;font-size:14pt}table.k span{font-size:7.5pt;color:#5b6b80}
-      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.ley{font-size:7.5pt;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.obs{border:1px solid #d6e3e1;border-radius:8px;height:70px}
+      .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.m{color:#8a94a6}.ley{font-size:7.5pt;color:#8a5a00;background:#fff6e0;border-left:3px solid #e0a020;padding:4px 7px;margin:6px 0}.nota{font-size:7.5pt;color:#6b7a90;margin-top:8px}.concl{border:1px solid #d6e3e1;border-left:4px solid #0f8f83;border-radius:8px;padding:7px 10px;font-size:9.5pt;line-height:1.45}
       .firma{margin:28px 0 0 auto;width:220px;text-align:center;font-size:8.5pt}.firma span{display:block;border-top:1px solid #333;margin-bottom:3px}
       svg{max-width:100%}.lpx-hb__r{display:grid;grid-template-columns:120px 1fr 70px;gap:6px;align-items:center;margin:3px 0;font-size:8pt}.lpx-hb__t{position:relative;height:9px;background:#eef2f6;border-radius:5px}.lpx-hb__f{display:block;height:100%;border-radius:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.lpx-hb__meta{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #1f9d57}.lpx-hb__v{text-align:right;font-weight:700}.lpx-hb__v small{display:block;font-weight:400;color:#8a94a6}
-      h2,h3{break-after:avoid;page-break-after:avoid}tr,.two,.obs,.firma{break-inside:avoid;page-break-inside:avoid}
+      h2,h3{break-after:avoid;page-break-after:avoid}tr,.two,.concl,.firma{break-inside:avoid;page-break-inside:avoid}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
     const w = window.open("", "_blank");
     if (!w) { u.toast("Permite las ventanas emergentes para generar el PDF", "danger"); return; }

@@ -945,7 +945,7 @@
       + table(["Área / tema", "Evidencias", "%", "Distribución"], areaRows)
       + `<h3 class="rcg-h">4. Últimas evidencias entregadas</h3>`
       + table(["Fecha", "Canal", "Título", "Área / tema"], ultRows)
-      + `<p class="rcg-nota">Incluye los dos canales de la UBPC: EVI Científica (cada edición contiene varias piezas) y EVI Clínico (boletines). El listado completo está en la exportación a Excel.</p>`;
+      + `<p class="rcg-nota">Incluye los dos canales de la UBPC: EVI Científica (cada edición contiene varias piezas) y EVI Clínico (boletines).</p>`;
 
     return {
       titulo: "Reporte de Evidencia Entregada", periodo: periodoActual(), body, obsTitulo: "5. Observaciones y recomendaciones",

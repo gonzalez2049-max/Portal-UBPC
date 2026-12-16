@@ -3388,3 +3388,4 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .reporte .sdg-com .rep-concl:empty::before{content:attr(data-ph)}
 @media print{.reporte .sdg-com:has(.rep-concl:empty){display:none !important}.reporte .sdg-com{border-style:solid;background:#fff;break-inside:avoid}}
 @media print{.reporte .rep-concl[data-concl="informe.sdgc.conclusion"]{min-height:46px}.reporte .rep-concl[data-concl="informe.sdgc.conclusion"]+.rep-firma,.reporte .rep-firma{break-before:avoid;page-break-before:avoid}}
+@media print{.reporte .rep-concl{break-inside:avoid;page-break-inside:avoid}.reporte h3{break-after:avoid;page-break-after:avoid}}
