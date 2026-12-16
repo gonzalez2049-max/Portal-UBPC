@@ -854,7 +854,7 @@
   }
 
   /* ---------- Tab 4: Informe A4 ---------- */
-  function editDatos234(done) {
+  function editDatos234(done, opt) {
     const u = ui();
     u.modal({
       title: "Datos institucionales NT 234",
@@ -862,13 +862,12 @@
         { name: "responsable", label: "Coordinador/a UBPC (responsable de la estrategia NT 234)", full: true, value: S().getConfig("nt234.responsable", "") || (U.auth.current() ? U.auth.current().nombre : ""), hint: "Aparece en la primera firma del informe." },
         { name: "resolucion", label: "Resolución (opcional)", value: S().getConfig("nt234.resolucion", "") },
         { name: "meta", label: "Meta de cumplimiento (%)", type: "number", value: meta234() },
-        { name: "observaciones", label: "Observaciones del informe", type: "textarea", full: true, value: S().getConfig("nt234.observaciones", ""), hint: "Se muestran en el recuadro de Observaciones. Déjalo vacío para escribir a mano." }
-      ], {}),
+      ].concat(opt && opt.sinObs ? [] : [{ name: "observaciones", label: "Observaciones del informe", type: "textarea", full: true, value: S().getConfig("nt234.observaciones", ""), hint: "Se muestran en el recuadro de Observaciones. Déjalo vacío para escribir a mano." }]), {}),
       footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" data-save>Guardar</button>`,
       onMount(m) { m.querySelector("[data-save]").onclick = () => {
         const d = u.readForm(m);
         S().setConfig("nt234.responsable", d.responsable); S().setConfig("nt234.resolucion", d.resolucion);
-        S().setConfig("nt234.meta", Number(d.meta) || 85); S().setConfig("nt234.observaciones", d.observaciones || "");
+        S().setConfig("nt234.meta", Number(d.meta) || 85); if (!(opt && opt.sinObs)) S().setConfig("nt234.observaciones", d.observaciones || "");
         u.closeModal(); done();
       }; }
     });
@@ -1294,6 +1293,160 @@
     const pct = Math.round(gs.reduce((a, b) => a + b, 0) / gs.length);
     return { pct, estado: estadoNT(pct), unidades: gs.length };
   }
-  U.ntInforme = { inner: informeInner, periodos: periodosInforme, editDatos: editDatos234, css: NT_INF_CSS, periodoLabel: p => periodoNT(p) };
+  /* ============================================================
+     INFORME INSTITUCIONAL NT 234 · TRIMESTRAL COMPARATIVO Y ANUAL
+     Usa solo los registros existentes (nt234 mensual por unidad y epiLPP).
+     Promedio del período = promedio de las mediciones mensuales registradas.
+     ============================================================ */
+  const TRIM_MES = ["ene–mar", "abr–jun", "jul–sep", "oct–dic"];
+  const MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+  const mesesDeTrim = k => { const m = String(k).match(/^(\d{4})-T([1-4])$/); if (!m) return []; const y = m[1], q = Number(m[2]); return [0, 1, 2].map(i => y + "-" + String((q - 1) * 3 + i + 1).padStart(2, "0")); };
+  const trimDe = p => { const m = String(p || "").match(/^(\d{4})-(\d{2})/); return m ? m[1] + "-T" + (Math.floor((Number(m[2]) - 1) / 3) + 1) : null; };
+  const trimPrev = k => { const m = String(k).match(/^(\d{4})-T([1-4])$/); if (!m) return null; const y = Number(m[1]), q = Number(m[2]); return q > 1 ? y + "-T" + (q - 1) : (y - 1) + "-T4"; };
+  const trimLabel = k => { const m = String(k).match(/^(\d{4})-T([1-4])$/); return m ? `${m[2]}° trimestre ${m[1]} (${TRIM_MES[m[2] - 1]})` : k; };
+  const trimCorto = k => { const m = String(k).match(/^(\d{4})-T([1-4])$/); return m ? `T${m[2]} ${m[1]}` : k; };
+  const mesesDeAnio = y => Array.from({ length: 12 }, (_, i) => y + "-" + String(i + 1).padStart(2, "0"));
+  function opcionesPeriodoNT() {
+    const ps = periodosInforme().filter(p => /^\d{4}-\d{2}/.test(p));
+    return { trim: [...new Set(ps.map(trimDe))].sort(), anual: [...new Set(ps.map(p => p.slice(0, 4)))].sort() };
+  }
+  const avg = l => { const v = l.filter(x => x != null); return v.length ? round1(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  // Cumplimiento NT 234 en un conjunto de meses: institucional y por unidad.
+  function cumplRango(meses) {
+    const set = new Set(meses);
+    const meds = S().all("nt234").filter(m => set.has(String(m.periodo || "").slice(0, 7)));
+    const porU = {};
+    meds.forEach(m => { const g = globalNT(m); const k = m.unidad || "—"; (porU[k] = porU[k] || { mes: {}, a8: [] }); if (g != null) porU[k].mes[String(m.periodo).slice(0, 7)] = g; const a = auditoria8NT(m); if (a != null) porU[k].a8.push(a); });
+    const unidades = Object.keys(porU).sort();
+    const uni = {}; unidades.forEach(k => { uni[k] = { prom: avg(Object.values(porU[k].mes)), mes: porU[k].mes, a8: avg(porU[k].a8) }; });
+    const mesInst = {}; meses.forEach(p => { mesInst[p] = avg(meds.filter(m => String(m.periodo).slice(0, 7) === p).map(globalNT)); });
+    return { n: meds.length, unidades, uni, prom: avg(meds.map(globalNT)), a8: avg(meds.map(auditoria8NT)), mesInst };
+  }
+  // Epidemiología LPP sumando los conteos de los meses del rango.
+  function epiRango(meses, unidad) {
+    const set = new Set(meses);
+    const recs = S().all("epiLPP").filter(r => set.has(String(r.periodo || "").slice(0, 7)) && (!unidad || r.unidad === unidad) && (!U.lppEpi || !U.lppEpi.esValidado || U.lppEpi.esValidado(r)));
+    const t = recs.reduce((a, r) => { const c = epiCalc(r); a.ev += c.evaluados || 0; a.sin += c.sinLPP || 0; a.intra += c.lppIntra || 0; a.con += c.conLPP || 0; return a; }, { ev: 0, sin: 0, intra: 0, con: 0 });
+    const inc = t.sin > 0 ? t.intra / t.sin * 100 : null;
+    return { n: recs.length, ev: t.ev, intra: t.intra, inc, prev: t.ev > 0 ? t.con / t.ev * 100 : null, libres: inc != null ? 100 - inc : null, unidades: [...new Set(recs.map(r => r.unidad).filter(Boolean))].sort() };
+  }
+  const fp = v => v == null ? "—" : String(round1(v)).replace(".", ",") + "%";
+  // Variación en puntos; mejor = "up" o "down" según el sentido del indicador.
+  function varPts(a, b, menorEsMejor) {
+    if (a == null || b == null) return `<span class="nt-inf__var nt-inf__var--eq">—</span>`;
+    const d = round1(a - b); const bueno = menorEsMejor ? d < 0 : d > 0;
+    const cls = d === 0 ? "eq" : bueno ? "up" : "down";
+    return `<span class="nt-inf__var nt-inf__var--${cls}">${d > 0 ? "▲ +" : d < 0 ? "▼ " : "= "}${String(d).replace(".", ",")} pts</span>`;
+  }
+  const estChip = v => { const e = estadoNT(v); return `<span class="nt-inf__est nt-inf__est--${e.k}">● ${ui().esc(e.label)}</span>`; };
+  // Gráfico de barras mensual del cumplimiento institucional con línea de meta.
+  function graficoAnual(mesInst, meses, meta) {
+    const W = 620, H = 150, pl = 30, pb = 20, pt = 14, cw = (W - pl - 8) / 12;
+    const y = v => pt + (H - pt - pb) * (1 - Math.max(0, Math.min(100, v)) / 100);
+    const bars = meses.map((p, i) => { const v = mesInst[p]; const x = pl + i * cw + cw * .18, w = cw * .64;
+      const lab = `<text x="${x + w / 2}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#5a6b84">${MES3[i]}</text>`;
+      if (v == null) return lab + `<text x="${x + w / 2}" y="${y(0) - 3}" font-size="8" text-anchor="middle" fill="#a3afbe">s/d</text>`;
+      const c = estadoNT(v).k === "verde" ? "#1f9d57" : estadoNT(v).k === "amarillo" ? "#e0912f" : "#c62f3b";
+      return lab + `<rect x="${x}" y="${y(v)}" width="${w}" height="${y(0) - y(v)}" rx="2" fill="${c}"/><text x="${x + w / 2}" y="${y(v) - 3}" font-size="8.5" font-weight="700" text-anchor="middle" fill="#17263d">${String(v).replace(".", ",")}</text>`; }).join("");
+    const grid = [0, 50, 100].map(g => `<line x1="${pl}" x2="${W - 8}" y1="${y(g)}" y2="${y(g)}" stroke="#e2e9f0"/><text x="${pl - 4}" y="${y(g) + 3}" font-size="8" text-anchor="end" fill="#8a97a8">${g}%</text>`).join("");
+    const ml = `<line x1="${pl}" x2="${W - 8}" y1="${y(meta)}" y2="${y(meta)}" stroke="#0f8f83" stroke-dasharray="4 3" stroke-width="1.3"/><text x="${W - 10}" y="${y(meta) - 3}" font-size="8.5" text-anchor="end" fill="#0f8f83" font-weight="700">Meta ${meta}%</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px;display:block;margin:4px auto 2px">${grid}${bars}${ml}</svg>`;
+  }
+  function cabeceraNT(titulo, perTxt) {
+    const u = ui(); const resolucion = S().getConfig("nt234.resolucion", "");
+    return `<div class="nt-inf__franja"></div><div class="nt-inf__head"><img class="nt-inf__logo" src="${ntLogo()}" alt="HUAP">
+      <div class="nt-inf__ttl">${u.esc(titulo)}</div>
+      <div class="nt-inf__sub">Unidad de Buenas Prácticas Clínicas – UBPC · Hospital de Urgencia Asistencia Pública</div>
+      <div class="nt-inf__meta">${perTxt} · Emisión ${u.fechaCL(new Date())}${resolucion ? " · Resolución " + u.esc(resolucion) : ""}</div></div>`;
+  }
+  function cierreNT(obsKey, ph) {
+    const u = ui(); const obs = S().getConfig(obsKey, "");
+    const responsable = S().getConfig("nt234.responsable", "") || (U.auth.current() ? U.auth.current().nombre : "________________________");
+    return `<div class="nt-inf__cierre"><div class="nt-inf__obs">
+        <div class="nt-inf__obs-t">Análisis y observaciones <span class="no-print" style="font-weight:400;color:#8a94a6;font-size:.78rem">(escribe directamente aquí)</span></div>
+        <div class="nt-inf__obs-box" id="nt-obs" data-obs-key="${u.esc(obsKey)}" contenteditable="true" data-ph="${u.esc(ph)}">${obs ? u.esc(obs).replace(/\n/g, "<br>") : ""}</div></div>
+      <div class="nt-inf__firmas">
+        <div class="nt-inf__firma"><div class="nt-inf__line"></div><div class="nt-inf__name">${u.esc(responsable)}</div><div class="nt-inf__role">Coordinador/a UBPC<br>Responsable de la estrategia NT 234</div></div>
+        <div class="nt-inf__firma"><div class="nt-inf__line"></div><div class="nt-inf__name">Subdirección de Gestión del Cuidado</div><div class="nt-inf__role">Firma y timbre</div></div>
+      </div></div>`;
+  }
+  const secH = (t, per) => `<div class="nt-inf__epi-h"><span class="nt-inf__epi-t">${t}</span>${per ? `<span class="nt-inf__epi-per">${per}</span>` : ""}</div>`;
+
+  function informeTrimestralInner(k) {
+    const u = ui(); const meta = meta234();
+    const kp = trimPrev(k); const mA = mesesDeTrim(k), mP = mesesDeTrim(kp);
+    const A = cumplRango(mA), P = cumplRango(mP);
+    const eA = epiRango(mA), eP = epiRango(mP);
+    if (!A.n && !eA.n) return null;
+    const enMeta = A.unidades.filter(x => A.uni[x].prom != null && A.uni[x].prom >= meta).length;
+    const kpis = `<div class="nt-inf__kpis">
+        <div class="nt-inf__kpi ${A.prom == null ? "" : A.prom >= meta ? "is-ok" : "is-danger"}"><span class="nt-inf__k-lab">Global NT 234 · ${trimCorto(k)}</span><span class="nt-inf__k-val">${fp(A.prom)}</span><span class="nt-inf__k-sub">promedio del trimestre · meta ${meta}%</span></div>
+        <div class="nt-inf__kpi"><span class="nt-inf__k-lab">Trimestre anterior · ${trimCorto(kp)}</span><span class="nt-inf__k-val">${fp(P.prom)}</span><span class="nt-inf__k-sub">${P.n ? "promedio del trimestre" : "sin registros"}</span></div>
+        <div class="nt-inf__kpi"><span class="nt-inf__k-lab">Variación</span><span class="nt-inf__k-val" style="font-size:1.05rem">${varPts(A.prom, P.prom)}</span><span class="nt-inf__k-sub">respecto del trimestre anterior</span></div>
+        <div class="nt-inf__kpi ${A.unidades.length && enMeta === A.unidades.length ? "is-ok" : "is-warn"}"><span class="nt-inf__k-lab">Unidades en meta</span><span class="nt-inf__k-val">${enMeta}/${A.unidades.length}</span><span class="nt-inf__k-sub">promedio ≥ ${meta}%</span></div></div>`;
+    const unidades = [...new Set(A.unidades.concat(P.unidades))].sort();
+    const filas = unidades.map(x => { const a = A.uni[x] || { mes: {} }, p = P.uni[x] || {};
+      return `<tr><td class="l"><strong>${u.esc(x)}</strong></td>${mA.map(m => `<td>${fp(a.mes[m])}</td>`).join("")}
+        <td class="glo"><strong>${fp(a.prom)}</strong></td><td>${fp(p.prom)}</td><td class="nw">${varPts(a.prom, p.prom)}</td><td class="nw">${estChip(a.prom)}</td></tr>`; }).join("");
+    const tabla = A.n || P.n ? `${secH("Cumplimiento por unidad", u.esc(trimCorto(k)) + " vs " + u.esc(trimCorto(kp)))}
+      <table class="nt-inf__tbl"><colgroup><col style="width:19%"><col><col><col><col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:15%"></colgroup>
+        <thead><tr><th class="l">Unidad</th>${mA.map(m => `<th>${MES3[Number(m.slice(5)) - 1]}</th>`).join("")}<th class="glo">Prom.<small>${trimCorto(k)}</small></th><th>Prom.<small>${trimCorto(kp)}</small></th><th>Variación</th><th>Estado</th></tr></thead>
+        <tbody>${filas}<tr><td class="l"><strong>Institucional</strong></td>${mA.map(m => `<td><strong>${fp(A.mesInst[m])}</strong></td>`).join("")}<td class="glo"><strong>${fp(A.prom)}</strong></td><td><strong>${fp(P.prom)}</strong></td><td class="nw">${varPts(A.prom, P.prom)}</td><td class="nw">${estChip(A.prom)}</td></tr></tbody></table>
+      <p class="nt-inf__nota">Indicador Global NT 234 = cumplimiento de las 2 medidas de prevención ejecutadas. Promedio del trimestre = promedio de los meses registrados.${A.a8 != null ? ` Auditoría local de 8 medidas (complementaria) en el trimestre: <strong>${fp(A.a8)}</strong>.` : ""}</p>` : `<p class="nt-inf__meta">Sin cumplimiento por unidad registrado en el trimestre.</p>`;
+    let epi = "";
+    if (eA.n || eP.n) {
+      const fila = (l, a, b, menor) => `<tr><td class="l"><strong>${l}</strong></td><td>${fp(b)}</td><td><strong>${fp(a)}</strong></td><td class="nw">${varPts(a, b, menor)}</td></tr>`;
+      const unis = [...new Set(eA.unidades.concat(eP.unidades))];
+      const fu = unis.map(x => { const a = epiRango(mA, x), b = epiRango(mP, x); return `<tr><td class="l"><strong>${u.esc(x)}</strong></td><td>${a.n ? a.ev : "—"}</td><td>${a.n ? a.intra : "—"}</td><td>${fp(b.inc)}</td><td><strong>${fp(a.inc)}</strong></td><td class="nw">${varPts(a.inc, b.inc, true)}</td></tr>`; }).join("");
+      epi = `<div class="nt-inf__blk">${secH("Epidemiología de LPP", u.esc(trimCorto(k)) + " vs " + u.esc(trimCorto(kp)))}
+        <table class="nt-inf__tbl"><colgroup><col style="width:40%"><col><col><col></colgroup><thead><tr><th class="l">Indicador</th><th>${trimCorto(kp)}</th><th class="glo">${trimCorto(k)}</th><th>Variación</th></tr></thead>
+          <tbody>${fila("Incidencia intrahospitalaria", eA.inc, eP.inc, true)}${fila("Prevalencia", eA.prev, eP.prev, true)}${fila("Pacientes libres de LPP intra", eA.libres, eP.libres, false)}</tbody></table>
+        ${fu ? `<table class="nt-inf__tbl"><colgroup><col style="width:26%"><col><col><col><col><col></colgroup><thead><tr><th class="l">Unidad</th><th>Evaluados<small>${trimCorto(k)}</small></th><th>LPP intra<small>${trimCorto(k)}</small></th><th>Incidencia<small>${trimCorto(kp)}</small></th><th class="glo">Incidencia<small>${trimCorto(k)}</small></th><th>Variación</th></tr></thead><tbody>${fu}</tbody></table>` : ""}
+        <p class="nt-inf__nota">Se suman los conteos de los meses del trimestre. En incidencia y prevalencia, bajar es mejorar (▼ en verde).</p></div>`;
+    }
+    return `<div class="nt-inf">${cabeceraNT("Informe Comparativo Trimestral · Norma Técnica 234", `<strong>${u.esc(trimLabel(k))}</strong> comparado con ${u.esc(trimLabel(kp))}`)}
+      ${kpis}${tabla}${epi}${cierreNT("nt234.obs.trim." + k, "Análisis del trimestre: logros, unidades que requieren intervención y acciones comprometidas…")}</div>`;
+  }
+
+  function informeAnualInner(y) {
+    const u = ui(); const meta = meta234(); y = String(y);
+    const mA = mesesDeAnio(y), mP = mesesDeAnio(String(Number(y) - 1));
+    const A = cumplRango(mA), P = cumplRango(mP);
+    const eA = epiRango(mA), eP = epiRango(mP);
+    if (!A.n && !eA.n) return null;
+    const qs = [1, 2, 3, 4].map(q => y + "-T" + q);
+    const Q = qs.map(q => cumplRango(mesesDeTrim(q)));
+    const mesesReg = mA.filter(m => A.mesInst[m] != null).length;
+    const mesesMeta = mA.filter(m => A.mesInst[m] != null && A.mesInst[m] >= meta).length;
+    const enMeta = A.unidades.filter(x => A.uni[x].prom != null && A.uni[x].prom >= meta).length;
+    const kpis = `<div class="nt-inf__kpis">
+        <div class="nt-inf__kpi ${A.prom == null ? "" : A.prom >= meta ? "is-ok" : "is-danger"}"><span class="nt-inf__k-lab">Global NT 234 · ${y}</span><span class="nt-inf__k-val">${fp(A.prom)}</span><span class="nt-inf__k-sub">promedio anual · meta ${meta}%</span></div>
+        <div class="nt-inf__kpi"><span class="nt-inf__k-lab">Año anterior · ${Number(y) - 1}</span><span class="nt-inf__k-val">${P.n ? fp(P.prom) : "—"}</span><span class="nt-inf__k-sub">${P.n ? varPts(A.prom, P.prom) : "sin registros"}</span></div>
+        <div class="nt-inf__kpi ${mesesReg && mesesMeta === mesesReg ? "is-ok" : "is-warn"}"><span class="nt-inf__k-lab">Meses en meta</span><span class="nt-inf__k-val">${mesesMeta}/${mesesReg}</span><span class="nt-inf__k-sub">de los meses con registro</span></div>
+        <div class="nt-inf__kpi ${A.unidades.length && enMeta === A.unidades.length ? "is-ok" : "is-warn"}"><span class="nt-inf__k-lab">Unidades en meta</span><span class="nt-inf__k-val">${enMeta}/${A.unidades.length}</span><span class="nt-inf__k-sub">promedio anual ≥ ${meta}%</span></div></div>`;
+    const graf = A.n ? `${secH("Evolución mensual del cumplimiento institucional", y)}${graficoAnual(A.mesInst, mA, meta)}` : "";
+    const filas = A.unidades.map(x => { const a = A.uni[x]; const reg = Object.keys(a.mes).length, ok = Object.values(a.mes).filter(v => v >= meta).length;
+      return `<tr><td class="l"><strong>${u.esc(x)}</strong></td>${Q.map(q => `<td>${fp((q.uni[x] || {}).prom)}</td>`).join("")}<td class="glo"><strong>${fp(a.prom)}</strong></td><td>${ok}/${reg}</td><td class="nw">${estChip(a.prom)}</td></tr>`; }).join("");
+    const tabla = A.n ? `${secH("Cumplimiento anual por unidad", y)}
+      <table class="nt-inf__tbl"><colgroup><col style="width:21%"><col><col><col><col><col style="width:12%"><col style="width:10%"><col style="width:16%"></colgroup>
+        <thead><tr><th class="l">Unidad</th>${qs.map(q => `<th>${trimCorto(q).split(" ")[0]}<small>${TRIM_MES[q.slice(-1) - 1]}</small></th>`).join("")}<th class="glo">Anual</th><th>Meses en meta</th><th>Estado anual</th></tr></thead>
+        <tbody>${filas}<tr><td class="l"><strong>Institucional</strong></td>${Q.map(q => `<td><strong>${fp(q.prom)}</strong></td>`).join("")}<td class="glo"><strong>${fp(A.prom)}</strong></td><td><strong>${mesesMeta}/${mesesReg}</strong></td><td class="nw">${estChip(A.prom)}</td></tr></tbody></table>
+      <p class="nt-inf__nota">Promedios de los meses registrados en cada trimestre y en el año.${A.a8 != null ? ` Auditoría local de 8 medidas (complementaria), promedio anual: <strong>${fp(A.a8)}</strong>.` : ""}</p>` : "";
+    let epi = "";
+    if (eA.n) {
+      const EQ = qs.map(q => epiRango(mesesDeTrim(q)));
+      const fila = (l, key) => `<tr><td class="l"><strong>${l}</strong></td>${EQ.map(e => `<td>${e.n ? fp(e[key]) : "—"}</td>`).join("")}<td class="glo"><strong>${fp(eA[key])}</strong></td>${eP.n ? `<td>${fp(eP[key])}</td>` : ""}</tr>`;
+      const fu = eA.unidades.map(x => { const a = epiRango(mA, x); return `<tr><td class="l"><strong>${u.esc(x)}</strong></td><td>${a.ev}</td><td>${a.intra}</td><td><strong>${fp(a.inc)}</strong></td><td>${fp(a.prev)}</td><td>${fp(a.libres)}</td></tr>`; }).join("");
+      epi = `<div class="nt-inf__blk">${secH("Epidemiología de LPP", y)}
+        <table class="nt-inf__tbl"><colgroup><col style="width:30%"><col><col><col><col><col>${eP.n ? "<col>" : ""}</colgroup><thead><tr><th class="l">Indicador</th>${qs.map(q => `<th>${trimCorto(q).split(" ")[0]}</th>`).join("")}<th class="glo">Año ${y}</th>${eP.n ? `<th>Año ${Number(y) - 1}</th>` : ""}</tr></thead>
+          <tbody>${fila("Incidencia intrahospitalaria", "inc")}${fila("Prevalencia", "prev")}${fila("Pacientes libres de LPP intra", "libres")}</tbody></table>
+        <table class="nt-inf__tbl"><colgroup><col style="width:28%"><col><col><col><col><col></colgroup><thead><tr><th class="l">Unidad</th><th>Evaluados</th><th>LPP intrahosp.</th><th class="glo">Incidencia</th><th>Prevalencia</th><th>% libres</th></tr></thead><tbody>${fu}</tbody></table>
+        <p class="nt-inf__nota">Se suman los conteos mensuales del período (un mismo paciente puede contarse en meses distintos).</p></div>`;
+    }
+    return `<div class="nt-inf">${cabeceraNT("Informe Anual de Cumplimiento · Norma Técnica 234", `Año <strong>${u.esc(y)}</strong>`)}
+      ${kpis}${graf}${tabla}${epi}${cierreNT("nt234.obs.anual." + y, "Balance del año: cumplimiento logrado, unidades críticas, resultados de LPP y desafíos para el próximo año…")}</div>`;
+  }
+
+  U.ntInforme = { trimestral: informeTrimestralInner, anual: informeAnualInner, opciones: opcionesPeriodoNT, trimLabel, inner: informeInner, periodos: periodosInforme, editDatos: editDatos234, css: NT_INF_CSS, periodoLabel: p => periodoNT(p) };
   U.ntUtil = { globalNT, estadoNT, periodosNT, institNT, NT_IND, meta234, auditoria8NT, epiMes, epiAnalisis, epiMeta, EPI_IND, epiAnalisisHTML, epiMetasForm };
 })();
