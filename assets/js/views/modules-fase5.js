@@ -10,8 +10,7 @@
   const M6_TABS = [
     { key: "seguimiento", label: "Seguimiento NT 234" },
     { key: "epi", label: "Epidemiología LPP" },
-    { key: "alertas", label: "Alertas y Plan de Mejora · NT 234" },
-    { key: "informe", label: "📄 Informe A4 → Reportes" }
+    { key: "alertas", label: "Alertas y Plan de Mejora · NT 234" }
   ];
   // Indicadores de la NT 234. SON INDEPENDIENTES: cada uno tiene su propio
   // numerador y denominador y NO se suman ni promedian entre sí.
