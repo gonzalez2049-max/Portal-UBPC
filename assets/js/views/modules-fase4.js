@@ -205,57 +205,70 @@
     const maxEst = Math.max.apply(0, estItems.map(i => i.value)) || 1;
 
     const dBadge = delta == null ? "" : `<span class="badge badge--${delta > 0 ? "ok" : delta < 0 ? "danger" : "neutral"}">${delta > 0 ? "▲ +" + delta : delta < 0 ? "▼ " + delta : "→ 0"} vs período anterior</span>`;
-    const menor = estItems[estItems.length - 1];
+    const estReales = estItems.filter(i => !/^sin estamento$/i.test(i.label));
+    const menor = estReales[estReales.length - 1];
     const lectura = multi
       ? (delta > 0 ? `La capacitación <strong>creció ${delta} personas</strong> respecto al período anterior.`
         : delta < 0 ? `La capacitación <strong>bajó ${Math.abs(delta)} personas</strong> respecto al período anterior; conviene reactivar actividades.`
         : `La capacitación se mantuvo estable respecto al período anterior.`)
       : `Registra actividades en más períodos para ver la evolución.`;
-    const accion = estItems.length > 1 ? `El estamento con menor cobertura es <strong>${u.esc(menor.label)}</strong> (${menor.value}). Priorizar actividades dirigidas a ese grupo.` : `Diversifica los estamentos para ampliar el alcance.`;
+    const accion = estReales.length > 1 ? `El estamento con menor cobertura es <strong>${u.esc(menor.label)}</strong> (${menor.value}). Priorizar actividades dirigidas a ese grupo.` : `Diversifica los estamentos para ampliar el alcance.`;
     // Techo "bonito" para el eje del gráfico de personas por período (conteo, no %)
     const niceCeil = m => { m = Math.max(m, 1); const pw = Math.pow(10, Math.floor(Math.log10(m))); const r = m / pw; const s = r <= 1 ? 1 : r <= 1.5 ? 1.5 : r <= 2 ? 2 : r <= 3 ? 3 : r <= 4 ? 4 : r <= 5 ? 5 : r <= 6 ? 6 : r <= 8 ? 8 : 10; return Math.round(s * pw); };
     const capMax = niceCeil(Math.max.apply(0, (conEnt ? serieC.concat(serieE) : serie).concat([1])));
     const minEnt = ents.reduce((n, e) => n + (Number(e.minutos) || 0), 0);
     const durTxt = m => m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min";
 
+    // Por tipo de actividad (cursos + entrenamientos)
+    const porTipo = {};
+    acts.forEach(a => { const t = a.tipo || "Sin tipo"; porTipo[t] = (porTipo[t] || 0) + 1; });
+    ents.forEach(e => { const t = e.tipo || "Sin tipo"; porTipo[t] = (porTipo[t] || 0) + 1; });
+    const tipoItems = Object.keys(porTipo).map(k => ({ label: k, value: porTipo[k] })).sort((x, y) => y.value - x.value);
+    const nAct = acts.length + ents.length;
+    // Comparación por programa (siempre sobre el total)
+    const todas = S().all("actividades"), esNTp = a => a.programa === "NT 234";
+    const progs = [{ l: "RNAO / BPSO", c: "#0d6ea8", arr: todas.filter(a => !esNTp(a)), ent: S().all("entrenamientoBPSO").filter(e => e.estado !== "Suspendida") },
+      { l: "NT 234", c: "#0f8f83", arr: todas.filter(esNTp), ent: [] }]
+      .map(x => ({ l: x.l, c: x.c, n: x.arr.length + x.ent.length, p: x.arr.reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0) + x.ent.reduce((n, e) => n + entPart(e), 0) }));
+    const maxProg = Math.max.apply(0, progs.map(x => x.p).concat([1]));
+    const PAL = ["#0f8f83", "#176ac0", "#7a5cd0", "#e0912f", "#d1457a", "#2a9d5c", "#8a6d3b"];
+    const fmt = n => Number(n).toLocaleString("es-CL");
+    const hbar = (items, total, colorFn, suf) => items.length ? items.map((i, k) => {
+      const pc = total > 0 ? Math.round(i.value / total * 100) : 0;
+      return `<div class="capx-row"><span class="capx-row__l" title="${u.esc(i.label)}">${u.esc(i.label)}</span>
+        <span class="capx-row__t"><span style="width:${Math.max(3, Math.round(i.value / (items[0].value || 1) * 100))}%;background:${colorFn(k)}"></span></span>
+        <span class="capx-row__v"><b>${fmt(i.value)}</b>${suf ? " " + suf : ""} <small>${pc}%</small></span></div>`; }).join("")
+      : `<p class="muted" style="font-size:12px;margin:.3rem 0">Sin datos.</p>`;
+    // Barras por semestre (apiladas: cursos + entrenamientos)
+    const perLab = p => { const m = String(p).match(/^(\d{4})-S([12])$/); return m ? (m[2] === "1" ? "1er sem." : "2° sem.") + " " + m[1] : p; };
+    const maxSer = Math.max.apply(0, serie.concat([1]));
+    const barras = periodos.length ? `<div class="capx-cols">${periodos.map((pr, i) => {
+        const hC = Math.round(serieC[i] / maxSer * 100), hE = Math.round(serieE[i] / maxSer * 100);
+        return `<div class="capx-col"><b class="capx-col__v">${fmt(serie[i])}</b>
+          <div class="capx-col__bar">${conEnt && serieE[i] ? `<span style="height:${hE}%;background:#e0912f" title="Entrenamientos: ${serieE[i]}"></span>` : ""}<span style="height:${hC}%;background:var(--verde)" title="Cursos: ${serieC[i]}"></span></div>
+          <span class="capx-col__l">${u.esc(perLab(pr))}</span></div>`; }).join("")}</div>
+        ${conEnt ? `<div class="capx-ley"><span><i style="background:var(--verde)"></i>Cursos</span><span><i style="background:#e0912f"></i>Entrenamientos</span></div>` : ""}`
+      : `<p class="muted" style="font-size:12px">Sin fechas registradas.</p>`;
+
     el.innerHTML = `
-      <div class="grid grid--kpi" style="margin-bottom:1rem">
-        ${conEnt ? kpiMini("Actividades", acts.length + ents.length, acts.length + " curso(s) · " + ents.length + " entrenamiento(s)", "info", "🎓") : kpiMini("Actividades", acts.length, "Registradas", "info", "🎓")}
-        ${conEnt ? kpiMini("Personas alcanzadas", totalCap, capCursos + " en cursos · " + (totalCap - capCursos) + " en entrenamientos", "ok", "👥") : kpiMini("Personas capacitadas", totalCap, "Total acumulado", "ok", "👥")}
+      <div class="grid grid--kpi capx-kpis">
+        ${conEnt ? kpiMini("Actividades", nAct, acts.length + " curso(s) · " + ents.length + " entrenamiento(s)", "info", "🎓") : kpiMini("Actividades", acts.length, "Cursos registrados", "info", "🎓")}
+        ${conEnt ? kpiMini("Personas alcanzadas", fmt(totalCap), fmt(capCursos) + " en cursos · " + fmt(totalCap - capCursos) + " en entrenamientos", "ok", "👥") : kpiMini("Personas capacitadas", fmt(totalCap), "Total acumulado", "ok", "👥")}
         ${kpiMini("Cobertura global", cob == null ? "—" : cob + "%", "Capacitados / población objetivo", cob == null ? "neutral" : cob >= 80 ? "ok" : "warn", "🎯")}
         ${conEnt ? kpiMini("Tiempo de entrenamiento", minEnt ? durTxt(minEnt) : "—", "En puesto de trabajo", "info", "⏱️") : kpiMini("Estamentos alcanzados", estItems.length, "Grupos con capacitación", "info", "🩺")}
       </div>
-      <div class="grid grid--2" style="margin-bottom:1.1rem">
-        <div class="card"><div class="section__head" style="margin-bottom:.4rem">
-          <h3 class="card__title" style="margin:0">📈 Personas capacitadas por período</h3>${dBadge}</div>
-          <div style="padding:.2rem 0 .1rem">${U.charts.lineChart({ labels: periodos, series: conEnt ? [{ name: "En cursos", color: "var(--verde)", values: serieC }, { name: "En entrenamientos", color: "#e0912f", values: serieE }] : [{ name: "Personas capacitadas", color: "var(--verde)", values: serie }], maxY: capMax, valueSuffix: "" })}</div>
-          <div class="nt-lectura"><span class="nt-lectura__ico">🧭</span>
-            <div><div style="margin-bottom:.15rem">${lectura}</div><div style="color:var(--text-2)"><strong>Decisión sugerida:</strong> ${accion}</div></div></div>
-        </div>
-        <div class="card"><h3 class="card__title">Capacitados por estamento</h3>
-          <p class="card__hint" style="margin:.1rem 0 .5rem">Distribución del alcance para equilibrar la cobertura.</p>
-          <div class="bars">${estItems.map(i => `<div style="margin-bottom:.55rem">
-            <div class="flex" style="justify-content:space-between;font-size:13px;font-weight:600"><span>${u.esc(i.label)}</span><span>${i.value}</span></div>
-            <div style="background:var(--chart-track,#e9eff7);border-radius:6px;height:12px;overflow:hidden">
-              <div style="width:${Math.round(i.value / maxEst * 100)}%;height:100%;background:var(--celeste);border-radius:6px"></div></div></div>`).join("")}</div>
-        </div>
+      <div class="capx-grid">
+        <div class="card capx-card"><div class="capx-h"><h3 class="card__title">📈 Personas por semestre</h3>${dBadge}</div>${barras}</div>
+        <div class="card capx-card"><div class="capx-h"><h3 class="card__title">🩺 Por estamento</h3><span class="muted">${fmt(totalCap)} personas</span></div>
+          ${hbar(estItems, totalCap, () => "var(--celeste, #1e9fe0)")}</div>
+        <div class="card capx-card"><div class="capx-h"><h3 class="card__title">🧩 Por tipo de actividad</h3><span class="muted">${nAct} actividad(es)</span></div>
+          ${hbar(tipoItems, nAct, k => PAL[k % PAL.length])}</div>
       </div>
-      ${(() => {
-        const esNT = a => a.programa === "NT 234";
-        const todas = S().all("actividades");  // comparación siempre sobre el total, no el filtro de la pestaña
-        const prog = [{ label: "RNAO / BPSO", c: "#0d6ea8", arr: todas.filter(a => !esNT(a)) },
-          { label: "Norma Técnica 234", c: "#0f8f83", arr: todas.filter(esNT) }]
-          .map(x => ({ label: x.label, c: x.c, n: x.arr.length, cap: x.arr.reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0) }));
-        const maxP = Math.max.apply(0, prog.map(p => p.cap).concat([1]));
-        return `<div class="card" style="margin-bottom:1.1rem">
-          <h3 class="card__title">Capacitación por programa</h3>
-          <p class="card__hint" style="margin:.1rem 0 .55rem">Cursos y personas capacitadas en RNAO/BPSO vs Norma Técnica 234 (dónde reforzar la formación).</p>
-          <div class="bars">${prog.map(pr => `<div style="margin-bottom:.6rem">
-            <div class="flex" style="justify-content:space-between;font-size:13px;font-weight:600"><span><span class="bars__dot" style="background:${pr.c}"></span>${u.esc(pr.label)}</span><span><b>${pr.cap}</b> personas · ${pr.n} curso(s)</span></div>
-            <div style="background:var(--chart-track,#e9eff7);border-radius:6px;height:14px;overflow:hidden">
-              <div style="width:${Math.round(pr.cap / maxP * 100)}%;height:100%;background:${pr.c};border-radius:6px"></div></div></div>`).join("")}</div>
-        </div>`;
-      })()}`;
+      <div class="capx-foot">
+        <div class="capx-lec"><span>🧭</span><div>${lectura} <strong>Decisión sugerida:</strong> ${accion}</div></div>
+        <div class="capx-prog">${progs.map(x => `<div class="capx-prog__i" title="${x.n} actividad(es)"><span class="capx-prog__l"><i style="background:${x.c}"></i>${u.esc(x.l)}</span>
+          <span class="capx-row__t"><span style="width:${Math.max(3, Math.round(x.p / maxProg * 100))}%;background:${x.c}"></span></span><b>${fmt(x.p)}</b><small>${x.n} act.</small></div>`).join("")}</div>
+      </div>`;
   }
 
   /* ---------- Capacitación y entrenamiento BPSO (una sola pestaña) ----------
@@ -375,7 +388,7 @@
     const esNT = programa === "NT 234";
     return {
       afterChange: draw,
-      dash: { date: "fecha", dateLabel: "fecha de la actividad", estado: "estado", tipo: "tipo", tipoLabel: "tipo de actividad", unidad: "unidadResp", charts: ["avance", "tipo", "unidad"], avanceTitle: "Cumplimiento de actividades programadas", finLab: "realizadas", labels: { fin: "Completadas", curso: "En curso", pend: "Pendientes" }, intro: "Cumplimiento de lo programado y distribución (la evolución de personas capacitadas está arriba)." },
+      dash: { hidden: true, date: "fecha", dateLabel: "fecha de la actividad", estado: "estado", tipo: "tipo", tipoLabel: "tipo de actividad", unidad: "unidadResp", charts: ["avance", "tipo", "unidad"], avanceTitle: "Cumplimiento de actividades programadas", finLab: "realizadas", labels: { fin: "Completadas", curso: "En curso", pend: "Pendientes" }, intro: "Cumplimiento de lo programado y distribución (la evolución de personas capacitadas está arriba)." },
       collection: "actividades", title: "Actividad " + programa, icon: "🎓", withCode: true,
       filter: pred,
       hint: "Actividades de capacitación " + programa + " con estamento, personas capacitadas y cobertura. Código UBPC-CAP-AAAA-000.",

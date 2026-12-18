@@ -325,7 +325,7 @@
           ${canEdit ? `<button class="btn btn--primary btn--sm" data-new>+ ${u.esc(cfg.newLabel || "Nuevo registro")}</button>` : ""}
         </div>
       </div>`;
-      container.innerHTML = (D && base.length ? secHead("📊", D.title || "Evolución y seguimiento", D.intro || "Se actualiza automáticamente con los registros y los filtros del listado.") + `<div id="res-dash"></div>`
+      container.innerHTML = (D && !D.hidden && base.length ? secHead("📊", D.title || "Evolución y seguimiento", D.intro || "Se actualiza automáticamente con los registros y los filtros del listado.") + `<div id="res-dash"></div>`
           + secHead("📋", cfg.listTitle || "Listado de registros", "") : "")
         + toolbar + tools + `<div class="res-body" id="res-body"></div>`;
       bindToolbar();
