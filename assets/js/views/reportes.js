@@ -1089,17 +1089,17 @@
     if (!document.getElementById("nt-inf-style")) { const st = document.createElement("style"); st.id = "nt-inf-style"; st.textContent = N.css; document.head.appendChild(st); }
     const op = N.opciones();
     const cfg = S().getConfig("reporte.nt234a4.sel", {}) || {};
-    const tipo = cfg.tipo === "anual" ? "anual" : "trim";
-    const lista = op[tipo];
+    const tipo = cfg.tipo === "anual" ? "anual" : cfg.tipo === "mes" ? "mes" : "trim";
+    const lista = tipo === "mes" ? N.periodos().filter(p => /^\d{4}-\d{2}/.test(p)) : op[tipo];
     const clave = lista.indexOf(cfg[tipo]) >= 0 ? cfg[tipo] : (lista[lista.length - 1] || "");
-    const lab = k => tipo === "anual" ? "Año " + k : N.trimLabel(k);
-    const inner = clave ? (tipo === "anual" ? N.anual(clave) : N.trimestral(clave)) : null;
+    const lab = k => tipo === "anual" ? "Año " + k : tipo === "mes" ? N.periodoLabel(k).replace(/^./, c => c.toUpperCase()) : N.trimLabel(k);
+    const inner = clave ? (tipo === "anual" ? N.anual(clave) : tipo === "mes" ? N.inner(clave) : N.trimestral(clave)) : null;
     const barra = `<div class="rcg-sel no-print" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem">
-        <label>Informe: <select class="input input--sm" data-nta-tipo style="max-width:230px"><option value="trim"${tipo === "trim" ? " selected" : ""}>Comparativo trimestral</option><option value="anual"${tipo === "anual" ? " selected" : ""}>Anual de cumplimiento</option></select></label>
-        ${lista.length ? `<label>${tipo === "anual" ? "Año" : "Trimestre"}: <select class="input input--sm" data-nta-per style="max-width:260px">${lista.slice().reverse().map(k => `<option value="${esc(k)}"${k === clave ? " selected" : ""}>${esc(lab(k))}</option>`).join("")}</select></label>` : ""}
+        <label>Informe: <select class="input input--sm" data-nta-tipo style="max-width:230px"><option value="mes"${tipo === "mes" ? " selected" : ""}>Mensual</option><option value="trim"${tipo === "trim" ? " selected" : ""}>Comparativo trimestral</option><option value="anual"${tipo === "anual" ? " selected" : ""}>Anual de cumplimiento</option></select></label>
+        ${lista.length ? `<label>${tipo === "anual" ? "Año" : tipo === "mes" ? "Mes" : "Trimestre"}: <select class="input input--sm" data-nta-per style="max-width:260px">${lista.slice().reverse().map(k => `<option value="${esc(k)}"${k === clave ? " selected" : ""}>${esc(lab(k))}</option>`).join("")}</select></label>` : ""}
         <button class="btn btn--ghost btn--sm" data-nta-datos>✏️ Responsable, resolución y meta</button></div>`;
     return {
-      titulo: tipo === "anual" ? "Informe anual de cumplimiento NT 234" : "Informe comparativo trimestral NT 234", periodo: clave ? lab(clave) : "", raw: true,
+      titulo: tipo === "anual" ? "Informe anual de cumplimiento NT 234" : tipo === "mes" ? "Informe mensual NT 234" : "Informe comparativo trimestral NT 234", periodo: clave ? lab(clave) : "", raw: true,
       body: barra + (inner ? `<div class="informe-a4">${inner}</div>` : ui().empty("Sin datos para el informe.", "Registra el cumplimiento por unidad o la epidemiología de LPP primero.", "🖨️")),
       bind: box => {
         const guardar = ch => { const c = Object.assign({}, S().getConfig("reporte.nt234a4.sel", {}) || {}, ch); S().setConfig("reporte.nt234a4.sel", c); renderReport("nt234a4", { keepScroll: true }); };
@@ -1286,7 +1286,7 @@
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
     { key: "champion", title: "Estado Red Champion HUAP", icon: "⭐", desc: "Champions por unidad, participación, transferencia a los equipos y quiénes requieren seguimiento.", build: repChampion },
     { key: "nt234", title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
-    { key: "nt234a4", title: "Informe institucional NT 234 (A4)", icon: "🏛️", desc: "Comparativo trimestral y anual de cumplimiento, con epidemiología de LPP, análisis y firmas.", build: repNT234A4 },
+    { key: "nt234a4", title: "Informe institucional NT 234 (A4)", icon: "🏛️", desc: "Mensual, comparativo trimestral y anual de cumplimiento, con epidemiología de LPP, análisis y firmas.", build: repNT234A4 },
     { key: "lpp", title: "Vigilancia epidemiológica de LPP", icon: "🩹", desc: "Incidencia, tendencia mensual, unidades, categorías, dispositivos, planes de mejora y conclusiones.", build: repLPP },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
     { key: "indicadores", title: "Indicadores UBPC", icon: "📏", desc: "Semáforo, cumplimiento, tendencias y alertas por indicador.", build: () => {
