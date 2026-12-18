@@ -250,28 +250,44 @@
   function printSection() { window.print(); }
   // Imprime SOLO un dashboard (el elemento dado), ordenado en A4 horizontal,
   // con encabezado institucional y fecha. No toca la página: trabaja sobre una copia.
-  function printDash(el, title) {
-    if (!el) return;
+  function buildPrintDash(el, title) {
     const old = document.getElementById("print-dash-root"); if (old) old.remove();
+    const oldSt = document.getElementById("print-dash-page"); if (oldSt) oldSt.remove();
     const root = document.createElement("div"); root.id = "print-dash-root";
     const copy = el.cloneNode(true);
     copy.querySelectorAll(".no-print,button,.btn,[data-print-hide],.tabs,input[type=file]").forEach(n => n.remove());
     copy.querySelectorAll("select").forEach(sl => { const sp = document.createElement("span"); sp.className = "pd-sel"; sp.textContent = sl.options[sl.selectedIndex] ? sl.options[sl.selectedIndex].text : ""; sl.replaceWith(sp); });
     copy.querySelectorAll("input").forEach(i => { const sp = document.createElement("span"); sp.className = "pd-sel"; sp.textContent = i.value; i.replaceWith(sp); });
     copy.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
-    const hoy = new Date();
+    copy.querySelectorAll("table").forEach(t => { const ths = [...t.querySelectorAll("thead th")]; const ix = ths.findIndex(th => /^acci[oó]n(es)?$/i.test(th.textContent.trim()));
+      if (ix >= 0) t.querySelectorAll("tr").forEach(tr => { const c = tr.children[ix]; if (c) c.remove(); }); });
     root.innerHTML = `<div class="pd-head"><img src="assets/img/huap-logo.png" alt="HUAP"><div><div class="pd-ttl">${esc(title || "Dashboard")}</div>
       <div class="pd-sub">Unidad de Buenas Prácticas Clínicas – UBPC · Hospital de Urgencia Asistencia Pública</div></div>
-      <div class="pd-date">Emitido ${esc(fechaCL(hoy))}</div></div>`;
+      <div class="pd-date">Emitido ${esc(fechaCL(new Date()))}</div></div>`;
     root.appendChild(copy);
     document.body.appendChild(root);
     const st = document.createElement("style"); st.id = "print-dash-page"; st.textContent = "@page{size:A4 landscape;margin:0}"; document.head.appendChild(st);
     document.body.classList.add("print-dash");
-    let done = false;
-    const limpiar = () => { if (done) return; done = true; document.body.classList.remove("print-dash"); root.remove(); st.remove(); window.removeEventListener("afterprint", limpiar); };
-    window.addEventListener("afterprint", limpiar);
-    setTimeout(() => { try { window.print(); } finally { setTimeout(limpiar, 800); } }, 60);
   }
+  function cleanPrintDash() {
+    document.body.classList.remove("print-dash");
+    ["print-dash-root", "print-dash-page"].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); });
+  }
+  // Imprime SOLO un dashboard (el elemento dado), ordenado en A4 horizontal,
+  // con encabezado institucional y fecha. Trabaja sobre una copia de la vista.
+  function printDash(el, title) {
+    if (!el) return;
+    buildPrintDash(el, title);
+    setTimeout(() => { try { window.print(); } catch (e) {} }, 60);
+  }
+  // Si se imprime con Ctrl+P en una pantalla con dashboard, usa el mismo formato.
+  window.addEventListener("beforeprint", () => {
+    if (document.body.classList.contains("print-dash")) return;
+    const b = document.querySelector("[data-print-dash]");
+    const el = b && document.querySelector(b.dataset.printDash);
+    if (el && el.offsetParent !== null) buildPrintDash(el, b.dataset.printTitle);
+  });
+  window.addEventListener("afterprint", () => setTimeout(cleanPrintDash, 50));
   // Barra con el botón «Imprimir esta página» para un dashboard (target = selector).
   function printBar(target, title) {
     return `<div class="pd-bar no-print"><button class="btn btn--ghost btn--sm" data-print-dash="${esc(target)}" data-print-title="${esc(title)}">🖨️ Imprimir esta página</button></div>`;

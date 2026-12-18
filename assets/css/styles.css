@@ -3459,3 +3459,10 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
   .pd-date{margin-left:auto;font-size:10px;color:#40536f}
   .pd-sel{font-weight:700}
 }
+@media print{
+  body.print-dash #print-dash-root{zoom:.8;padding:8mm 10mm 6mm}
+  #print-dash-root .nt-alert,#print-dash-root [class*="card"],#print-dash-root [class*="kpi"],#print-dash-root .grid > *,#print-dash-root section,#print-dash-root .nt-monitor{break-inside:avoid;page-break-inside:avoid}
+  #print-dash-root .nt-alerts{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:8px !important}
+  #print-dash-root .grid{gap:8px}
+  #print-dash-root .nt-ap-sep{break-after:avoid;page-break-after:avoid}
+}
