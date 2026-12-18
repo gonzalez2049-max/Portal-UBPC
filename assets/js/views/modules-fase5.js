@@ -1316,11 +1316,13 @@
     const set = new Set(meses);
     const meds = S().all("nt234").filter(m => set.has(String(m.periodo || "").slice(0, 7)));
     const porU = {};
-    meds.forEach(m => { const g = globalNT(m); const k = m.unidad || "—"; (porU[k] = porU[k] || { mes: {}, a8: [] }); if (g != null) porU[k].mes[String(m.periodo).slice(0, 7)] = g; const a = auditoria8NT(m); if (a != null) porU[k].a8.push(a); });
+    const sinG = {};
+    meds.forEach(m => { const g = globalNT(m); const k = m.unidad || "—"; const pm = String(m.periodo).slice(0, 7); (porU[k] = porU[k] || { mes: {}, a8: [], sinG: {} }); if (g != null) porU[k].mes[pm] = g; else { porU[k].sinG[pm] = true; (sinG[pm] = sinG[pm] || []).push(k); } const a = auditoria8NT(m); if (a != null) porU[k].a8.push(a); });
     const unidades = Object.keys(porU).sort();
-    const uni = {}; unidades.forEach(k => { uni[k] = { prom: avg(Object.values(porU[k].mes)), mes: porU[k].mes, a8: avg(porU[k].a8) }; });
+    const uni = {}; unidades.forEach(k => { uni[k] = { prom: avg(Object.values(porU[k].mes)), mes: porU[k].mes, sinG: porU[k].sinG, a8: avg(porU[k].a8) }; });
     const mesInst = {}; meses.forEach(p => { mesInst[p] = avg(meds.filter(m => String(m.periodo).slice(0, 7) === p).map(globalNT)); });
-    return { n: meds.length, unidades, uni, prom: avg(meds.map(globalNT)), a8: avg(meds.map(auditoria8NT)), mesInst };
+    const regMes = {}; meds.forEach(m => { const pm = String(m.periodo).slice(0, 7); regMes[pm] = (regMes[pm] || 0) + 1; });
+    return { n: meds.length, unidades, uni, prom: avg(meds.map(globalNT)), a8: avg(meds.map(auditoria8NT)), mesInst, sinG, regMes };
   }
   // Epidemiología LPP sumando los conteos de los meses del rango.
   function epiRango(meses, unidad) {
@@ -1385,14 +1387,22 @@
         <div class="nt-inf__kpi"><span class="nt-inf__k-lab">Variación</span><span class="nt-inf__k-val" style="font-size:1.05rem">${varPts(A.prom, P.prom)}</span><span class="nt-inf__k-sub">respecto del trimestre anterior</span></div>
         <div class="nt-inf__kpi ${A.unidades.length && enMeta === A.unidades.length ? "is-ok" : "is-warn"}"><span class="nt-inf__k-lab">Unidades en meta</span><span class="nt-inf__k-val">${enMeta}/${A.unidades.length}</span><span class="nt-inf__k-sub">promedio ≥ ${meta}%</span></div></div>`;
     const unidades = [...new Set(A.unidades.concat(P.unidades))].sort();
+    const mesNom = m => MESES6[Number(m.slice(5)) - 1];
+    const hoyM = new Date().toISOString().slice(0, 7);
+    const avisos = [];
+    mA.forEach(m => {
+      if (A.sinG[m] && A.sinG[m].length) avisos.push(`<strong>${mesNom(m)}</strong>: ${A.sinG[m].length} registro(s) sin el dato <em>“2 medidas de prevención EJECUTADAS”</em> (Indicador Global) — ${A.sinG[m].map(u.esc).join(", ")}.`);
+      else if (!A.regMes[m] && m < hoyM && A.n) avisos.push(`<strong>${mesNom(m)}</strong>: no hay registros guardados con período ${mesNom(m)} ${m.slice(0, 4)} en Seguimiento NT 234.`);
+    });
+    const aviso = avisos.length ? `<div class="no-print" style="text-align:left;max-width:640px;margin:8px auto;padding:8px 11px;border:1px solid #f0dcb4;background:#fbf1de;border-radius:9px;font-size:.8rem;color:#5b4210">⚠️ <strong>Meses sin dato en el informe</strong> (este aviso no se imprime):<ul style="margin:4px 0 4px 18px;padding:0">${avisos.map(x => `<li>${x}</li>`).join("")}</ul>Regístralos o complétalos (botón Editar) en <a href="#/coord/m1?tab=nt234&sub=seguimiento">Seguimiento NT 234</a> y el informe se actualiza solo.</div>` : "";
     const filas = unidades.map(x => { const a = A.uni[x] || { mes: {} }, p = P.uni[x] || {};
-      return `<tr><td class="l"><strong>${u.esc(x)}</strong></td>${mA.map(m => `<td>${fp(a.mes[m])}</td>`).join("")}
+      return `<tr><td class="l"><strong>${u.esc(x)}</strong></td>${mA.map(m => `<td>${a.mes[m] == null && a.sinG && a.sinG[m] ? `<span title="Registro sin dato de 2 medidas ejecutadas" style="color:#c62f3b">s/d*</span>` : fp(a.mes[m])}</td>`).join("")}
         <td class="glo"><strong>${fp(a.prom)}</strong></td><td>${fp(p.prom)}</td><td class="nw">${varPts(a.prom, p.prom)}</td><td class="nw">${estChip(a.prom)}</td></tr>`; }).join("");
     const tabla = A.n || P.n ? `${secH("Cumplimiento por unidad", u.esc(trimCorto(k)) + " vs " + u.esc(trimCorto(kp)))}
       <table class="nt-inf__tbl"><colgroup><col style="width:19%"><col><col><col><col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:15%"></colgroup>
         <thead><tr><th class="l">Unidad</th>${mA.map(m => `<th>${MES3[Number(m.slice(5)) - 1]}</th>`).join("")}<th class="glo">Prom.<small>${trimCorto(k)}</small></th><th>Prom.<small>${trimCorto(kp)}</small></th><th>Variación</th><th>Estado</th></tr></thead>
         <tbody>${filas}<tr><td class="l"><strong>Institucional</strong></td>${mA.map(m => `<td><strong>${fp(A.mesInst[m])}</strong></td>`).join("")}<td class="glo"><strong>${fp(A.prom)}</strong></td><td><strong>${fp(P.prom)}</strong></td><td class="nw">${varPts(A.prom, P.prom)}</td><td class="nw">${estChip(A.prom)}</td></tr></tbody></table>
-      <p class="nt-inf__nota">Indicador Global NT 234 = cumplimiento de las 2 medidas de prevención ejecutadas. Promedio del trimestre = promedio de los meses registrados.${A.a8 != null ? ` Auditoría local de 8 medidas (complementaria) en el trimestre: <strong>${fp(A.a8)}</strong>.` : ""}</p>` : `<p class="nt-inf__meta">Sin cumplimiento por unidad registrado en el trimestre.</p>`;
+      <p class="nt-inf__nota">Indicador Global NT 234 = cumplimiento de las 2 medidas de prevención ejecutadas. Promedio del trimestre = promedio de los meses registrados.${mA.some(m => A.sinG[m]) ? " <span style=\"color:#c62f3b\">s/d*</span> = mes registrado sin el dato de 2 medidas ejecutadas." : ""}${A.a8 != null ? ` Auditoría local de 8 medidas (complementaria) en el trimestre: <strong>${fp(A.a8)}</strong>.` : ""}</p>` : `<p class="nt-inf__meta">Sin cumplimiento por unidad registrado en el trimestre.</p>`;
     let epi = "";
     if (eA.n || eP.n) {
       const fila = (l, a, b, menor) => `<tr><td class="l"><strong>${l}</strong></td><td>${fp(b)}</td><td><strong>${fp(a)}</strong></td><td class="nw">${varPts(a, b, menor)}</td></tr>`;
@@ -1405,7 +1415,7 @@
         <p class="nt-inf__nota">Se suman los conteos de los meses del trimestre. En incidencia y prevalencia, bajar es mejorar (▼ en verde).</p></div>`;
     }
     return `<div class="nt-inf">${cabeceraNT("Informe Comparativo Trimestral · Norma Técnica 234", `<strong>${u.esc(trimLabel(k))}</strong> comparado con ${u.esc(trimLabel(kp))}`)}
-      ${kpis}${tabla}${epi}${cierreNT("nt234.obs.trim." + k, "Análisis del trimestre: logros, unidades que requieren intervención y acciones comprometidas…")}</div>`;
+      ${kpis}${aviso}${tabla}${epi}${cierreNT("nt234.obs.trim." + k, "Análisis del trimestre: logros, unidades que requieren intervención y acciones comprometidas…")}</div>`;
   }
 
   function informeAnualInner(y) {
