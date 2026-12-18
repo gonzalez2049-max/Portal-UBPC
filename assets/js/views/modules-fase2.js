@@ -854,9 +854,7 @@
         { name: "minutos", label: "Duración (minutos)", type: "number", attrs: 'min="0" step="5"' },
         { name: "responsable", label: "Realizado por" },
         { name: "estado", label: "Estado", type: "select", options: ["Realizada", "Programada", "En curso", "Suspendida"] },
-        { name: "descripcion", label: "Qué se hizo", type: "textarea", full: true },
-        { name: "resultado", label: "Resultado / compromiso del equipo", type: "textarea", full: true },
-        { name: "evidencia", label: "Evidencia o enlace (opcional)", full: true }
+        { name: "descripcion", label: "Qué se hizo", type: "textarea", full: true }
       ],
       defaults: () => ({ fecha: ui().hoyISO(), estado: "Realizada", responsable: me ? me.nombre : "" }),
       detail: (rec) => detalleGenerico("Entrenamiento BPSO", rec, [
