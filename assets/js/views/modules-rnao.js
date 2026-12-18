@@ -12,8 +12,8 @@
   const docRoute = docId => (U.auth.isReferente && U.auth.isReferente()) ? ("#/ref/docs?doc=" + docId) : ("#/coord/m2?tab=docs&doc=" + docId);
 
   const TABS = [
-    { key: "seguimiento", label: "Seguimiento de guías" },
     { key: "dashboard", label: "Dashboard" },
+    { key: "seguimiento", label: "Seguimiento de guías" },
     { key: "evaluaciones", label: "Evaluación de la guía" },
     { key: "planes", label: "Plan de Intervención RNAO/BPSO" },
     { key: "guias", label: "Guías BPSO" },
@@ -24,17 +24,17 @@
   let segFiltroUnidad = "Todas las unidades";
 
   function m3(params) {
-    const tab = (params && params.tab) || "seguimiento";
+    const tab = (params && params.tab) || "dashboard";
     return `<div class="page-head"><h1>Programa RNAO / BPSO</h1>
       <p>Implementación de Guías de Buenas Prácticas (BPSO): evaluación, seguimiento y mejora continua.</p></div>
       ${U.components.resource.tabsBar("coord", "m3", TABS, tab)}
-      <div id="m3-body"></div>`;
+      ${tab === "dashboard" ? ui().printBar("#m3-body", "Dashboard Programa RNAO / BPSO") : ""}<div id="m3-body"></div>`;
   }
   function m3Bind(main, params) {
-    const tab = (params && params.tab) || "seguimiento";
+    const tab = (params && params.tab) || "dashboard";
     const box = document.getElementById("m3-body");
     const fns = { seguimiento: seguimientoGuias, dashboard, evaluaciones, planes: b => planesTab(b, params), guias: guiasTab, champion: championTab, indice: indiceTab };
-    (fns[tab] || seguimientoGuias)(box);
+    (fns[tab] || dashboard)(box);
   }
 
   /* ============================================================

@@ -248,6 +248,38 @@
     download(filename.replace(/\.\w+$/, "") + ".csv", csv, "text/csv;charset=utf-8");
   }
   function printSection() { window.print(); }
+  // Imprime SOLO un dashboard (el elemento dado), ordenado en A4 horizontal,
+  // con encabezado institucional y fecha. No toca la página: trabaja sobre una copia.
+  function printDash(el, title) {
+    if (!el) return;
+    const old = document.getElementById("print-dash-root"); if (old) old.remove();
+    const root = document.createElement("div"); root.id = "print-dash-root";
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll(".no-print,button,.btn,[data-print-hide],.tabs,input[type=file]").forEach(n => n.remove());
+    copy.querySelectorAll("select").forEach(sl => { const sp = document.createElement("span"); sp.className = "pd-sel"; sp.textContent = sl.options[sl.selectedIndex] ? sl.options[sl.selectedIndex].text : ""; sl.replaceWith(sp); });
+    copy.querySelectorAll("input").forEach(i => { const sp = document.createElement("span"); sp.className = "pd-sel"; sp.textContent = i.value; i.replaceWith(sp); });
+    copy.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+    const hoy = new Date();
+    root.innerHTML = `<div class="pd-head"><img src="assets/img/huap-logo.png" alt="HUAP"><div><div class="pd-ttl">${esc(title || "Dashboard")}</div>
+      <div class="pd-sub">Unidad de Buenas Prácticas Clínicas – UBPC · Hospital de Urgencia Asistencia Pública</div></div>
+      <div class="pd-date">Emitido ${esc(fechaCL(hoy))}</div></div>`;
+    root.appendChild(copy);
+    document.body.appendChild(root);
+    const st = document.createElement("style"); st.id = "print-dash-page"; st.textContent = "@page{size:A4 landscape;margin:0}"; document.head.appendChild(st);
+    document.body.classList.add("print-dash");
+    let done = false;
+    const limpiar = () => { if (done) return; done = true; document.body.classList.remove("print-dash"); root.remove(); st.remove(); window.removeEventListener("afterprint", limpiar); };
+    window.addEventListener("afterprint", limpiar);
+    setTimeout(() => { try { window.print(); } finally { setTimeout(limpiar, 800); } }, 60);
+  }
+  // Barra con el botón «Imprimir esta página» para un dashboard (target = selector).
+  function printBar(target, title) {
+    return `<div class="pd-bar no-print"><button class="btn btn--ghost btn--sm" data-print-dash="${esc(target)}" data-print-title="${esc(title)}">🖨️ Imprimir esta página</button></div>`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-print-dash]"); if (!b) return;
+    e.preventDefault(); printDash(document.querySelector(b.dataset.printDash), b.dataset.printTitle);
+  });
   // Envuelve el contenido de una ventana de impresión para usar @page margin:0
   // (sin fecha, título, URL ni nº de página del navegador) y aun así tener
   // margen arriba/abajo en TODAS las hojas: thead/tfoot vacíos que se repiten.
@@ -285,6 +317,6 @@
   window.UBPC.ui = {
     fechaCL, fechaHoraCL, isoDay, hoyISO, diasHasta,
     esc, initials, estadoBadge, empty, toast, modal, closeModal,
-    confirmDelete, formHTML, readForm, download, exportCSV, exportExcel, exportWord, printSection, printPaged
+    confirmDelete, formHTML, readForm, download, exportCSV, exportExcel, exportWord, printSection, printPaged, printDash, printBar
   };
 })();

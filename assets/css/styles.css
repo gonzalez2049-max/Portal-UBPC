@@ -3440,3 +3440,22 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .capx-prog{display:flex;flex-direction:column;justify-content:center;gap:.35rem;background:var(--surface,#fff);border:1px solid var(--border,#e2e9f0);border-radius:12px;padding:.5rem .85rem}
 .capx-prog__i{display:grid;grid-template-columns:105px 1fr auto auto;align-items:center;gap:.5rem;font-size:12.5px}
 .capx-prog__l{font-weight:600;white-space:nowrap}
+/* ===== Imprimir dashboard (A4 horizontal, solo la vista) ===== */
+.pd-bar{display:flex;justify-content:flex-end;margin:-.2rem 0 .5rem}
+#print-dash-root{display:none}
+@media print{
+  body.print-dash > *:not(#print-dash-root){display:none !important}
+  body.print-dash{background:#fff !important;background-image:none !important}
+  body.print-dash::before,body.print-dash::after{display:none !important}
+  body.print-dash #print-dash-root{display:block;padding:8mm 10mm;font-size:11px;color:#17263d}
+  #print-dash-root,#print-dash-root *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
+  #print-dash-root .card,#print-dash-root .kpi,#print-dash-root tr,#print-dash-root svg{break-inside:avoid;page-break-inside:avoid}
+  #print-dash-root .card{box-shadow:none !important;border:1px solid #dde5ee}
+  #print-dash-root h2,#print-dash-root h3{break-after:avoid;page-break-after:avoid}
+  .pd-head{display:flex;align-items:center;gap:10px;border-bottom:2px solid #0f8f83;padding-bottom:6px;margin-bottom:8px}
+  .pd-head img{width:40px;height:40px;object-fit:contain}
+  .pd-ttl{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:16px;color:#0d5044}
+  .pd-sub{font-size:10px;color:#5a6b84}
+  .pd-date{margin-left:auto;font-size:10px;color:#40536f}
+  .pd-sel{font-weight:700}
+}
