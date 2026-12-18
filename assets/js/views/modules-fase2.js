@@ -548,7 +548,7 @@
     const tab = (params && params.tab) || "reuniones";
     const box = document.getElementById("m5-body");
     // Entrenamiento BPSO ahora vive en Fortalecimiento BP (mismos registros).
-    if (tab === "entrenamiento") { location.hash = "#/coord/m4?tab=entrenamiento"; return; }
+    if (tab === "entrenamiento") { location.hash = "#/coord/m4?tab=capbpso"; return; }
     // "acuerdos" quedó fusionado dentro de "reuniones" (son actas de la misma reunión).
     if (tab === "respaldos") return m5Respaldos(box);
     return m5Reuniones(box);
@@ -816,10 +816,11 @@
      Un solo registro (colección "entrenamientoBPSO") que ven Coordinación y Referente. */
   const ENT_TIPOS = ["Intervención", "Microintervención", "Capacitación en servicio", "Acompañamiento en terreno", "Retroalimentación al equipo",
     "Simulación / taller práctico", "Ronda / auditoría breve", "Educación a paciente o familia", "Difusión de evidencia", "Otra"];
-  function entrenamientoMount(box, opts) {
+  function entrenamientoMount(box, opts) { return R().mount(box, entrenamientoConfig(opts)); }
+  function entrenamientoConfig(opts) {
     opts = opts || {};
     const me = U.auth.current();
-    R().mount(box, {
+    return {
       collection: "entrenamientoBPSO", title: "Entrenamiento BPSO", icon: "🎯", withCode: true, wideForm: true,
       dash: { date: "fecha", dateLabel: "fecha", estado: "estado", tipo: "tipo", tipoLabel: "tipo de actividad", unidad: "unidad",
         charts: ["mes", "avance", "tipo", "unidad"], avanceTitle: "Actividades realizadas", finLab: "realizadas",
@@ -864,9 +865,9 @@
         ["Realizado por", rec.responsable], ["Estado", ui().estadoBadge(rec.estado), true], ["Qué se hizo", rec.descripcion, true],
         ["Resultado / compromiso", rec.resultado, true], ["Evidencia", rec.evidencia, true]
       ])
-    });
+    };
   }
-  U.entrenamientoBPSO = { mount: entrenamientoMount };
+  U.entrenamientoBPSO = { mount: entrenamientoMount, config: entrenamientoConfig, TIPOS: ENT_TIPOS };
 
   /* ---------- Detalle genérico reutilizable ---------- */
   function detalleGenerico(titulo, rec, filas, extraHTML) {

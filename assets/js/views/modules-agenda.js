@@ -93,7 +93,7 @@
     s.all("evaluacionesRNAO").forEach(r => push(r.proximaMedicion, "Próxima evaluación · " + (r.guia || "") + (r.unidad ? " (" + r.unidad + ")" : ""), "evalRNAO", "#/coord/m3"));
     s.all("kanban").forEach(r => push(r.fechaLimite, r.titulo || r.tarea || "Tarea", "tarea", "#/coord/home", { deadline: true, done: /complet/i.test(r.columna || ""), col: "kanban", rid: r.id, dateField: "fechaLimite" }));
     s.all("actividades").forEach(r => push(r.fecha, "Capacitación · " + (r.actividad || ""), "capacitacion", "#/coord/m4", { estadoSrc: /complet|realiz/i.test(r.estado || "") ? "realizada" : /pendien/i.test(r.estado || "") ? "pendiente" : "" }));
-    s.all("entrenamientoBPSO").forEach(r => push(r.fecha, "Entrenamiento BPSO · " + (r.tipo || "") + (r.actividad ? " · " + r.actividad : ""), "capacitacion", "#/coord/m4?tab=entrenamiento", { estadoSrc: /realiz/i.test(r.estado || "") ? "realizada" : /suspend/i.test(r.estado || "") ? "suspendida" : "" }));
+    s.all("entrenamientoBPSO").forEach(r => push(r.fecha, "Entrenamiento BPSO · " + (r.tipo || "") + (r.actividad ? " · " + r.actividad : ""), "capacitacion", "#/coord/m4?tab=capbpso", { estadoSrc: /realiz/i.test(r.estado || "") ? "realizada" : /suspend/i.test(r.estado || "") ? "suspendida" : "" }));
     s.all("convocatoriaChampion").forEach(r => push(r.fecha, "Champions · " + (r.tipo || "Convocatoria") + (r.tema ? " · " + r.tema : ""), "champion", "#/coord/m3?tab=champion"));
     s.all("agendaEventos").forEach(r => {
       const startIso = isoDay(r.fecha); if (!startIso) return;

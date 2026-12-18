@@ -21,7 +21,7 @@
     { col: "reuniones", ic: "📅", mod: "Reuniones", route: "#/coord/m5?tab=reuniones" },
     { col: "nt234", ic: "📊", mod: "Norma Técnica 234", route: "#/coord/m1?tab=nt234" },
     { col: "planesNT234", ic: "🛠️", mod: "Planes de mejora NT 234", route: "#/coord/m1?tab=nt234&sub=planes" },
-    { col: "entrenamientoBPSO", ic: "🎯", mod: "Entrenamiento BPSO", route: "#/coord/m4?tab=entrenamiento" },
+    { col: "entrenamientoBPSO", ic: "🎯", mod: "Entrenamiento BPSO", route: "#/coord/m4?tab=capbpso" },
     { col: "solicitudes", ic: "📨", mod: "Enlace con el Referente", route: "#/coord/enlace" },
     { col: "hitos", ic: "⭐", mod: "Línea de tiempo", route: "#/coord/home" }
   ];

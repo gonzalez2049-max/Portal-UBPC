@@ -8,8 +8,7 @@
   const S = () => U.store, ui = () => U.ui, CAT = () => U.data.CAT, R = () => U.components.resource;
 
   const TABS = [
-    { key: "capbpso", label: "Capacitación BPSO" },
-    { key: "entrenamiento", label: "Entrenamiento BPSO" },
+    { key: "capbpso", label: "Capacitación y entrenamiento BPSO" },
     { key: "capnt234", label: "Capacitación NT 234" },
     { key: "masacritica", label: "Meta de Masa Crítica" },
     { key: "evi", label: "EVI · Evidencia que transforma" },
@@ -28,10 +27,9 @@
     let tab = (params && params.tab) || "capbpso";
     if (tab === "actividades") tab = "capbpso"; // compatibilidad con enlaces antiguos
     const box = document.getElementById("m4-body");
-    if (tab === "capbpso") return actividades(box, "BPSO");
+    if (tab === "capbpso" || tab === "entrenamiento") return capEntBPSO(box);
     if (tab === "capnt234") return actividades(box, "NT 234");
-    if (tab === "entrenamiento" && U.entrenamientoBPSO) return U.entrenamientoBPSO.mount(box);
-    ({ masacritica: masaCritica, evi, reconocimientos }[tab] || (b => actividades(b, "BPSO")))(box);
+    ({ masacritica: masaCritica, evi, reconocimientos }[tab] || capEntBPSO)(box);
   }
 
   /* ---------- Meta de Masa Crítica (dotación por estamento → a capacitar por año) ---------- */
@@ -171,19 +169,24 @@
     const d = new Date(fecha); if (isNaN(d)) return "—";
     return d.getFullYear() + "-S" + (d.getMonth() < 6 ? 1 : 2);
   }
-  function renderCapChart(el, acts) {
+  function renderCapChart(el, acts, ents) {
     if (!el) return;
     const u = ui();
     acts = acts || S().all("actividades");
-    if (!acts.length) { el.innerHTML = ""; return; }
-    const totalCap = acts.reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0);
+    const conEnt = Array.isArray(ents);
+    ents = (ents || []).filter(e => e.estado !== "Suspendida");
+    if (!acts.length && !ents.length) { el.innerHTML = ""; return; }
+    const entPart = e => parseInt(e.participantes) || 0;
+    const capCursos = acts.reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0);
+    const totalCap = capCursos + ents.reduce((n, e) => n + entPart(e), 0);
     const sumPO = acts.reduce((n, a) => n + (parseInt(a.poblacionObjetivo) || 0), 0);
-    const cob = sumPO > 0 ? Math.round(totalCap / sumPO * 100) : null;
+    const cob = sumPO > 0 ? Math.round(capCursos / sumPO * 100) : null;
 
     // Capacitados por período
-    const periodos = [...new Set(acts.map(a => periodoDe(a.fecha)).filter(p => p !== "—"))].sort();
-    const serie = periodos.map(pr => acts.filter(a => periodoDe(a.fecha) === pr)
-      .reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0));
+    const periodos = [...new Set(acts.concat(ents).map(a => periodoDe(a.fecha)).filter(p => p !== "—"))].sort();
+    const serieC = periodos.map(pr => acts.filter(a => periodoDe(a.fecha) === pr).reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0));
+    const serieE = periodos.map(pr => ents.filter(e => periodoDe(e.fecha) === pr).reduce((n, e) => n + entPart(e), 0));
+    const serie = periodos.map((p, i) => serieC[i] + serieE[i]);
     const multi = periodos.length > 1;
     const delta = multi ? serie[serie.length - 1] - serie[serie.length - 2] : null;
 
@@ -196,6 +199,7 @@
         const e = a.estamento || "Sin estamento"; porEst[e] = (porEst[e] || 0) + (parseInt(a.personasCapacitadas) || 0);
       }
     });
+    ents.forEach(x => { if (!entPart(x)) return; const e = x.estamento || "Sin estamento"; porEst[e] = (porEst[e] || 0) + entPart(x); });
     const estItems = Object.keys(porEst).map(k => ({ label: k, value: porEst[k] }))
       .sort((a, b) => b.value - a.value);
     const maxEst = Math.max.apply(0, estItems.map(i => i.value)) || 1;
@@ -210,19 +214,21 @@
     const accion = estItems.length > 1 ? `El estamento con menor cobertura es <strong>${u.esc(menor.label)}</strong> (${menor.value}). Priorizar actividades dirigidas a ese grupo.` : `Diversifica los estamentos para ampliar el alcance.`;
     // Techo "bonito" para el eje del gráfico de personas por período (conteo, no %)
     const niceCeil = m => { m = Math.max(m, 1); const pw = Math.pow(10, Math.floor(Math.log10(m))); const r = m / pw; const s = r <= 1 ? 1 : r <= 1.5 ? 1.5 : r <= 2 ? 2 : r <= 3 ? 3 : r <= 4 ? 4 : r <= 5 ? 5 : r <= 6 ? 6 : r <= 8 ? 8 : 10; return Math.round(s * pw); };
-    const capMax = niceCeil(Math.max.apply(0, serie.concat([1])));
+    const capMax = niceCeil(Math.max.apply(0, (conEnt ? serieC.concat(serieE) : serie).concat([1])));
+    const minEnt = ents.reduce((n, e) => n + (Number(e.minutos) || 0), 0);
+    const durTxt = m => m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min";
 
     el.innerHTML = `
       <div class="grid grid--kpi" style="margin-bottom:1rem">
-        ${kpiMini("Actividades", acts.length, "Registradas", "info", "🎓")}
-        ${kpiMini("Personas capacitadas", totalCap, "Total acumulado", "ok", "👥")}
+        ${conEnt ? kpiMini("Actividades", acts.length + ents.length, acts.length + " curso(s) · " + ents.length + " entrenamiento(s)", "info", "🎓") : kpiMini("Actividades", acts.length, "Registradas", "info", "🎓")}
+        ${conEnt ? kpiMini("Personas alcanzadas", totalCap, capCursos + " en cursos · " + (totalCap - capCursos) + " en entrenamientos", "ok", "👥") : kpiMini("Personas capacitadas", totalCap, "Total acumulado", "ok", "👥")}
         ${kpiMini("Cobertura global", cob == null ? "—" : cob + "%", "Capacitados / población objetivo", cob == null ? "neutral" : cob >= 80 ? "ok" : "warn", "🎯")}
-        ${kpiMini("Estamentos alcanzados", estItems.length, "Grupos con capacitación", "info", "🩺")}
+        ${conEnt ? kpiMini("Tiempo de entrenamiento", minEnt ? durTxt(minEnt) : "—", "En puesto de trabajo", "info", "⏱️") : kpiMini("Estamentos alcanzados", estItems.length, "Grupos con capacitación", "info", "🩺")}
       </div>
       <div class="grid grid--2" style="margin-bottom:1.1rem">
         <div class="card"><div class="section__head" style="margin-bottom:.4rem">
           <h3 class="card__title" style="margin:0">📈 Personas capacitadas por período</h3>${dBadge}</div>
-          <div style="padding:.2rem 0 .1rem">${U.charts.lineChart({ labels: periodos, series: [{ name: "Personas capacitadas", color: "var(--verde)", values: serie }], maxY: capMax, valueSuffix: "" })}</div>
+          <div style="padding:.2rem 0 .1rem">${U.charts.lineChart({ labels: periodos, series: conEnt ? [{ name: "En cursos", color: "var(--verde)", values: serieC }, { name: "En entrenamientos", color: "#e0912f", values: serieE }] : [{ name: "Personas capacitadas", color: "var(--verde)", values: serie }], maxY: capMax, valueSuffix: "" })}</div>
           <div class="nt-lectura"><span class="nt-lectura__ico">🧭</span>
             <div><div style="margin-bottom:.15rem">${lectura}</div><div style="color:var(--text-2)"><strong>Decisión sugerida:</strong> ${accion}</div></div></div>
         </div>
@@ -252,6 +258,106 @@
       })()}`;
   }
 
+  /* ---------- Capacitación y entrenamiento BPSO (una sola pestaña) ----------
+     Reúne los cursos de la UBPC (colección "actividades", programa BPSO) y el
+     entrenamiento en puesto del Referente (colección "entrenamientoBPSO").
+     Cada registro sigue en su colección: no se mueve ni se borra nada. */
+  const CE_ST = { q: "", mod: "", per: "" };
+  const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  function parecidos(a, b) {
+    const A = new Set(normTxt(a).split(" ").filter(w => w.length > 3)), B = new Set(normTxt(b).split(" ").filter(w => w.length > 3));
+    if (!A.size || !B.size) return false;
+    let c = 0; A.forEach(w => { if (B.has(w)) c++; });
+    return c / Math.min(A.size, B.size) >= 0.6;
+  }
+  function capEntBPSO(box) {
+    const u = ui();
+    const pred = a => (a.programa || "BPSO") !== "NT 234";
+    box.innerHTML = `<div class="section__head" style="margin-bottom:.6rem"><div>
+        <h3 class="section__title" style="margin:0">Capacitación y entrenamiento BPSO</h3>
+        <p class="section__hint">Cursos de la UBPC y entrenamiento en puesto de trabajo del Referente (intervenciones y microintervenciones), en un solo lugar.</p></div></div>
+      <div id="cap-chart"></div><div id="ce-dup"></div><div id="ce-list"></div>
+      <div hidden><div id="ce-h1"></div><div id="ce-h2"></div></div>`;
+    let A = null, E = null;
+    const redraw = () => {
+      const cursos = S().all("actividades").filter(pred), ents = S().all("entrenamientoBPSO");
+      renderCapChart(document.getElementById("cap-chart"), cursos, ents);
+      lista(cursos, ents);
+    };
+    A = R().mount(document.getElementById("ce-h1"), Object.assign(capConfig("BPSO", pred, redraw), { afterChange: redraw }));
+    E = U.entrenamientoBPSO ? R().mount(document.getElementById("ce-h2"), Object.assign(U.entrenamientoBPSO.config(), { afterChange: redraw })) : null;
+
+    function filas(cursos, ents) {
+      const rows = cursos.map(r => ({ col: "actividades", r, mod: "Curso", tipo: r.tipo, act: r.actividad, uni: r.unidadesParticipantes || r.unidadResp, part: parseInt(r.personasCapacitadas) || 0, extra: r.cobertura ? "Cobertura " + r.cobertura : "", est: r.estado }))
+        .concat(ents.map(r => ({ col: "entrenamientoBPSO", r, mod: "Entrenamiento", tipo: r.tipo, act: r.actividad, uni: r.unidad, part: parseInt(r.participantes) || 0, extra: Number(r.minutos) > 0 ? r.minutos + " min" : "", est: r.estado })));
+      // Posibles duplicados: mismo día y nombre parecido entre un curso y un entrenamiento
+      rows.forEach(x => { x.dup = x.mod === "Curso"
+        ? ents.some(e => e.fecha === x.r.fecha && parecidos(e.actividad, x.act))
+        : cursos.some(c => c.fecha === x.r.fecha && parecidos(c.actividad, x.act)); });
+      return rows.sort((a, b) => String(b.r.fecha || "").localeCompare(String(a.r.fecha || "")));
+    }
+    function lista(cursos, ents) {
+      const all = filas(cursos, ents);
+      const nDup = all.filter(x => x.dup && x.mod === "Curso").length;
+      document.getElementById("ce-dup").innerHTML = nDup ? `<div class="nt-lectura" style="margin-bottom:1rem;border-color:#f0dcb4;background:#fdf6ea"><span class="nt-lectura__ico">⚠️</span>
+        <div><strong>${nDup} actividad(es) parecen estar registradas dos veces</strong> (como curso y como entrenamiento, el mismo día). Están marcadas con «Posible duplicado» en el listado: revisa y elimina la que sobre para no contarla doble.</div></div>` : "";
+      const pers = [...new Set(all.map(x => periodoDe(x.r.fecha)).filter(p => p !== "—"))].sort().reverse();
+      const perLab = p => { const m = String(p).match(/^(\d{4})-S([12])$/); return m ? (m[2] === "1" ? "1er" : "2°") + " semestre " + m[1] : p; };
+      const q = normTxt(CE_ST.q);
+      const vis = all.filter(x => (!CE_ST.mod || x.mod === CE_ST.mod) && (!CE_ST.per || periodoDe(x.r.fecha) === CE_ST.per)
+        && (!q || normTxt([x.r.codigo, x.act, x.tipo, x.uni, x.r.responsable, x.r.estamento].join(" ")).includes(q)));
+      const badgeEst = e => /complet|realiz/i.test(e || "") ? "ok" : /curso|program|pend/i.test(e || "") ? "warn" : /suspend/i.test(e || "") ? "danger" : "neutral";
+      const modChip = m => m === "Curso" ? `<span class="tag" style="background:#e3eefb;color:#0d5ea8;border-color:#c7dcf5">🎓 Curso</span>` : `<span class="tag" style="background:#fcefdc;color:#a5620f;border-color:#f0d6ae">🎯 Entrenamiento</span>`;
+      const box2 = document.getElementById("ce-list");
+      box2.innerHTML = `${R().secHead("📋", "Listado de actividades", "Cursos y entrenamientos BPSO")}
+        <div class="section__head" style="gap:.5rem;flex-wrap:wrap">
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap;flex:1;min-width:260px">
+            <input class="input" style="max-width:300px" placeholder="🔍 Buscar…" data-ce-q value="${u.esc(CE_ST.q)}">
+            <select class="input" style="max-width:190px" data-ce-mod><option value="">Modalidad: todas</option><option${CE_ST.mod === "Curso" ? " selected" : ""}>Curso</option><option${CE_ST.mod === "Entrenamiento" ? " selected" : ""}>Entrenamiento</option></select>
+            <select class="input" style="max-width:190px" data-ce-per><option value="">Período: todos</option>${pers.map(p => `<option value="${p}"${CE_ST.per === p ? " selected" : ""}>${u.esc(perLab(p))}</option>`).join("")}</select>
+          </div>
+          <div class="btn-row"><button class="btn btn--ghost btn--sm" data-ce-xls>⬇️ Exportar</button><button class="btn btn--primary btn--sm" data-ce-new>+ Nueva actividad</button></div>
+        </div>
+        <p class="muted" style="font-size:12px;margin:.2rem 0 .5rem">${vis.length} de ${all.length} registro(s)</p>
+        ${vis.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th style="width:150px">Código</th><th>Fecha</th><th>Actividad</th><th>Modalidad</th><th>Tipo</th><th style="text-align:center">Participantes</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+          ${vis.map((x, i) => `<tr>
+            <td class="mono" style="white-space:nowrap;font-size:12px">${u.esc(x.r.codigo || "—")}</td>
+            <td style="white-space:nowrap">${u.fechaCL(x.r.fecha)}</td>
+            <td><div style="font-weight:700;line-height:1.25">${u.esc(x.act || "—")}</div>${x.uni ? `<div class="kpi__sub">🏥 ${u.esc(x.uni)}${x.r.responsable ? " · " + u.esc(x.r.responsable) : ""}</div>` : ""}${x.dup ? `<span class="badge badge--warn" style="margin-top:.2rem">⚠️ Posible duplicado</span>` : ""}</td>
+            <td style="white-space:nowrap">${modChip(x.mod)}</td>
+            <td><span class="tag">${u.esc(x.tipo || "—")}</span></td>
+            <td style="text-align:center"><b>${x.part || "—"}</b>${x.extra ? `<div class="kpi__sub">${u.esc(x.extra)}</div>` : ""}</td>
+            <td><span class="badge badge--${badgeEst(x.est)}">${u.esc(x.est || "—")}</span></td>
+            <td style="white-space:nowrap"><button class="btn-icon" title="Editar" data-ce-ed="${i}">✏️</button>${x.mod === "Entrenamiento" && E ? `<button class="btn-icon" title="Ver detalle" data-ce-ver="${i}">👁️</button>` : `<button class="btn-icon" title="Mover a Capacitación NT 234" data-ce-nt="${i}">➡️</button>`}<button class="btn-icon" title="Eliminar" data-ce-del="${i}">🗑️</button></td>
+          </tr>`).join("")}</tbody></table></div>`
+        : u.empty("Sin actividades para mostrar.", all.length ? "Cambia los filtros de búsqueda." : "Registra el primer curso o entrenamiento con «+ Nueva actividad».", "🎓")}`;
+      const q1 = box2.querySelector("[data-ce-q]");
+      q1.oninput = () => { CE_ST.q = q1.value; const pos = q1.selectionStart; lista(cursos, ents); const n = document.querySelector("[data-ce-q]"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+      box2.querySelector("[data-ce-mod]").onchange = e => { CE_ST.mod = e.target.value; lista(cursos, ents); };
+      box2.querySelector("[data-ce-per]").onchange = e => { CE_ST.per = e.target.value; lista(cursos, ents); };
+      box2.querySelector("[data-ce-new]").onclick = () => u.modal({
+        title: "Nueva actividad BPSO",
+        body: `<p class="card__hint">¿Qué quieres registrar?</p>
+          <div class="grid grid--2" style="gap:.7rem">
+            <button class="card" data-pick="c" style="text-align:left;cursor:pointer;border:1px solid var(--border)"><div style="font-size:1.4rem">🎓</div><b>Curso / capacitación</b><div class="kpi__sub">Taller, curso, charla o inducción con personas capacitadas y cobertura.</div></button>
+            <button class="card" data-pick="e" style="text-align:left;cursor:pointer;border:1px solid var(--border)"><div style="font-size:1.4rem">🎯</div><b>Entrenamiento en puesto</b><div class="kpi__sub">Intervención o microintervención en la unidad: qué se hizo, con quién y cuánto duró.</div></button>
+          </div>`,
+        footer: `<button class="btn btn--ghost" data-close>Cancelar</button>`,
+        onMount(m) { m.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { u.closeModal(); setTimeout(() => (b.dataset.pick === "c" ? A : E).form(null), 50); }); }
+      });
+      box2.querySelector("[data-ce-xls]").onclick = () => u.exportExcel("capacitacion-entrenamiento-bpso", vis.map(x => ({
+        "Código": x.r.codigo || "", Fecha: u.fechaCL(x.r.fecha), Actividad: x.act || "", Modalidad: x.mod, Tipo: x.tipo || "", Unidad: x.uni || "",
+        Estamento: x.r.estamento || "", Participantes: x.part || "", "Duración / cobertura": x.extra, Estado: x.est || "", Responsable: x.r.responsable || "", "Posible duplicado": x.dup ? "Sí" : "" })),
+        ["Código", "Fecha", "Actividad", "Modalidad", "Tipo", "Unidad", "Estamento", "Participantes", "Duración / cobertura", "Estado", "Responsable", "Posible duplicado"], "Capacitación y entrenamiento BPSO");
+      box2.querySelectorAll("[data-ce-ed]").forEach(b => b.onclick = () => { const x = vis[b.dataset.ceEd]; (x.mod === "Curso" ? A : E).form(S().get(x.col, x.r.id)); });
+      box2.querySelectorAll("[data-ce-ver]").forEach(b => b.onclick = () => { const x = vis[b.dataset.ceVer]; const cfg = U.entrenamientoBPSO.config(); if (cfg.detail) cfg.detail(S().get(x.col, x.r.id)); });
+      box2.querySelectorAll("[data-ce-nt]").forEach(b => b.onclick = () => { const x = vis[b.dataset.ceNt]; S().update("actividades", x.r.id, { programa: "NT 234" }); u.toast("Curso movido a Capacitación NT 234", "ok"); redraw(); });
+      box2.querySelectorAll("[data-ce-del]").forEach(b => b.onclick = () => { const x = vis[b.dataset.ceDel];
+        u.confirmDelete(`¿Eliminar «${x.act || x.r.codigo || "actividad"}» (${x.mod.toLowerCase()})?`, () => { S().remove(x.col, x.r.id); u.toast("Registro eliminado", "ok"); redraw(); }); });
+    }
+    redraw();
+  }
+
   function actividades(box, programa) {
     programa = programa || "BPSO";
     const esNT = programa === "NT 234";
@@ -263,7 +369,11 @@
       <div id="cap-chart"></div><div id="cap-res"></div>`;
     const draw = () => renderCapChart(document.getElementById("cap-chart"), S().all("actividades").filter(pred));
     draw();
-    R().mount(document.getElementById("cap-res"), {
+    R().mount(document.getElementById("cap-res"), capConfig(programa, pred, draw));
+  }
+  function capConfig(programa, pred, draw) {
+    const esNT = programa === "NT 234";
+    return {
       afterChange: draw,
       dash: { date: "fecha", dateLabel: "fecha de la actividad", estado: "estado", tipo: "tipo", tipoLabel: "tipo de actividad", unidad: "unidadResp", charts: ["avance", "tipo", "unidad"], avanceTitle: "Cumplimiento de actividades programadas", finLab: "realizadas", labels: { fin: "Completadas", curso: "En curso", pend: "Pendientes" }, intro: "Cumplimiento de lo programado y distribución (la evolución de personas capacitadas está arriba)." },
       collection: "actividades", title: "Actividad " + programa, icon: "🎓", withCode: true,
@@ -364,7 +474,7 @@
         d.cobertura = (po > 0 && pc >= 0) ? Math.round(pc / po * 100) + "%" : "";
         return d;
       }
-    });
+    };
   }
 
   /* ---------- EVI — Evidencia que transforma ---------- */
