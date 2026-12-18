@@ -9,6 +9,7 @@
 
   const TABS = [
     { key: "capbpso", label: "Capacitación BPSO" },
+    { key: "entrenamiento", label: "Entrenamiento BPSO" },
     { key: "capnt234", label: "Capacitación NT 234" },
     { key: "masacritica", label: "Meta de Masa Crítica" },
     { key: "evi", label: "EVI · Evidencia que transforma" },
@@ -20,7 +21,7 @@
   function m4(params) {
     const tab = (params && params.tab) || "actividades";
     return `<div class="page-head"><h1>Programa de Fortalecimiento BP</h1>
-      <p>Actividades, capacitación y cobertura; evidencia que transforma (EVI); y reconocimientos.</p></div>
+      <p>Capacitación y entrenamiento BPSO, capacitación NT 234, masa crítica, evidencia que transforma (EVI) y reconocimientos.</p></div>
       ${R().tabsBar("coord", "m4", TABS, tab)}<div id="m4-body"></div>`;
   }
   function m4Bind(main, params) {
@@ -29,6 +30,7 @@
     const box = document.getElementById("m4-body");
     if (tab === "capbpso") return actividades(box, "BPSO");
     if (tab === "capnt234") return actividades(box, "NT 234");
+    if (tab === "entrenamiento" && U.entrenamientoBPSO) return U.entrenamientoBPSO.mount(box);
     ({ masacritica: masaCritica, evi, reconocimientos }[tab] || (b => actividades(b, "BPSO")))(box);
   }
 

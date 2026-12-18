@@ -533,47 +533,27 @@
      reuniones, acuerdos, colaboraciones, articulación, solicitudes y documentos.
      No elimina datos: solo agrupa colecciones ya existentes en un solo módulo. */
   const M5_TABS = [
-    { key: "entrenamiento", label: "Entrenamiento BPSO" },
-    { key: "reuniones", label: "Reuniones y acuerdos" },
-    { key: "colaboraciones", label: "Colaboraciones y red" },
+    { key: "reuniones", label: "Reuniones" },
     { key: "respaldos", label: "Documentos y respaldos" }
   ];
   function m5(params) {
-    const tab = (params && params.tab) || "entrenamiento";
-    return `<div class="page-head"><h1>Entrenamiento BPSO y Gestión Institucional</h1>
-      <p>Entrenamiento BPSO del Referente Técnico, reuniones y acuerdos, colaboraciones y articulación, y documentos de respaldo.</p></div>
+    let tab = (params && params.tab) || "reuniones";
+    if (tab !== "respaldos") tab = "reuniones";
+    return `<div class="page-head"><h1>Gestión Institucional</h1>
+      <p>Reuniones de la UBPC y documentos de respaldo.</p></div>
       ${R().tabsBar("coord", "m5", M5_TABS, tab)}
       <div id="m5-body"></div>`;
   }
   function m5Bind(main, params) {
-    const tab = (params && params.tab) || "entrenamiento";
+    const tab = (params && params.tab) || "reuniones";
     const box = document.getElementById("m5-body");
+    // Entrenamiento BPSO ahora vive en Fortalecimiento BP (mismos registros).
+    if (tab === "entrenamiento") { location.hash = "#/coord/m4?tab=entrenamiento"; return; }
     // "acuerdos" quedó fusionado dentro de "reuniones" (son actas de la misma reunión).
-    if (tab === "reuniones" || tab === "acuerdos") return m5ReunionesAcuerdos(box);
     if (tab === "respaldos") return m5Respaldos(box);
-    if (tab === "entrenamiento") return entrenamientoMount(box);
-    // La articulación institucional ahora vive junto a Colaboraciones (mismos registros de siempre).
-    if (tab === "colaboraciones" || tab === "articulacion") {
-      box.innerHTML = `<div id="m5-colab"></div>${R().secHead("🏛️", "Articulación institucional", "Instituciones o espacios donde la UBPC aporta técnicamente")}<div id="m5-art"></div>`;
-      if (U.coord.colabPanel) U.coord.colabPanel(document.getElementById("m5-colab"));
-      return m5Articulacion(document.getElementById("m5-art"));
-    }
+    return m5Reuniones(box);
   }
 
-  // Vista combinada: las reuniones (actas) y los acuerdos que salen de ellas,
-  // juntos en una sola pantalla, porque son parte del acta de la misma reunión.
-  function m5ReunionesAcuerdos(box) {
-    box.innerHTML = `
-      <div class="section__head"><div><h3 class="section__title" style="margin:0">Reuniones y actas</h3>
-        <p class="section__hint">Tema, fecha, N° de participantes y unidades, responsable y si hay acta en papel. Para registrar compromisos usa <strong>🤝</strong> en la fila.</p></div></div>
-      <div id="m5-reuniones"></div>
-      <div class="section__head" style="margin-top:1.6rem"><div><h3 class="section__title" style="margin:0">Acuerdos y acciones</h3>
-        <p class="section__hint">Compromisos derivados de las reuniones. Código UBPC-ACU.</p></div></div>
-      <div id="m5-acuerdos"></div>`;
-    const refresh = () => m5ReunionesAcuerdos(box);
-    m5Reuniones(document.getElementById("m5-reuniones"), refresh);
-    m5Acuerdos(document.getElementById("m5-acuerdos"));
-  }
   // Chips de los acuerdos ligados a una reunión (por su código en reunionOrigen).
   function acuerdosDeReunion(r, u) {
     if (!r.codigo) return "—";
@@ -651,41 +631,51 @@
     const l = r.respaldo ? ` <a class="btn-icon" style="display:inline-flex" href="${u.esc(r.respaldo)}" target="_blank" rel="noopener" title="Abrir acta digital">📎</a>` : "";
     return `<span style="display:inline-flex;align-items:center;gap:.35rem">${b}${l}</span>`;
   }
-  function m5Reuniones(box, onAcuerdo) {
+  // Nombres de participantes escritos uno por línea o separados por coma / punto y coma.
+  const reuNombres = t => String(t || "").split(/[\n,;]+/).map(x => x.trim()).filter(x => x && !/^\d+$/.test(x));
+  function m5Reuniones(box) {
     // Si en "participantes" quedó solo un número, pasarlo a N° de participantes.
     S().all("reuniones").forEach(r => {
       const t = String(r.participantes || "").trim();
       if ((r.nParticipantes === undefined || r.nParticipantes === "") && /^\d+$/.test(t)) S().update("reuniones", r.id, { nParticipantes: t });
     });
     R().mount(box, {
-      dash: { date: "fecha", dateLabel: "fecha de la reunión", tipo: "tipo", tipoLabel: "tipo de reunión", unidad: "unidadesParticipantes", charts: ["mes", "tipo", "unidad"] },
-      collection: "reuniones", title: "Reunión / acta", icon: "📅", withCode: true, wideForm: true,
-      hint: "Cada registro recibe código UBPC-REU-AAAA-000.",
-      newLabel: "Nueva reunión / acta",
+      dash: { date: "fecha", dateLabel: "fecha de la reunión", unidad: "unidadesParticipantes", charts: ["mes", "unidad"] },
+      collection: "reuniones", title: "Reunión", icon: "📅", withCode: true, wideForm: true,
+      hint: "Registra el nombre de la reunión, la fecha y quiénes participaron. El código UBPC-REU-AAAA-000 se asigna solo.",
+      newLabel: "Nueva reunión",
       emptyMsg: "Aún no hay reuniones registradas.",
-      // Registro simple: fecha, tema, N° de participantes (con unidades), responsable y acta.
+      emptySub: "Registra la primera reunión: nombre, fecha y participantes.",
       columns: [
         { key: "fecha", label: "Fecha", date: true, center: true, width: "110px" },
-        { key: "tema", label: "Tema o título", render: (r, u) => `<div style="font-weight:700;line-height:1.25">${u.esc(r.tema || "—")}</div>${r.codigo ? `<div class="kpi__sub mono">${u.esc(r.codigo)}</div>` : ""}` },
-        { key: "nParticipantes", label: "N° participantes", center: true, width: "210px", render: (r, u) => reuParticipantesCell(r, u), exportVal: r => [r.nParticipantes || "", r.unidadesParticipantes || ""].filter(Boolean).join(" · ") },
-        { key: "responsable", label: "Responsable", center: true, render: (r, u) => r.responsable ? u.esc(r.responsable) : `<span class="muted">—</span>` },
-        { key: "respaldoPapel", label: "Respaldo en papel", center: true, width: "140px", render: (r, u) => reuPapelCell(r, u), exportVal: r => r.respaldoPapel || "" }
+        { key: "tema", label: "Reunión", render: (r, u) => `<div style="font-weight:700;line-height:1.25">${u.esc(r.tema || "—")}</div>${r.codigo ? `<div class="kpi__sub mono">${u.esc(r.codigo)}</div>` : ""}` },
+        { key: "nParticipantes", label: "Participantes", center: true, width: "210px", render: (r, u) => { const nn = reuNombres(r.participantes); return reuParticipantesCell(r, u) + (nn.length && r.nParticipantes ? `<div class="kpi__sub" title="${u.esc(nn.join(", "))}" style="margin-top:.15rem">${u.esc(nn.slice(0, 3).join(", "))}${nn.length > 3 ? " +" + (nn.length - 3) : ""}</div>` : ""); }, exportVal: r => [r.nParticipantes || "", r.participantes && !/^\d+$/.test(String(r.participantes).trim()) ? r.participantes : "", r.unidadesParticipantes || ""].filter(Boolean).join(" · ") },
+        { key: "objetivo", label: "Temas y acuerdos", render: (r, u) => { const t = String(r.objetivo || r.resultado || ""); return t ? `<span title="${u.esc(t)}">${u.esc(t.length > 90 ? t.slice(0, 90) + "…" : t)}</span>` : `<span class="muted">—</span>`; }, exportVal: r => r.objetivo || "" },
+        { key: "respaldo", label: "Acta", center: true, width: "90px", render: (r, u) => r.respaldo ? `<a class="btn-icon" style="display:inline-flex" href="${u.esc(r.respaldo)}" target="_blank" rel="noopener" title="Abrir acta">📎</a>` : (r.respaldoPapel === "Sí" ? `<span class="badge badge--ok" title="Acta en papel">Papel</span>` : `<span class="muted">—</span>`), exportVal: r => r.respaldo || (r.respaldoPapel === "Sí" ? "Papel" : "") }
       ],
       fields: [
-        { name: "tema", label: "Tema o título", required: true, full: true, hint: "De qué trató la reunión o acta." },
+        { name: "tema", label: "Nombre de la reunión", required: true, full: true, hint: "Ej.: Reunión mensual con Champions de LPP · Comité de calidad." },
         { name: "fecha", label: "Fecha", type: "date", required: true },
-        { name: "responsable", label: "Responsable de la reunión", hint: "Quién convocó o dirigió la reunión." },
-        { name: "nParticipantes", label: "N° de participantes", type: "number", min: 0, hint: "Cantidad total de asistentes." },
-        { name: "unidadesParticipantes", label: "Unidades participantes", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", full: true, hint: "Agrega todas las unidades que participaron." },
-        { name: "respaldoPapel", label: "¿Tiene respaldo en papel (acta)?", type: "select", options: ["—", "Sí", "No"] },
-        { name: "tipo", label: "Tipo", type: "select", options: ["Reunión interna", "Reunión institucional", "Comité", "Mesa técnica", "Participación", "Otra"] },
-        { name: "respaldo", label: "Enlace al acta digital (opcional)", full: true, hint: "Si además está escaneada o en Drive/SharePoint, pega el enlace." },
-        { name: "objetivo", label: "Temas tratados / notas", type: "textarea", full: true, hint: "Opcional: puntos tratados o acuerdos clave." },
-        { name: "resultado", label: "Resultado / próxima acción", type: "textarea", full: true }
+        { name: "hora", label: "Hora", type: "time" },
+        { name: "participantes", label: "Participantes", type: "textarea", full: true, hint: "Escribe los nombres, uno por línea o separados por coma. El N° de participantes se cuenta solo." },
+        { name: "unidadesParticipantes", label: "Unidades participantes (opcional)", type: "multi", options: CAT().unidades, placeholder: "+ Agregar unidad…", full: true },
+        { name: "objetivo", label: "Temas tratados y acuerdos", type: "textarea", full: true },
+        { name: "respaldo", label: "Enlace al acta (opcional)", full: true, hint: "Drive, SharePoint o acta escaneada." }
       ],
       defaults: () => ({ fecha: ui().hoyISO() }),
-      detail: (rec) => reunionDetalle(rec),
-      rowActions: [{ ico: "🤝", title: "Registrar acuerdo de esta reunión", fn: (rec) => crearAcuerdoDesde(rec, onAcuerdo) }]
+      onFormMount: (m) => {
+        const ta = m.querySelector('[name="participantes"]'); if (!ta) return;
+        const out = document.createElement("div"); out.className = "kpi__sub"; out.style.marginTop = ".25rem";
+        const upd = () => { const n = reuNombres(ta.value).length; out.textContent = n ? n + " participante(s)" : ""; };
+        ta.insertAdjacentElement("afterend", out); ta.addEventListener("input", upd); upd();
+      },
+      onBeforeSave: (data, rec) => {
+        const n = reuNombres(data.participantes).length;
+        if (n) data.nParticipantes = String(n);
+        else if (!rec || !rec.nParticipantes) data.nParticipantes = "";
+        return data;
+      },
+      detail: (rec) => reunionDetalle(rec)
     });
   }
   // Registro maestro: vincula automáticamente los Documentos UBPC (estación

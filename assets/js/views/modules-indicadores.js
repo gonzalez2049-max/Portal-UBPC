@@ -1154,11 +1154,6 @@
     if (mon.length) { const c = mon.filter(m => /complet|realiz|cerr/i.test(m.estado || "")).length;
       out.push({ key: "aud:monitoreo", nombre: "Auditorías / monitoreos completados", programa: "Calidad y seguridad del paciente", tipo: "Proceso", fuente: "Monitoreo del Referente", ruta: "#/ref/home",
         sentido: "Mayor es mejor", meta: null, serie: [{ periodo: "Acumulado", valor: pct(c, mon.length) }], fecha: maxFecha(mon), nota: c + " de " + mon.length + " registros" }); }
-    // Articulación: acuerdos cumplidos
-    const acu = S().all("acuerdos");
-    if (acu.length) { const c = acu.filter(a => /cumpl|complet|cerr|finaliz/i.test(a.estado || "")).length;
-      out.push({ key: "acu:cumplidos", nombre: "Acuerdos cumplidos", programa: "Gestión UBPC", tipo: "Proceso", fuente: "Articulación y respaldo", ruta: "#/coord/m5?tab=acuerdos",
-        sentido: "Mayor es mejor", meta: null, serie: [{ periodo: "Acumulado", valor: pct(c, acu.length) }], fecha: maxFecha(acu), nota: c + " de " + acu.length + " acuerdos" }); }
     // Valor, estado y variación (mismo criterio que los registrados)
     const oficiales = S().all("indicadores");
     out.forEach(c => {

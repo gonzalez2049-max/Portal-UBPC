@@ -239,7 +239,7 @@
       ]) + kpiRow([
         { v: evid, l: "Evidencias entregadas" },
         { v: docsVig, l: "Documentos vigentes" },
-        { v: S().all("colaboraciones").length, l: "Colaboraciones" },
+        { v: S().all("reuniones").length, l: "Reuniones" },
         { v: totalInterv, l: "Intervenciones" }
       ])
 
@@ -252,7 +252,11 @@
         { v: sols.length, l: "Solicitudes gestionadas" },
         { v: planesNT.length, l: "Planes de mejora NT 234" }
       ]))
-      + progR("Articulación y red de colaboración", resumen(repColaboracion().body, [/aporte por pilar/i]))
+      + progR("Reuniones institucionales", kpiRow([
+        { v: S().all("reuniones").length, l: "Reuniones registradas" },
+        { v: S().all("reuniones").reduce((a, r) => a + (Number(r.nParticipantes) || 0), 0), l: "Participaciones" },
+        { v: S().all("reuniones").filter(r => r.respaldo || r.respaldoPapel === "Sí").length, l: "Con acta" }
+      ]))
       + comentario("cuidado")
 
       + pilar(PILARES[1])
@@ -287,7 +291,7 @@
           { "Área": "Fortalecimiento", Indicador: "Personas capacitadas", Valor: cap },
           { "Área": "Evidencia", Indicador: "Evidencias entregadas", Valor: evid },
           { "Área": "Gestión documental", Indicador: "Documentos vigentes", Valor: docsVig },
-          { "Área": "Red de colaboración", Indicador: "Colaboraciones", Valor: S().all("colaboraciones").length },
+          { "Área": "Gestión institucional", Indicador: "Reuniones", Valor: S().all("reuniones").length },
           { "Área": "Intervenciones", Indicador: "Total gestionadas", Valor: totalInterv }
         ]
       }
@@ -374,7 +378,7 @@
       return avg(uds.map(un => { const r = meds.filter(m => m.unidad === un).sort((a, b) => String(a.periodo || "").localeCompare(String(b.periodo || ""))); return NT.globalNT(r[r.length - 1]); }).filter(v => v != null));
     };
     const capacitados = p => { const l = all("actividades"); if (!l.length) return null; return l.filter(a => enPer(a.fecha || a.fechaCreacion, p)).reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0); };
-    const colabs = contar("colaboraciones");
+    const reus = contar("reuniones");
     const planCerradoPIN = x => x.estadoCierre === "Cerrado";
     const planCerradoNT = x => /entreg|complet|cerr/i.test(x.estado || "");
     const planes = () => all("planesIntervencion").map(x => ({ x, cerr: planCerradoPIN(x), ini: x.fechaCreacion, fin: x.fechaCierre || x.fechaModificacion }))
@@ -397,7 +401,7 @@
         { k: "rnao", l: "Cumplimiento RNAO/BPSO", f: rnao, pct: true, c: "#0f8f83", src: "Evaluaciones RNAO/BPSO del período" },
         { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Mediciones NT 234 (última por unidad)" },
         { k: "cap", l: "Funcionarios capacitados", f: capacitados, c: "#7a5cd0", src: "Capacitaciones del período" },
-        { k: "col", l: "Colaboraciones realizadas", f: colabs, c: "#e0912f", src: "Colaboraciones del período" }
+        { k: "col", l: "Reuniones realizadas", f: reus, c: "#e0912f", src: "Reuniones del período" }
       ],
       bloques: [
         { t: "Apoyo y mejora continua", ic: "🛠️", c: "#0f8f83", items: [
@@ -430,7 +434,7 @@
           { l: "Cumplimiento NT 234", f: nt, pct: true, src: "Mediciones NT 234 del período" },
           { l: "Auditorías realizadas", f: p => { const a = all("nt234"), b = all("codigosInternos").filter(c => c.familia === "auditorias"); if (!a.length && !b.length) return null;
               return a.filter(m => enPer(m.periodo || m.fecha || m.fechaCreacion, p)).length + b.filter(c => enPer(c.fecha, p)).length; }, src: "Mediciones NT 234 + informes UBPC-AUD" },
-          { l: "Colaboraciones registradas", f: colabs, src: "Colaboraciones del período" }
+          { l: "Reuniones realizadas", f: reus, src: "Reuniones del período" }
         ] }
       ]
     };
@@ -645,6 +649,29 @@
       excel: { headers: ["Fecha", "Actividad", "Programa", "Tipo", "Estamento", "Capacitados", "Población objetivo", "Cobertura", "Estado"],
         rows: acts.map(a => ({ Fecha: u.fechaCL(a.fecha), Actividad: a.actividad, Programa: a.programa || "BPSO", Tipo: a.tipo,
           Estamento: a.estamento, Capacitados: num(a.personasCapacitadas), "Población objetivo": num(a.poblacionObjetivo) || "", Cobertura: a.cobertura, Estado: a.estado })) }
+    };
+  }
+
+  function repReuniones() {
+    const reus = S().all("reuniones").slice().sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+    const part = reus.reduce((n, r) => n + (Number(r.nParticipantes) || 0), 0);
+    const conActa = reus.filter(r => r.respaldo || r.respaldoPapel === "Sí").length;
+    const udsSet = {}; reus.forEach(r => String(r.unidadesParticipantes || "").split(/\s*,\s*/).filter(x => x && x !== "—").forEach(x => { udsSet[x] = (udsSet[x] || 0) + 1; }));
+    const udRows = Object.keys(udsSet).sort((a, b) => udsSet[b] - udsSet[a]).map(x => [esc(x), udsSet[x]]);
+    const filas = reus.slice(0, 25).map(r => [ui().fechaCL(r.fecha), `<b>${esc(r.tema || "—")}</b>${r.codigo ? `<div class="muted mono" style="font-size:10px">${esc(r.codigo)}</div>` : ""}`, r.nParticipantes || "—", esc(String(r.objetivo || "").slice(0, 140)) || "—"]);
+    return {
+      titulo: "Reporte de Reuniones UBPC", periodo: periodoActual(),
+      body: kpiRow([
+        { v: reus.length, l: "Reuniones" }, { v: part, l: "Participaciones" },
+        { v: Object.keys(udsSet).length, l: "Unidades participantes" }, { v: conActa, l: "Con acta" }
+      ]) + `<h3>Reuniones realizadas</h3>`
+        + (filas.length ? table(["Fecha", "Reunión", "Participantes", "Temas y acuerdos"], filas, ["", "l", "", "l"]) : `<p class="muted">Sin reuniones registradas.</p>`)
+        + (reus.length > 25 ? `<p class="muted" style="font-size:11px">y ${reus.length - 25} más · detalle completo en Excel.</p>` : "")
+        + (udRows.length ? `<h3>Participación por unidad</h3>` + table(["Unidad", "Reuniones"], udRows) : ""),
+      excel: { headers: ["Código", "Fecha", "Reunión", "N° participantes", "Participantes", "Unidades", "Temas y acuerdos", "Acta"],
+        rows: reus.map(r => ({ "Código": r.codigo || "", Fecha: ui().fechaCL(r.fecha), "Reunión": r.tema || "", "N° participantes": r.nParticipantes || "",
+          Participantes: /^\d+$/.test(String(r.participantes || "").trim()) ? "" : (r.participantes || ""), Unidades: r.unidadesParticipantes || "",
+          "Temas y acuerdos": r.objetivo || "", Acta: r.respaldo || (r.respaldoPapel === "Sí" ? "Papel" : "") })) }
     };
   }
 
@@ -1273,7 +1300,7 @@
     { key: "capacidad", title: "Capacidad Operativa y Producción", icon: "🧮", desc: "Índice de capacidad (¿se necesita otra enfermera?), evolución y producción de la UBPC del mes, para la SDGC.", build: repCapacidadProduccion },
     { key: "evidencia", title: "Evidencia entregada", icon: "🔬", desc: "Cantidad y tipo de evidencia difundida: EVI Científica y EVI Clínico.", build: repEvidencia },
     { key: "documental", title: "Gestión Documental", icon: "🗂️", desc: "Inventario de documentos, versiones, estado y V°B° UBPC.", build: repDocumental },
-    { key: "colaboracion", title: "Red de Colaboración", icon: "🌐", desc: "Colaboraciones institucionales y participación.", build: repColaboracion }
+    { key: "reuniones", title: "Reuniones", icon: "📅", desc: "Reuniones de la UBPC: participantes, unidades y actas.", build: repReuniones }
   ];
 
   /* ---------- Vista ---------- */

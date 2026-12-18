@@ -18,13 +18,10 @@
     { col: "indicadores", ic: "📏", mod: "Indicadores UBPC", route: "#/coord/indicadores" },
     { col: "actividades", ic: "🎓", mod: "Fortalecimiento", route: "#/coord/m4" },
     { col: "reconocimientos", ic: "🏆", mod: "Reconocimientos", route: "#/coord/m4?tab=reconocimientos" },
-    { col: "reuniones", ic: "📅", mod: "Reuniones y acuerdos", route: "#/coord/m5?tab=reuniones" },
-    { col: "acuerdos", ic: "🤝", mod: "Acuerdos", route: "#/coord/m5?tab=reuniones" },
+    { col: "reuniones", ic: "📅", mod: "Reuniones", route: "#/coord/m5?tab=reuniones" },
     { col: "nt234", ic: "📊", mod: "Norma Técnica 234", route: "#/coord/m1?tab=nt234" },
     { col: "planesNT234", ic: "🛠️", mod: "Planes de mejora NT 234", route: "#/coord/m1?tab=nt234&sub=planes" },
-    { col: "colaboraciones", ic: "🌐", mod: "Colaboraciones y red", route: "#/coord/m5?tab=colaboraciones" },
-    { col: "articulaciones", ic: "🏛️", mod: "Colaboraciones · Articulación", route: "#/coord/m5?tab=colaboraciones" },
-    { col: "entrenamientoBPSO", ic: "🎯", mod: "Entrenamiento BPSO", route: "#/coord/m5?tab=entrenamiento" },
+    { col: "entrenamientoBPSO", ic: "🎯", mod: "Entrenamiento BPSO", route: "#/coord/m4?tab=entrenamiento" },
     { col: "solicitudes", ic: "📨", mod: "Enlace con el Referente", route: "#/coord/enlace" },
     { col: "hitos", ic: "⭐", mod: "Línea de tiempo", route: "#/coord/home" }
   ];

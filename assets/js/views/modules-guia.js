@@ -62,13 +62,13 @@
       "Registra asesorías, visitas técnicas y cursos en el Módulo de Red de Colaboración.",
       "Alinea cada colaboración con un pilar estratégico de la Unidad." ],
       ej: "Coordina una visita técnica con otra UCI para conocer su bundle de prevención de LPP y registra el aprendizaje.",
-      link: { label: "Ir a Red de Colaboración", route: "#/coord/m5?tab=colaboraciones" } },
+      link: { label: "Ir a Reuniones", route: "#/coord/m5?tab=reuniones" } },
     { ic: "🗂️", c: "#5f7d76", t: "Respaldar y dar trazabilidad a todo", p: [
       "Deja evidencia de cada decisión: actas, acuerdos, respaldos y códigos internos permanentes.",
       "Usa los códigos automáticos (UBPC-DOC, UBPC-REU, etc.) como referencia oficial.",
       "Exporta respaldos periódicos de los datos del portal (Configuración)." ],
       ej: "Antes de un comité, exporta un respaldo del portal y adjunta los códigos de los documentos y reuniones que citarás.",
-      link: { label: "Ir a Reuniones y acuerdos", route: "#/coord/m5?tab=reuniones" } }
+      link: { label: "Ir a Reuniones", route: "#/coord/m5?tab=reuniones" } }
   ];
 
   // Caja de herramientas para implementar el Programa RNAO / BPSO
