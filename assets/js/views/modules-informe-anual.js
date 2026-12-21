@@ -1350,6 +1350,87 @@
     div.Section1{page:Section1}
     table#hdrftr{margin:0 0 0 900in;width:1px;height:1px;overflow:hidden}
   `;
+
+  /* ---------- Word: estilos EN LÍNEA (Word ignora la mayoría de las clases) ---------- */
+  function imgSize(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth || 1, h: i.naturalHeight || 1 }); i.onerror = () => ok(null); i.src = src; setTimeout(() => ok(null), 4000); }); }
+  // Fija ancho y alto proporcionales (sin esto Word estira las imágenes).
+  async function fijarImagenes(root, maxW, maxH) {
+    for (const im of [...root.querySelectorAll("img")]) {
+      const src = im.getAttribute("src") || ""; if (!/^data:image\//.test(src)) continue;
+      const z = await imgSize(src); if (!z) continue;
+      const logo = im.classList.contains("ia-cover__logo") || im.dataset.logo;
+      const MW = logo ? 140 : (Number(im.getAttribute("width")) || maxW || 600), MH = logo ? 62 : (maxH || 420);
+      const k = Math.min(MW / z.w, MH / z.h, logo ? 10 : 1);
+      im.setAttribute("width", String(Math.max(1, Math.round(z.w * k)))); im.setAttribute("height", String(Math.max(1, Math.round(z.h * k))));
+      im.setAttribute("style", `width:${Math.round(z.w * k)}px;height:${Math.round(z.h * k)}px`);
+    }
+  }
+  function wordify(root) {
+    const d = root.ownerDocument;
+    const st = (sel, css) => root.querySelectorAll(sel).forEach(el => el.setAttribute("style", css + ";" + (el.getAttribute("style") || "")));
+    const toP = (el, css) => { const p = d.createElement("p"); p.innerHTML = el.innerHTML; p.setAttribute("style", "margin:0;" + css); el.replaceWith(p); return p; };
+    const FT = "font-family:Calibri,Arial,sans-serif";
+    // Bloques con borde → tabla de una celda (Word no dibuja bien bordes de div)
+    [...root.querySelectorAll(".ia-blk")].reverse().forEach(b => {
+      const t = b.querySelector(":scope > .ia-blk__t"); const tt = t ? t.innerHTML : ""; if (t) t.remove();
+      const tb = d.createElement("table"); tb.setAttribute("width", "100%"); tb.setAttribute("cellspacing", "0"); tb.setAttribute("cellpadding", "0");
+      tb.setAttribute("style", "border-collapse:collapse;width:100%;margin:4pt 0 8pt");
+      tb.innerHTML = `<tr><td style="border:1px solid #d9e0e8;padding:5pt 8pt;vertical-align:top">${tt ? `<p style="margin:0 0 4pt;font-size:9pt;font-weight:bold;color:#0b6e6e;text-transform:uppercase;${FT}">${tt}</p>` : ""}${b.innerHTML}</td></tr>`;
+      b.replaceWith(tb);
+    });
+    // Tarjetas de indicadores
+    root.querySelectorAll("table.ia-kpis").forEach(t => { t.setAttribute("width", "100%"); t.setAttribute("cellspacing", "0"); t.setAttribute("style", "border-collapse:collapse;width:100%;margin:2pt 0 8pt"); });
+    root.querySelectorAll("td.ia-kpi").forEach(td => {
+      const tone = td.classList.contains("ia-kpi--ok") ? "#2f8a5b" : td.classList.contains("ia-kpi--warn") ? "#c9822b" : "#0b6e6e";
+      td.setAttribute("style", td.classList.contains("ia-kpi--blank") ? "border:none" : `border:1px solid #d9e0e8;border-top:3pt solid ${tone};padding:5pt 6pt;vertical-align:top;background:#ffffff`);
+    });
+    root.querySelectorAll(".ia-kpi__v").forEach(el => toP(el, "font-family:Georgia,serif;font-size:16pt;font-weight:bold;color:#17324d;line-height:1.1"));
+    root.querySelectorAll(".ia-kpi__l").forEach(el => toP(el, `font-size:8.5pt;font-weight:bold;color:#33475b;${FT}`));
+    root.querySelectorAll(".ia-kpi__s").forEach(el => toP(el, `font-size:7.5pt;color:#5b6b7c;${FT}`));
+    // Tablas de datos
+    root.querySelectorAll("table.ia-tbl").forEach(t => { t.setAttribute("width", "100%"); t.setAttribute("cellspacing", "0"); t.setAttribute("cellpadding", "0"); t.setAttribute("style", "border-collapse:collapse;width:100%;margin:4pt 0 8pt"); });
+    root.querySelectorAll("table.ia-tbl th").forEach(th => th.setAttribute("style", `background:#17324d;color:#ffffff;font-size:8.5pt;font-weight:bold;padding:4pt 5pt;border:1px solid #17324d;text-align:${th.classList.contains("a-l") ? "left" : "center"};${FT}` + (th.style.width ? ";width:" + th.style.width : "")));
+    root.querySelectorAll("table.ia-tbl tbody tr").forEach((tr, i) => tr.querySelectorAll("td").forEach(td => td.setAttribute("style", `font-size:8.8pt;padding:3pt 5pt;border:1px solid #d9e0e8;vertical-align:top;text-align:${td.classList.contains("a-l") ? "left" : td.classList.contains("a-r") ? "right" : "center"};${i % 2 ? "background:#f7f9fb;" : ""}${FT}`)));
+    // Dos columnas
+    root.querySelectorAll("table.ia-two").forEach(t => { t.setAttribute("width", "100%"); t.setAttribute("style", "border-collapse:collapse;width:100%"); t.querySelectorAll(":scope > tbody > tr > td").forEach((td, i) => td.setAttribute("style", `width:50%;vertical-align:top;border:none;padding:0 ${i ? 0 : 6}pt 0 ${i ? 6 : 0}pt`)); });
+    // Pilares, balance, índice, línea de tiempo, firmas
+    root.querySelectorAll("table.ia-pil, table.ia-bal, table.ia-idx, table.ia-tl, table.ia-firmas").forEach(t => { t.setAttribute("width", "100%"); t.setAttribute("cellspacing", "0"); t.setAttribute("style", "border-collapse:collapse;width:100%;margin:4pt 0 8pt"); });
+    st(".ia-pil td", "border-bottom:1px solid #d9e0e8;padding:5pt 6pt;vertical-align:top");
+    st(".ia-pil td.ia-pil__n", "background:#0b6e6e;color:#ffffff;font-family:Georgia,serif;font-size:18pt;font-weight:bold;text-align:center;width:36pt;vertical-align:middle");
+    st(".ia-bal td", "border:1px solid #d9e0e8;padding:6pt 8pt;vertical-align:top");
+    root.querySelectorAll(".ia-bal td.ia-bal__h").forEach(td => td.setAttribute("style", `background:#f4f6f9;color:#17324d;width:26%;border:1px solid #d9e0e8;border-left:4pt solid ${(td.style.borderLeftColor || "#0b6e6e")};padding:6pt 8pt;vertical-align:top;${FT}`));
+    st(".ia-idx td", `padding:1.5pt 2pt;font-size:9.5pt;border-bottom:1px dotted #c9d3de;${FT}`);
+    st(".ia-idx tr.ia-idx__r--1 td", "font-weight:bold;color:#17324d");
+    st(".ia-idx tr.ia-idx__r--2 td.t", "padding-left:16pt;font-size:8.5pt;font-weight:normal;color:#33475b");
+    st(".ia-idx td.p", "text-align:right;width:40pt;color:#0b6e6e;font-weight:bold");
+    st(".ia-tl td", "border-bottom:1px solid #eef2f5;padding:4pt;vertical-align:top");
+    st(".ia-tl td.ia-tl__m", "width:70pt;text-align:right;color:#17324d;text-transform:capitalize");
+    root.querySelectorAll(".ia-tl__dot").forEach(td => { td.innerHTML = "●"; td.setAttribute("style", "width:14pt;text-align:center;color:#0b6e6e;vertical-align:top;border-bottom:1px solid #eef2f5"); });
+    root.querySelectorAll(".ia-tl__i").forEach(el => toP(el, `font-size:9pt;border-left:2.25pt solid #139a92;padding-left:5pt;margin:0 0 2pt;${FT}`));
+    st(".ia-firmas td", "text-align:center;width:50%;padding:40pt 18pt 0;border:none;font-size:9.5pt");
+    root.querySelectorAll(".ia-firma__l").forEach(el => toP(el, "border-top:1px solid #1e2b3a;font-size:2pt;margin:0 10pt 4pt").innerHTML = "&nbsp;");
+    // Títulos
+    root.querySelectorAll(".ia-cap__h").forEach(h => {
+      const n = h.querySelector(".ia-cap__n"), t = h.querySelector("h1"), sub = h.querySelector(".ia-cap__sub");
+      const x = d.createElement("div");
+      x.innerHTML = `<h1 style="font-family:Georgia,serif;font-size:17pt;color:#17324d;margin:0 0 2pt;border-bottom:2.25pt solid #0b6e6e;padding-bottom:4pt;mso-outline-level:1">${n && n.textContent.trim() ? `<span style="color:#0b6e6e">${esc(n.textContent.trim())}.</span> ` : ""}${t ? esc(t.textContent) : ""}</h1>${sub ? `<p style="font-size:9pt;color:#5b6b7c;margin:0 0 8pt;${FT}">${sub.innerHTML}</p>` : ""}`;
+      h.replaceWith(...x.childNodes);
+    });
+    root.querySelectorAll("h2.ia-h2").forEach(h => h.setAttribute("style", "font-family:Georgia,serif;font-size:12.5pt;color:#17324d;margin:12pt 0 5pt;border-left:3pt solid #0b6e6e;padding:2pt 0 2pt 6pt;background:#f4f6f9;mso-outline-level:2"));
+    root.querySelectorAll("h2.ia-h2 span").forEach(sp => sp.setAttribute("style", "color:#0b6e6e"));
+    st("h3.ia-h3", `font-size:10.5pt;color:#0b6e6e;margin:9pt 0 4pt;text-transform:uppercase;${FT}`);
+    // Textos auxiliares
+    root.querySelectorAll(".ia-nota").forEach(el => el.setAttribute("style", `font-size:8pt;color:#5b6b7c;margin:2pt 0 7pt;${FT}`));
+    root.querySelectorAll(".ia-nodata,.ia-pend").forEach(el => el.setAttribute("style", `font-size:9pt;color:#8a97a6;font-style:italic;background:#f4f6f9;padding:4pt 6pt;margin:3pt 0 7pt;${FT}`));
+    st(".ia-sr", "color:#8a97a6;font-style:italic");
+    st(".ia-cod", "font-size:7.5pt;color:#5b6b7c");
+    st(".ia-d--up", "color:#2f8a5b;font-weight:bold;font-size:8pt"); st(".ia-d--down", "color:#b93a46;font-weight:bold;font-size:8pt"); st(".ia-d--eq", "color:#5b6b7c;font-size:8pt");
+    root.querySelectorAll(".ia-chip").forEach(c => c.setAttribute("style", `font-size:8pt;font-weight:bold;color:${c.classList.contains("ia-chip--ok") ? "#2f8a5b" : c.classList.contains("ia-chip--warn") ? "#c9822b" : c.classList.contains("ia-chip--bad") ? "#b93a46" : "#5b6b7c"}`));
+    root.querySelectorAll(".ia-guia__info").forEach(el => el.setAttribute("style", `font-size:9pt;color:#33475b;background:#f4f6f9;padding:5pt 7pt;margin:3pt 0 6pt;${FT}`));
+    root.querySelectorAll(".ia-txt p, .ia-txt li, section p:not([style]), section li").forEach(p => { if (!p.closest("td") || p.closest(".ia-bal__c,.ia-pil")) p.setAttribute("style", (p.getAttribute("style") || "") + `;text-align:justify;${FT};font-size:10.5pt;margin:0 0 5pt`); });
+    root.querySelectorAll(".ia-anx__d").forEach(el => el.setAttribute("style", `font-size:9pt;color:#33475b;text-align:center;${FT}`));
+    root.querySelectorAll(".ia-anx__h").forEach(el => el.setAttribute("style", `font-size:10pt;color:#17324d;margin:6pt 0 4pt;${FT}`));
+  }
   async function descargarWord(rec) {
     return conEspera("#ia-word", "Generando Word…", async () => {
       await cargarLogo();
@@ -1362,12 +1443,19 @@
         for (const svg of [...host.querySelectorAll("svg")]) {
           try { const p = await svgAPng(svg); const loc = addImg(p.data, "image/png"); const ww = Math.min(640, p.w); const img = xdoc.createElement("img"); img.setAttribute("src", loc); img.width = ww; img.height = Math.round(p.h * ww / p.w); svg.replaceWith(img); } catch (e) { svg.remove(); }
         }
-        host.querySelectorAll("img").forEach(im => { const s = im.getAttribute("src") || ""; if (/^data:image\//.test(s)) { const mime = s.slice(5, s.indexOf(";")); im.setAttribute("src", addImg(s, mime)); if (!im.getAttribute("width")) im.setAttribute("width", im.classList.contains("ia-cover__logo") ? "70" : "560"); } else if (/huap-logo/.test(s) && HUAP_DATA) { im.setAttribute("src", addImg(HUAP_DATA, "image/png")); im.setAttribute("width", "70"); } });
+        host.querySelectorAll("img").forEach(im => { if (/huap-logo/.test(im.getAttribute("src") || "") && HUAP_DATA) im.setAttribute("src", HUAP_DATA); });
+        await fijarImagenes(host, 600, 460);
+        host.querySelectorAll("img").forEach(im => { const s = im.getAttribute("src") || ""; if (/^data:image\//.test(s)) im.setAttribute("src", addImg(s, s.slice(5, s.indexOf(";")))); });
         // Portada para Word (tabla, sin flex)
         const cov = host.querySelector(".ia-cover");
         if (cov) {
           const logos = cov.querySelector(".ia-cover__logos"); const meta = cov.querySelector(".ia-cover__meta");
-          cov.outerHTML = `<div class="ia-cover-w">${logos ? logos.outerHTML : ""}<p style="margin-top:80pt;font-size:10pt;letter-spacing:3pt;color:#0b6e6e;text-transform:uppercase"><b>Informe institucional</b></p>
+          if (logos) { logos.setAttribute("width", "100%"); logos.setAttribute("style", "border-collapse:collapse;width:100%");
+            logos.querySelectorAll("td").forEach((td, i) => td.setAttribute("style", `border:none;vertical-align:middle;text-align:${i ? "right" : "left"};width:50%;padding:0`));
+            logos.querySelectorAll(".ia-cover__inst").forEach(x => { const sp = xdoc.createElement("span"); sp.innerHTML = " " + x.innerHTML.replace(/<br\s*\/?>/g, " "); sp.setAttribute("style", "font-size:9pt;color:#5b6b7c;font-family:Calibri,Arial,sans-serif"); x.replaceWith(sp); });
+            logos.querySelectorAll(".ia-cover__ubpc").forEach(x => { const sp = xdoc.createElement("span"); sp.textContent = "UBPC"; sp.setAttribute("style", "background:#0b6e6e;color:#ffffff;font-family:Georgia,serif;font-size:16pt;font-weight:bold;padding:4pt 10pt"); x.replaceWith(sp); }); }
+          if (meta) { meta.querySelectorAll("td").forEach((td, i) => td.setAttribute("style", `border-bottom:1px solid #e3e8ee;padding:4pt 6pt;font-size:9.5pt;font-family:Calibri,Arial,sans-serif;${i % 2 ? "" : "color:#5b6b7c;width:45%"}`)); }
+          cov.outerHTML = `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin-bottom:14pt"><tr><td style="background:#0b6e6e;height:6pt;font-size:3pt;line-height:6pt;border:none">&nbsp;</td></tr></table><div class="ia-cover-w" style="text-align:center">${logos ? logos.outerHTML : ""}<p style="margin-top:80pt;font-size:10pt;letter-spacing:3pt;color:#0b6e6e;text-transform:uppercase"><b>Informe institucional</b></p>
             <p style="font-family:Georgia,serif;font-size:32pt;color:#17324d;margin:6pt 0"><b>Informe Anual de Gestión</b></p>
             <p style="font-family:Georgia,serif;font-size:54pt;color:#0b6e6e;margin:0"><b>${esc(rec.anio)}</b></p>
             <p style="font-size:14pt;color:#17324d;margin-top:20pt"><b>Unidad de Buenas Prácticas Clínicas · UBPC</b></p><p style="font-size:12pt;color:#5b6b7c">Subdirección de Gestión del Cuidado</p>
@@ -1388,9 +1476,8 @@
         // Índice estático con las páginas calculadas en el PDF (si aún no se generó, sin números).
         if (idx) { idx.querySelectorAll(".ia-idx-p").forEach(sp => { sp.textContent = (rec.paginas || {})[sp.dataset.for] || ""; });
           if (!Object.keys(rec.paginas || {}).length) idx.insertAdjacentHTML("beforebegin", `<p class="ia-nota">Los números de página del índice se completan después de generar la vista previa o el PDF.</p>`); }
-        host.querySelectorAll("h1").forEach(h => { const c = h.closest(".ia-cap__h"); const n = c && c.querySelector(".ia-cap__n"); if (n && n.textContent.trim()) h.textContent = n.textContent.trim() + ". " + h.textContent; });
-        host.querySelectorAll(".ia-cap__n").forEach(n => n.remove());
         host.querySelectorAll(".no-export,[data-ia-act]").forEach(n => n.remove());
+        wordify(host);
         const corte = fechaCL(D.R.corte);
         const body = `<div class="Section1">${host.innerHTML}
           <table id="hdrftr" border="0" cellspacing="0" cellpadding="0"><tr><td>
@@ -1413,7 +1500,7 @@
 
   U.informeAnual = { computeData, renderDoc, generarPDF, nuevoRegistro, SECCIONES, PILARES,
     // Motor compartido con otros documentos institucionales (p. ej. Plan Anual de Trabajo).
-    engine: { IA_CSS, C, cortes, cargarScript, cargarLogo, logo: () => HUAP_DATA, recActual: () => recActual(null) } };
+    engine: { IA_CSS, C, cortes, wordify, fijarImagenes, cargarScript, cargarLogo, logo: () => HUAP_DATA, recActual: () => recActual(null) } };
   U.coord.views.informeAnual = view;
   U.coord.binders.informeAnual = bind;
 })();
