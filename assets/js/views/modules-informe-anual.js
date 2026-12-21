@@ -682,7 +682,7 @@
         ${tabla(["Unidad", "Línea base", "Última evaluación del período", "Variación", "Evaluaciones"], cmp, { al: ["l", "c", "c", "c", "c"], vacio: "Sin mediciones registradas para esta guía." })}
         ${g.indicadores.length ? bloque("Indicadores de la guía (última evaluación del período por unidad, promedio)", chartBarsH(g.indicadores.map(i => ({ l: i.l, v: i.v })), { pct: true, max: 100, meta: g.meta, lw: 230 }), "ia-avoid") : ""}
         ${g.planes.length ? h3("Planes de implementación") + tabla(["Unidad", "Objetivo / brecha", "Inicio", "Término", "Acciones", "Estado"], g.planes.map(p => [esc(p.unidad), esc(p.objetivo), fechaCL(p.inicio), fechaCL(p.fin), p.acciones ? `${p.accDone}/${p.acciones} completadas` : "—", esc(p.estado)]), { al: ["l", "l", "c", "c", "c", "c"] }) : ""}
-        ${g.comite.length ? h3("Comité implementador") + tabla(["Nombre", "Cargo", "Unidad", "Funciones"], g.comite.map(c => [esc(c.nombre), esc(c.cargo), esc(c.unidad), esc(c.funciones)]), { al: ["l", "l", "l", "l"] }) : ""}
+        ${g.comite.length ? h3("Comité implementador") + tabla(["Nombre", "Cargo", "Unidad"], g.comite.map(c => [esc(c.nombre), esc(c.cargo), esc(c.unidad)]), { al: ["l", "l", "l"], w: ["36%", "28%", "36%"] }) : ""}
         ${bloque("Brechas, avances y desafíos de la guía", ed(ctx, "p3." + g.slug + ".analisis", "Brechas, avances y desafíos de esta guía…"))}
       </div>`;
     }).join("");
@@ -700,7 +700,7 @@
       ${h2("Formación y participación de Champions")}
       ${tabla(["Guía", "Champions activos", "Champions registrados", "Participaciones del período", "Horas"], champG, { al: ["l", "c", "c", "c", "c"], vacio: "Sin Champions asociados a guías." })}
       ${h2("Comité implementador")}
-      ${tabla(["Guía", "Nombre", "Cargo", "Unidad", "Funciones"], R3.comite.map(c => [esc(c.guia), esc(c.nombre), esc(c.cargo), esc(c.unidad), esc(c.funciones)]), { al: ["l", "l", "l", "l", "l"], vacio: "Sin integrantes de comité registrados en las guías." })}
+      ${tabla(["Guía", "Nombre", "Cargo", "Unidad"], R3.comite.map(c => [esc(c.guia), esc(c.nombre), esc(c.cargo), esc(c.unidad)]), { al: ["l", "l", "l", "l"], vacio: "Sin integrantes de comité registrados en las guías." })}
       ${h2("Principales hitos del programa")}
       ${tabla(["Fecha", "Hito", "Descripción"], R3.hitos.map(h => [fechaCL(h.fecha), `<b>${esc(h.titulo)}</b>`, esc(h.desc)]), { al: ["c", "l", "l"], vacio: "Sin hitos del programa registrados en el período." })}
       ${h2("Brechas, avances y desafíos del programa")}
