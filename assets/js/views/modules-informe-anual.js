@@ -127,11 +127,20 @@
     const acciones = all("accionesRNAO");
     const hitosAll = all("hitos").filter(h => inR(h.fecha, R));
 
-    const nombresGuias = [...new Set(guiasAll.filter(g => g.estado !== "Inactiva").map(g => g.nombre).concat(evals.map(e => e.guia)).filter(Boolean))];
+    // Los registros guardan la guía por su ÁREA («Lesiones por presión») o por su nombre completo:
+    // se reconocen ambas formas para conectar cada registro con su guía.
+    const gk = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const guiaDe = v => { const k = gk(v); if (!k || k === "—") return null;
+      return guiasAll.find(g => gk(g.nombre) === k) || guiasAll.find(g => g.area && gk(g.area) === k)
+        || guiasAll.find(g => g.area && (k.includes(gk(g.area)) || gk(g.nombre).includes(k))) || null; };
+    const usados = new Set(evals.concat(planesInt, acts, ents, champs, convs).map(r => { const g = guiaDe(r.guia); return g ? g.id : null; }).filter(Boolean));
+    const huerfanas = [...new Set(evals.map(e => e.guia).filter(v => v && !guiaDe(v)))];
+    const nombresGuias = guiasAll.filter(g => g.estado !== "Inactiva" || usados.has(g.id)).map(g => g.nombre).concat(huerfanas);
     const guias = nombresGuias.map(nombre => {
       const g = guiasAll.find(x => x.nombre === nombre) || {};
-      const ev = evals.filter(e => e.guia === nombre).sort((a, b) => evDate(a).localeCompare(evDate(b)));
-      const evTodas = evalsAll.filter(e => e.guia === nombre && evDate(e) <= R.hasta).sort((a, b) => evDate(a).localeCompare(evDate(b)));
+      const esDe = v => g.id ? (guiaDe(v) || {}).id === g.id : v === nombre;
+      const ev = evals.filter(e => esDe(e.guia)).sort((a, b) => evDate(a).localeCompare(evDate(b)));
+      const evTodas = evalsAll.filter(e => esDe(e.guia) && evDate(e) <= R.hasta).sort((a, b) => evDate(a).localeCompare(evDate(b)));
       const lb = evTodas.filter(e => /l[ií]nea\s*base/i.test(e.tipo || ""));
       const seg = ev.filter(e => !/l[ií]nea\s*base/i.test(e.tipo || ""));
       const unidades = [...new Set(evTodas.map(e => e.unidad).concat((g.unidades || []).map(x => x.unidad)).filter(x => x && x !== "Todas las unidades"))];
@@ -145,12 +154,12 @@
       const indM = {}; Object.values(ultPorU).forEach(e => (e.indicadores || []).forEach(i => { const v = pctInd(i); if (v == null || !i.nombre) return; (indM[i.nombre] = indM[i.nombre] || []).push(v); }));
       const indicadores = Object.keys(indM).map(k => ({ l: k, v: avg(indM[k]) }));
       const meta = ev.length ? (Number(ev[ev.length - 1].meta) || metaRNAO) : metaRNAO;
-      const pl = planesInt.filter(p => p.guia === nombre).map(p => ({ unidad: p.unidad || "—", objetivo: p.objetivo || p.brecha || "", estado: p.estadoCierre || "Abierto", inicio: norm(p.plazoInicio), fin: norm(p.plazoFin), acciones: (p.acciones || []).filter(a => (a.accion || "").trim()).length, accDone: (p.acciones || []).filter(a => /complet/i.test(a.estado || "")).length }));
-      const acc = acciones.filter(a => a.guia === nombre && (inR(a.fechaComprometida, R) || inR(a.fechaCreacion, R)));
-      const ga = acts.filter(a => a.guia === nombre), ge = ents.filter(a => a.guia === nombre);
-      const gc = champs.filter(c => c.guia === nombre), gca = gc.filter(c => c.estado !== "Inactivo");
+      const pl = planesInt.filter(p => esDe(p.guia)).map(p => ({ unidad: p.unidad || "—", objetivo: p.objetivo || p.brecha || "", estado: p.estadoCierre || "Abierto", inicio: norm(p.plazoInicio), fin: norm(p.plazoFin), acciones: (p.acciones || []).filter(a => (a.accion || "").trim()).length, accDone: (p.acciones || []).filter(a => /complet/i.test(a.estado || "")).length }));
+      const acc = acciones.filter(a => esDe(a.guia) && (inR(a.fechaComprometida, R) || inR(a.fechaCreacion, R)));
+      const ga = acts.filter(a => esDe(a.guia)), ge = ents.filter(a => esDe(a.guia));
+      const gc = champs.filter(c => esDe(c.guia)), gca = gc.filter(c => c.estado !== "Inactivo");
       const gp = part.filter(p => gc.some(c => c.id === p.championId));
-      const gconv = convs.filter(c => c.guia === nombre);
+      const gconv = convs.filter(c => esDe(c.guia));
       const etapas = [
         { k: "diagnostico", l: "Diagnóstico", det: lb.length ? `${lb.length} medición(es) de línea base · ${[...new Set(lb.map(e => e.unidad))].length} unidad(es)` : "", n: lb.length },
         { k: "planificacion", l: "Planificación", det: pl.length ? `${pl.length} plan(es) de implementación` + (acc.length ? ` · ${acc.length} acción(es) de mejora` : "") : (acc.length ? `${acc.length} acción(es) de mejora` : ""), n: pl.length + acc.length },
