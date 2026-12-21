@@ -915,7 +915,10 @@
   // Unidades implementadoras (múltiples) con jefatura y líder de Buenas Prácticas
   function guiaUnidades(rec) {
     if (rec && Array.isArray(rec.unidades) && rec.unidades.length) return rec.unidades;
-    if (rec && rec.unidadesImplementadoras) return rec.unidadesImplementadoras.split(",").map(s => ({ unidad: s.trim() })).filter(x => x.unidad);
+    // Puede venir como texto ("UTI, UCM") o como lista (semilla inicial: []).
+    const ui0 = rec && rec.unidadesImplementadoras;
+    const lista = Array.isArray(ui0) ? ui0 : (typeof ui0 === "string" ? ui0.split(",") : []);
+    if (lista.length) return lista.map(s => (s && typeof s === "object") ? { unidad: String(s.unidad || "").trim(), jefatura: s.jefatura || "", lider: s.lider || "", colider: s.colider || "" } : { unidad: String(s || "").trim() }).filter(x => x.unidad);
     return [];
   }
   function guiaUnitRow(r) {
