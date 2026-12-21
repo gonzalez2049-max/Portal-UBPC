@@ -85,15 +85,22 @@
         <h2>7. Conclusión</h2><p>Síntesis y nivel de cumplimiento global.</p>`
     },
     protocolo: {
-      label: "Protocolo / Procedimiento", ic: "📘", color: "#1554b8",
-      titulo: "Protocolo / Procedimiento · UBPC",
-      html: `<h2>1. Objetivo</h2><p>Finalidad del protocolo o procedimiento.</p>
-        <h2>2. Alcance</h2><p>Unidades y situaciones en que aplica.</p>
-        <h2>3. Responsables</h2><ul><li>Rol — responsabilidad</li></ul>
-        <h2>4. Definiciones</h2><p>Términos clave.</p>
-        <h2>5. Desarrollo del procedimiento</h2><ol><li>Paso 1</li><li>Paso 2</li><li>Paso 3</li></ol>
-        <h2>6. Registros y evidencias</h2><p>Documentos y registros asociados.</p>
-        <h2>7. Referencias</h2><ul><li>Guía / norma de referencia</li></ul>`
+      label: "Plan de Trabajo UBPC", ic: "📋", color: "#1554b8",
+      titulo: "Plan de Trabajo · UBPC",
+      html: `<h2>1. Presentación y diagnóstico</h2><p>Situación actual de la Unidad, brechas detectadas y prioridades del período.</p>
+        <h2>2. Objetivo general</h2><p>Lo que la UBPC busca lograr en el período.</p>
+        <h2>3. Objetivos específicos</h2><ol><li>Objetivo específico 1</li><li>Objetivo específico 2</li><li>Objetivo específico 3</li></ol>
+        <h2>4. Líneas de trabajo y actividades</h2>
+        <table><thead><tr><th>Línea de trabajo</th><th>Actividad</th><th>Responsable</th><th>Plazo</th><th>Indicador / meta</th></tr></thead>
+        <tbody><tr><td>Programa RNAO / BPSO</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Norma Técnica 234</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Capacitación y entrenamiento</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Gestión institucional</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></tbody></table>
+        <h2>5. Cronograma</h2>
+        <table><thead><tr><th>Actividad</th><th>1er trimestre</th><th>2° trimestre</th><th>3er trimestre</th><th>4° trimestre</th></tr></thead>
+        <tbody><tr><td>—</td><td></td><td></td><td></td><td></td></tr><tr><td>—</td><td></td><td></td><td></td><td></td></tr></tbody></table>
+        <h2>6. Recursos y coordinación</h2><p>Recursos humanos, materiales y articulación con unidades y jefaturas.</p>
+        <h2>7. Seguimiento y evaluación</h2><p>Cómo y cada cuánto se revisará el avance del plan (indicadores, reuniones, informes).</p>`
     },
     planCapacitacion: {
       label: "Plan de Entrenamiento · Transferencia del Conocimiento", ic: "🎓", color: "#37a04a",
@@ -440,11 +447,37 @@
   }
 
   function mount(container, params) {
+    try { migrarProtocolo(); } catch (e) {}
     if (params && params.doc) {
       const d = S().get("docsTrabajo", params.doc);
       if (d) { openEditor(container, d); return; }
     }
     renderList(container, params);
+  }
+
+  // Migración: la antigua plantilla «Protocolo / Procedimiento» ahora es «Plan de Trabajo UBPC».
+  // Solo cambia lo que sigue igual a la plantilla original (no toca texto escrito por el usuario).
+  const PROTO_OLD_HTML = `<h2>1. Objetivo</h2><p>Finalidad del protocolo o procedimiento.</p>
+        <h2>2. Alcance</h2><p>Unidades y situaciones en que aplica.</p>
+        <h2>3. Responsables</h2><ul><li>Rol — responsabilidad</li></ul>
+        <h2>4. Definiciones</h2><p>Términos clave.</p>
+        <h2>5. Desarrollo del procedimiento</h2><ol><li>Paso 1</li><li>Paso 2</li><li>Paso 3</li></ol>
+        <h2>6. Registros y evidencias</h2><p>Documentos y registros asociados.</p>
+        <h2>7. Referencias</h2><ul><li>Guía / norma de referencia</li></ul>`;
+  function migrarProtocolo() {
+    const norm = x => String(x || "").replace(/\s+/g, " ").trim();
+    const viejo = norm(PROTO_OLD_HTML), nuevo = PLANTILLAS.protocolo.html;
+    S().all("docsTrabajo").filter(d => d.plantilla === "protocolo").forEach(d => {
+      let c = String(d.contenido || ""), t = d.titulo; const c0 = c, t0 = t;
+      c = c.replace(/(<div class="doc-cover__kind">)\s*Protocolo \/ Procedimiento\s*(<\/div>)/g, "$1Plan de Trabajo UBPC$2");
+      if (/^\s*Protocolo \/ Procedimiento · UBPC\s*$/.test(t || "")) {
+        t = "Plan de Trabajo · UBPC";
+        c = c.replace(/(<h1 class="doc-cover__title">)\s*Protocolo \/ Procedimiento · UBPC\s*(<\/h1>)/g, "$1Plan de Trabajo · UBPC$2");
+      }
+      const cn = norm(c); const k = cn.indexOf(viejo);
+      if (k >= 0) c = cn.slice(0, k) + nuevo + cn.slice(k + viejo.length);
+      if (c !== c0 || t !== t0) S().update("docsTrabajo", d.id, { contenido: c, titulo: t });
+    });
   }
 
   /* ---------- Listado + galería de plantillas ---------- */
@@ -457,7 +490,7 @@
       informeTecnico: "Informe Técnico", informeAnual: "Informe Anual",
       planTrabajo: "Plan de Capacitación", planMejora: "Plan de Mejora",
       actaReunion: "Acta de Reunión", auditoria: "Informe de Auditoría",
-      protocolo: "Protocolo", planCapacitacion: "Plan de Entrenamiento",
+      protocolo: "Plan de Trabajo", planCapacitacion: "Plan de Entrenamiento",
       fichaBP: "Boletín Clínico", planRNAO: "Plan RNAO / BPSO",
       planFortalecimiento: "Plan de Fortalecimiento", memo: "Manual / Guía",
       informeBPSO: "Informe Anual BPSO"
