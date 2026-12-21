@@ -259,7 +259,7 @@
       "planesNT234", "kanban", "actividades", "reuniones", "acuerdos", "colaboraciones",
       "evidenciaSemana", "agendaEventos", "docsTrabajo", "recursosGuia",
       "participacionChampion", "convocatoriaChampion", "codigosInternos",
-      "articulaciones", "reconocimientos", "nt234", "solicitudes", "entrenamientoBPSO"];
+      "articulaciones", "reconocimientos", "nt234", "solicitudes", "entrenamientoBPSO", "informesAnuales"];
     const hasRecords = cols.some(c => (s.all(c) || []).length > 0);
     const editedProfile = (s.all("usuarios") || []).some(u => u.esPlaceholder === false);
     return !hasRecords && !editedProfile;

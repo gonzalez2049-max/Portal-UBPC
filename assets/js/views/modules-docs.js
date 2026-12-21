@@ -551,7 +551,7 @@
       <div class="doc-filtros">${chips}</div>
       ${list}`;
 
-    container.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => openEditor(container, null, b.dataset.tpl));
+    container.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { if (b.dataset.tpl === "informeAnual" && U.coord.views.informeAnual) { location.hash = "#/coord/informeAnual"; return; } openEditor(container, null, b.dataset.tpl); });
     container.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => renderList(container, Object.assign({}, params, { estado: b.dataset.filtro })));
     container.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openEditor(container, S().get("docsTrabajo", b.dataset.open)));
     container.querySelectorAll("[data-del]").forEach(b => b.onclick = () =>
