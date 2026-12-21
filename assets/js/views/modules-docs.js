@@ -85,22 +85,9 @@
         <h2>7. Conclusión</h2><p>Síntesis y nivel de cumplimiento global.</p>`
     },
     protocolo: {
-      label: "Plan de Trabajo UBPC", ic: "📋", color: "#1554b8",
-      titulo: "Plan de Trabajo · UBPC",
-      html: `<h2>1. Presentación y diagnóstico</h2><p>Situación actual de la Unidad, brechas detectadas y prioridades del período.</p>
-        <h2>2. Objetivo general</h2><p>Lo que la UBPC busca lograr en el período.</p>
-        <h2>3. Objetivos específicos</h2><ol><li>Objetivo específico 1</li><li>Objetivo específico 2</li><li>Objetivo específico 3</li></ol>
-        <h2>4. Líneas de trabajo y actividades</h2>
-        <table><thead><tr><th>Línea de trabajo</th><th>Actividad</th><th>Responsable</th><th>Plazo</th><th>Indicador / meta</th></tr></thead>
-        <tbody><tr><td>Programa RNAO / BPSO</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-        <tr><td>Norma Técnica 234</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-        <tr><td>Capacitación y entrenamiento</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-        <tr><td>Gestión institucional</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></tbody></table>
-        <h2>5. Cronograma</h2>
-        <table><thead><tr><th>Actividad</th><th>1er trimestre</th><th>2° trimestre</th><th>3er trimestre</th><th>4° trimestre</th></tr></thead>
-        <tbody><tr><td>—</td><td></td><td></td><td></td><td></td></tr><tr><td>—</td><td></td><td></td><td></td><td></td></tr></tbody></table>
-        <h2>6. Recursos y coordinación</h2><p>Recursos humanos, materiales y articulación con unidades y jefaturas.</p>
-        <h2>7. Seguimiento y evaluación</h2><p>Cómo y cada cuánto se revisará el avance del plan (indicadores, reuniones, informes).</p>`
+      label: "Plan Anual de Trabajo UBPC", ic: "📋", color: "#0b6e6e",
+      get titulo() { return U.planTrabajo ? U.planTrabajo.titulo() : "Plan Anual de Trabajo UBPC"; },
+      build: () => (U.planTrabajo ? U.planTrabajo.build() : PLAN_V1_HTML)
     },
     planCapacitacion: {
       label: "Plan de Entrenamiento · Transferencia del Conocimiento", ic: "🎓", color: "#37a04a",
@@ -446,6 +433,22 @@
       <h2>Desafíos y proyecciones</h2><p><em>(Define las metas y focos para el próximo período.)</em></p>`;
   }
 
+  // Versión anterior de la plantilla «Plan de Trabajo UBPC» (se reemplaza solo si no fue editada).
+  const PLAN_V1_HTML = `<h2>1. Presentación y diagnóstico</h2><p>Situación actual de la Unidad, brechas detectadas y prioridades del período.</p>
+        <h2>2. Objetivo general</h2><p>Lo que la UBPC busca lograr en el período.</p>
+        <h2>3. Objetivos específicos</h2><ol><li>Objetivo específico 1</li><li>Objetivo específico 2</li><li>Objetivo específico 3</li></ol>
+        <h2>4. Líneas de trabajo y actividades</h2>
+        <table><thead><tr><th>Línea de trabajo</th><th>Actividad</th><th>Responsable</th><th>Plazo</th><th>Indicador / meta</th></tr></thead>
+        <tbody><tr><td>Programa RNAO / BPSO</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Norma Técnica 234</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Capacitación y entrenamiento</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Gestión institucional</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></tbody></table>
+        <h2>5. Cronograma</h2>
+        <table><thead><tr><th>Actividad</th><th>1er trimestre</th><th>2° trimestre</th><th>3er trimestre</th><th>4° trimestre</th></tr></thead>
+        <tbody><tr><td>—</td><td></td><td></td><td></td><td></td></tr><tr><td>—</td><td></td><td></td><td></td><td></td></tr></tbody></table>
+        <h2>6. Recursos y coordinación</h2><p>Recursos humanos, materiales y articulación con unidades y jefaturas.</p>
+        <h2>7. Seguimiento y evaluación</h2><p>Cómo y cada cuánto se revisará el avance del plan (indicadores, reuniones, informes).</p>`;
+
   function mount(container, params) {
     try { migrarProtocolo(); } catch (e) {}
     if (params && params.doc) {
@@ -466,7 +469,7 @@
         <h2>7. Referencias</h2><ul><li>Guía / norma de referencia</li></ul>`;
   function migrarProtocolo() {
     const norm = x => String(x || "").replace(/\s+/g, " ").trim();
-    const viejo = norm(PROTO_OLD_HTML), nuevo = PLANTILLAS.protocolo.html;
+    const viejo = norm(PROTO_OLD_HTML), nuevo = PLAN_V1_HTML, v1 = norm(PLAN_V1_HTML);
     S().all("docsTrabajo").filter(d => d.plantilla === "protocolo").forEach(d => {
       let c = String(d.contenido || ""), t = d.titulo; const c0 = c, t0 = t;
       c = c.replace(/(<div class="doc-cover__kind">)\s*Protocolo \/ Procedimiento\s*(<\/div>)/g, "$1Plan de Trabajo UBPC$2");
@@ -476,6 +479,16 @@
       }
       const cn = norm(c); const k = cn.indexOf(viejo);
       if (k >= 0) c = cn.slice(0, k) + nuevo + cn.slice(k + viejo.length);
+      // Plan de Trabajo (formato anterior) sin editar y en borrador → nuevo Plan Anual de Trabajo.
+      if (U.planTrabajo && (d.estado || "borrador") === "borrador") {
+        const cn2 = norm(c), k2 = cn2.indexOf(v1);
+        if (k2 >= 0 && !norm(cn2.slice(k2 + v1.length)).replace(/<p><br><\/p>/g, "").trim()) {
+          const nt = U.planTrabajo.titulo();
+          c = cn2.slice(0, k2) + U.planTrabajo.build();
+          c = c.replace(/(<div class="doc-cover__kind">)[^<]*(<\/div>)/, "$1Plan Anual de Trabajo UBPC$2").replace(/(<h1 class="doc-cover__title">)[^<]*(<\/h1>)/, "$1" + nt + "$2");
+          if (/^\s*Plan de Trabajo · UBPC\s*$/.test(t || "")) t = nt;
+        }
+      }
       if (c !== c0 || t !== t0) S().update("docsTrabajo", d.id, { contenido: c, titulo: t });
     });
   }
@@ -490,7 +503,7 @@
       informeTecnico: "Informe Técnico", informeAnual: "Informe Anual",
       planTrabajo: "Plan de Capacitación", planMejora: "Plan de Mejora",
       actaReunion: "Acta de Reunión", auditoria: "Informe de Auditoría",
-      protocolo: "Plan de Trabajo", planCapacitacion: "Plan de Entrenamiento",
+      protocolo: "Plan Anual de Trabajo", planCapacitacion: "Plan de Entrenamiento",
       fichaBP: "Boletín Clínico", planRNAO: "Plan RNAO / BPSO",
       planFortalecimiento: "Plan de Fortalecimiento", memo: "Manual / Guía",
       informeBPSO: "Informe Anual BPSO"
@@ -1190,9 +1203,18 @@
     wfBtn("wf-version", () => nuevaVersion(container, current));
     wfBtn("wf-anular", () => anular(container, current));
     wfBtn("wf-hist", () => verHistorial(current));
+    if (plantilla === "protocolo" && U.planTrabajo) {
+      // Plan Anual de Trabajo: exportación institucional (A4 + páginas horizontales, índice y numeración).
+      const PT = U.planTrabajo; PT.estiloEditor(); PT.refreshGantt(bodyEl);
+      let gT = null; bodyEl.addEventListener("input", () => { clearTimeout(gT); gT = setTimeout(() => PT.refreshGantt(bodyEl), 600); });
+      const pb = document.getElementById("doc-print"); pb.innerHTML = "👁️ Vista previa / PDF";
+      pb.onclick = () => PT.exportPDF(titleEl.value || p.titulo, bodyEl.innerHTML, current, me);
+      document.getElementById("doc-word").onclick = () => PT.exportWord(titleEl.value || p.titulo, bodyEl.innerHTML, current, me);
+    } else {
     document.getElementById("doc-print").onclick = () => printDoc(titleEl.value, bodyEl.innerHTML, me, sheet, current || { plantilla });
     document.getElementById("doc-word").onclick = () =>
       exportWordDoc(titleEl.value || p.titulo, bodyEl.innerHTML, me, current || { plantilla }, "documento-ubpc");
+    }
     // Regenera el documento vinculado desde el plan (aplica el formato actual),
     // conservando código y versión si ya los tiene (revisado/finalizado).
     const regenBtn = document.getElementById("doc-regen");

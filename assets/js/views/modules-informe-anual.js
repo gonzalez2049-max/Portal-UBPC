@@ -1198,7 +1198,7 @@
       for (let i = 0; i < 14; i++) {
         let nc = cut;
         atom.forEach(([t, b]) => { if (t < nc && b > nc + 0.5 && t > start + 1 && b - t <= pageH) nc = Math.min(nc, t); });
-        heads.forEach(([t, b]) => { if (t > start + 1 && b <= nc && nc - b < 60) nc = Math.min(nc, t); });
+        heads.forEach(([t, b]) => { if (t > start + 1 && b <= nc && nc - b < 26) nc = Math.min(nc, t); }); // título o encabezado de tabla sin contenido debajo → pasa a la hoja siguiente
         if (nc === cut) break; cut = nc;
       }
       if (cut <= start + 40) cut = Math.min(total, start + pageH);
@@ -1399,7 +1399,9 @@
     });
   }
 
-  U.informeAnual = { computeData, renderDoc, generarPDF, nuevoRegistro, SECCIONES };
+  U.informeAnual = { computeData, renderDoc, generarPDF, nuevoRegistro, SECCIONES, PILARES,
+    // Motor compartido con otros documentos institucionales (p. ej. Plan Anual de Trabajo).
+    engine: { IA_CSS, C, cortes, cargarScript, cargarLogo, logo: () => HUAP_DATA, recActual: () => recActual(null) } };
   U.coord.views.informeAnual = view;
   U.coord.binders.informeAnual = bind;
 })();
