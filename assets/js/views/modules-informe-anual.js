@@ -699,8 +699,6 @@
       ${sinDatos.length ? bloque("Guías sin registros en el período", `<p style="margin:0">${sinDatos.map(g => `<b>${esc(g.nombre)}</b>${g.estado ? " (" + esc(g.estado) + ")" : ""}`).join(" · ")}</p><p class="ia-nota" style="margin-bottom:0">No registran evaluaciones, planes, capacitaciones ni Champions entre ${fechaCL(D.R.desde)} y ${fechaCL(D.R.hasta)}; por eso no se desarrollan en una sección propia.</p>`) : ""}
       ${h2("Formación y participación de Champions")}
       ${tabla(["Guía", "Champions activos", "Champions registrados", "Participaciones del período", "Horas"], champG, { al: ["l", "c", "c", "c", "c"], vacio: "Sin Champions asociados a guías." })}
-      ${h2("Comité implementador")}
-      ${tabla(["Guía", "Nombre", "Cargo", "Unidad"], R3.comite.map(c => [esc(c.guia), esc(c.nombre), esc(c.cargo), esc(c.unidad)]), { al: ["l", "l", "l", "l"], vacio: "Sin integrantes de comité registrados en las guías." })}
       ${h2("Principales hitos del programa")}
       ${tabla(["Fecha", "Hito", "Descripción"], R3.hitos.map(h => [fechaCL(h.fecha), `<b>${esc(h.titulo)}</b>`, esc(h.desc)]), { al: ["c", "l", "l"], vacio: "Sin hitos del programa registrados en el período." })}
       ${h2("Brechas, avances y desafíos del programa")}
