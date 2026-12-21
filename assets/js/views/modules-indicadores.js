@@ -709,6 +709,8 @@
 
   /* ---- Informe imprimible A4 (una página) para Subdirección ---- */
   const ICR_CSS = `
+    .icr p:not([class]),.icr li{ text-align:justify; hyphens:auto; }
+    .icr td p,.icr th p{ text-align:inherit; }
     .icr{ max-width:180mm; margin:0 auto; text-align:left; color:#22303a; }
     .icr__head{ display:flex; align-items:center; gap:12px; border-bottom:3px solid #7a5cd0; padding-bottom:10px; margin-bottom:14px; }
     .icr__logo{ width:54px; height:54px; object-fit:contain; flex:none; }

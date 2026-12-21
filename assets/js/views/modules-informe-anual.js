@@ -505,7 +505,7 @@
   }
   function parrafoCifras(D) {
     const p = [];
-    p.push(`Durante el período evaluado (${D.periodoLabel.toLowerCase()}), con datos registrados en el Portal de Gestión Operativa al ${fechaCL(D.R.corte)}, la Unidad de Buenas Prácticas Clínicas registró:`);
+    p.push(`Durante el período evaluado, ${D.periodoLabel.toLowerCase()}, con datos registrados en el Portal de Gestión Operativa al ${fechaCL(D.R.corte)}, la Unidad de Buenas Prácticas Clínicas registró:`);
     const li = [];
     if (D.rnao.nEval) li.push(`${D.rnao.nEval} evaluación(es) del Programa RNAO / BPSO, con un cumplimiento global promedio de ${fmtN(D.rnao.global)}% (meta ${D.rnao.meta}%).`);
     if (D.nt.n) li.push(`${D.nt.n} medición(es) de la Norma Técnica N.º 234, con un Indicador Global promedio de ${fmtN(D.nt.prom)}% (meta ${D.nt.meta}%); ${D.nt.unidadesEnMeta} de ${D.nt.porUnidad.length} unidad(es) con promedio en meta.`);
@@ -868,6 +868,8 @@
   .ia-doc{font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#1e2b3a;font-size:10.5pt;line-height:1.42;background:#fff}
   .ia-doc *{box-sizing:border-box}
   .ia-doc p{margin:.25em 0 .5em}
+  .ia-doc p,.ia-doc li,.ia-txt,.ia-ed:not(.ia-ed--cell),.ia-pil td,.ia-bal__c{text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto}
+  .ia-doc td p,.ia-doc .ia-tbl td,.ia-doc .ia-cover p,.ia-anx__d,.ia-help{text-align:inherit}
   .ia-full{position:relative;overflow:hidden}
   .ia-doc--screen .ia-full{min-height:620px}
   .ia-doc--screen .ia-cap,.ia-doc--screen .ia-full{border-bottom:1px dashed #c9d3de;padding-bottom:28px;margin-bottom:28px}
@@ -956,6 +958,7 @@
   .ia-ed{min-height:34px;padding:6px 8px;border:1px dashed #9fc9c5;border-radius:4px;background:#f6fbfa;outline:none}
   .ia-ed:focus{border-style:solid;border-color:${C.pet};background:#fff;box-shadow:0 0 0 3px ${C.pet3}}
   .ia-ed:empty:before{content:attr(data-ph);color:#98a6b3;font-style:italic}
+  .ia-ed:empty{text-align:left}
   .ia-ed--cell{min-height:22px;padding:3px 5px;font-size:8.6pt}
   .ia-ed--ro{border-color:transparent;background:none}
   .ia-help{display:flex;gap:8px;align-items:center;font-size:8.5pt;color:${C.gr};margin:4px 0}
@@ -1318,7 +1321,9 @@
   }
   const WORD_CSS = `
     body{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#1e2b3a}
-    p{margin:0 0 5pt}
+    p{margin:0 0 5pt;text-align:justify}
+    li{text-align:justify}
+    td p{text-align:left}
     h1{font-family:Georgia,serif;font-size:17pt;color:#17324d;margin:0 0 8pt;border-bottom:2.25pt solid #0b6e6e;padding-bottom:4pt;mso-outline-level:1}
     h2{font-family:Georgia,serif;font-size:12.5pt;color:#17324d;margin:12pt 0 5pt;border-left:3pt solid #0b6e6e;padding-left:6pt;background:#f4f6f9;mso-outline-level:2}
     h3{font-size:10.5pt;color:#0b6e6e;margin:9pt 0 4pt;text-transform:uppercase}

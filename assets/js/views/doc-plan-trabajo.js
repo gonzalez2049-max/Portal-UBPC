@@ -409,7 +409,9 @@
   /* ---------- Word (MHTML con secciones verticales y horizontales) ---------- */
   const WORD_CSS = `
     body{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#1e2b3a}
-    p{margin:0 0 5pt}
+    p{margin:0 0 5pt;text-align:justify}
+    li{text-align:justify}
+    td p{text-align:left}
     h1{font-family:Georgia,serif;font-size:17pt;color:#17324d;margin:0 0 8pt;border-bottom:2.25pt solid #0b6e6e;padding-bottom:4pt;mso-outline-level:1}
     h2{font-family:Georgia,serif;font-size:12.5pt;color:#17324d;margin:12pt 0 5pt;border-left:3pt solid #0b6e6e;padding-left:6pt;background:#f4f6f9;mso-outline-level:2}
     h3{font-size:10.5pt;color:#0b6e6e;margin:9pt 0 4pt;text-transform:uppercase}

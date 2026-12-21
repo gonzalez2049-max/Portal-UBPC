@@ -58,6 +58,8 @@
   // sólo propiedades que Word entiende (nada de flex ni variables CSS).
   const REP_WORD_CSS = `<style>
     .reporte{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;font-size:11pt}
+    .reporte p,.reporte li{text-align:justify}
+    .reporte td p,.reporte th p{text-align:left}
     .rep-franja{height:6px;background:#0f8f83;margin-bottom:10pt}
     .reporte h3{font-family:'Georgia',serif;color:#0d5044;font-size:13pt;text-align:center;margin:12pt 0 3pt}
     .rep-hd{width:100%;border-collapse:collapse;border-bottom:2px solid #dbe6f2;margin:0 0 10pt}

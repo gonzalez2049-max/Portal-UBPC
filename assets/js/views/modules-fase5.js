@@ -874,6 +874,8 @@
   }
   // Estilos del informe NT 234 (compartidos por pantalla e impresión)
   const NT_INF_CSS = `
+    .nt-inf p:not([class]),.nt-inf li{ text-align:justify; hyphens:auto; }
+    .nt-inf td p,.nt-inf th p{ text-align:inherit; }
     .nt-inf{ text-align:center; max-width:720px; margin:0 auto; }
     .nt-inf__franja{ height:6px;border-radius:4px;margin-bottom:9px;
       background:linear-gradient(90deg,#1554b8,#1e9fe0,#0fb5ad,#37a04a,#f2c53d,#f07f2e,#7d4bcf,#e0538a); }

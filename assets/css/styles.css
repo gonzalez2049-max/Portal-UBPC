@@ -3466,3 +3466,11 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
   #print-dash-root .grid{gap:8px}
   #print-dash-root .nt-ap-sep{break-after:avoid;page-break-after:avoid}
 }
+
+/* ===== Informes: texto corrido justificado ===== */
+.reporte p, .reporte li, .icr p:not([class]), .icr li, .nt-inf p:not([class]), .nt-inf li,
+.doc-page__body p, .doc-page__body li, .ia-doc p, .ia-doc li, .ia-txt, .ia-ed:not(.ia-ed--cell) {
+  text-align: justify; text-justify: inter-word; hyphens: auto; -webkit-hyphens: auto;
+}
+.reporte td p, .reporte th p, .reporte td li, .doc-page__body td p, .doc-page__body th p, .doc-page__body td li,
+.nt-inf td p, .icr td p, .ia-doc td p, .ia-doc .ia-tbl td, .doc-cover p { text-align: inherit; }

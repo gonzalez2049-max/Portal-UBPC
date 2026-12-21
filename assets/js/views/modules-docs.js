@@ -298,9 +298,10 @@
     root.querySelectorAll("h1").forEach(h => h.setAttribute("style", S1 + "color:#0d5044;font-size:21pt;font-weight:700;margin:0 0 6pt"));
     root.querySelectorAll("h2").forEach(h => h.setAttribute("style", S1 + "color:#0f8f83;font-size:14pt;font-weight:700;margin:15pt 0 4pt;border-bottom:1px solid #dbe6f2;padding-bottom:2pt"));
     root.querySelectorAll("h3").forEach(h => h.setAttribute("style", S1 + "color:#5b34b0;font-size:12pt;font-weight:700;margin:12pt 0 3pt"));
-    root.querySelectorAll("p").forEach(p => { if (!p.getAttribute("style")) p.setAttribute("style", "margin:5pt 0;line-height:1.5"); });
+    // Texto corrido justificado (salvo dentro de tablas o con alineación propia).
+    root.querySelectorAll("p").forEach(p => { if (!p.getAttribute("style")) p.setAttribute("style", "margin:5pt 0;line-height:1.5" + (p.closest("td,th") ? "" : ";text-align:justify")); });
     root.querySelectorAll("ul,ol").forEach(l => l.setAttribute("style", "margin:5pt 0 5pt 18pt;line-height:1.5"));
-    root.querySelectorAll("li").forEach(li => li.setAttribute("style", "margin:2pt 0"));
+    root.querySelectorAll("li").forEach(li => li.setAttribute("style", "margin:2pt 0" + (li.closest("td,th") ? "" : ";text-align:justify")));
     root.querySelectorAll("hr").forEach(h => h.setAttribute("style", "border:none;border-top:1px solid #dbe6f2;margin:9pt 0"));
     root.querySelectorAll("table").forEach(t => { if (!t.classList.contains("doc-kv") && !t.classList.contains("doc-bpso")) t.setAttribute("style", "border-collapse:collapse;width:100%;margin:7pt 0;font-size:10.5pt"); t.setAttribute("cellspacing", "0"); });
     root.querySelectorAll("th").forEach(c => { if (c.closest("table.doc-bpso")) return; c.setAttribute("style", "background:#0f8f83;color:#fff;text-align:left;padding:5pt 7pt;border:1px solid #cdd8e2;font-weight:700"); });
