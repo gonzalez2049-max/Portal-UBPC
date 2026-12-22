@@ -447,11 +447,8 @@
   /* Copia los estilos REALES del editor (lo que el usuario ve en pantalla) como estilos en línea,
      para que Word conserve fuentes, colores, tablas y alineación. */
   const PX2PT = v => Math.round(parseFloat(v) * 0.75 * 10) / 10;
-  function familia(ff) {
-    const f = String(ff || "").toLowerCase();
-    if (/fraunces|georgia|serif/.test(f) && !/sans-serif/.test(f.split(",")[0])) return "'Fraunces',Georgia,serif";
-    return "'Nunito',Calibri,'Segoe UI',Arial,sans-serif";
-  }
+  // Letra de Word: Calibri (se ve limpia y está en todos los equipos con Office).
+  function familia() { return "Calibri,'Segoe UI',Arial,sans-serif"; }
   const transp = c => !c || c === "transparent" || /rgba\(.*,\s*0\)$/.test(c);
   function estiloDe(cs, el) {
     const t = el.tagName, o = [];
@@ -462,13 +459,23 @@
     if (cs.textDecorationLine && cs.textDecorationLine !== "none") o.push("text-decoration:" + cs.textDecorationLine);
     const inline = cs.display === "inline";
     if (!inline) {
-      o.push("text-align:" + (cs.textAlign === "start" ? "left" : cs.textAlign === "end" ? "right" : cs.textAlign));
+      const ta = cs.textAlign === "start" ? "left" : cs.textAlign === "end" ? "right" : cs.textAlign;
+      o.push("text-align:" + (ta === "justify" && el.closest("td,th") ? "left" : ta));
       if (!transp(cs.backgroundColor)) o.push("background:" + cs.backgroundColor);
       ["Top", "Right", "Bottom", "Left"].forEach(sd => { const w = parseFloat(cs["border" + sd + "Width"]); if (w > 0 && cs["border" + sd + "Style"] !== "none") o.push(`border-${sd.toLowerCase()}:${Math.max(0.5, PX2PT(w))}pt ${cs["border" + sd + "Style"]} ${cs["border" + sd + "Color"]}`); });
-      if (/^(TD|TH|H\d|P|LI|DIV|BLOCKQUOTE)$/.test(t)) o.push(`padding:${PX2PT(cs.paddingTop)}pt ${PX2PT(cs.paddingRight)}pt ${PX2PT(cs.paddingBottom)}pt ${PX2PT(cs.paddingLeft)}pt`);
-      if (/^(H\d|P|UL|OL|TABLE|DIV|BLOCKQUOTE)$/.test(t)) o.push(`margin:${PX2PT(cs.marginTop)}pt 0 ${PX2PT(cs.marginBottom)}pt 0`);
-      if (/^(TD|TH)$/.test(t)) o.push("vertical-align:" + (cs.verticalAlign === "middle" ? "middle" : cs.verticalAlign === "bottom" ? "bottom" : "top"));
-      if (/^(P|LI|H\d|TD)$/.test(t) && cs.lineHeight !== "normal") o.push("line-height:" + Math.round(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) * 100) + "%");
+      const enT = !!el.closest("td,th"), cap = v => Math.min(PX2PT(v), 4);
+      if (/^(TD|TH)$/.test(t)) o.push(`padding:${cap(cs.paddingTop)}pt ${cap(cs.paddingRight)}pt ${cap(cs.paddingBottom)}pt ${cap(cs.paddingLeft)}pt`);
+      else if (/^H\d$/.test(t)) o.push(`padding:0 0 ${Math.min(PX2PT(cs.paddingBottom), 3)}pt ${Math.min(PX2PT(cs.paddingLeft), 6)}pt`);
+      else o.push("padding:0");
+      if (/^H2$/.test(t)) o.push("margin:14pt 0 5pt 0");
+      else if (/^H\d$/.test(t)) o.push("margin:9pt 0 4pt 0");
+      else if (enT && /^(P|UL|OL|LI|DIV)$/.test(t)) o.push(t === "UL" || t === "OL" ? "margin:0 0 0 12pt" : "margin:0 0 1pt 0");
+      else if (/^(P|DIV|BLOCKQUOTE)$/.test(t)) o.push("margin:0 0 5pt 0");
+      else if (/^(UL|OL)$/.test(t)) o.push("margin:0 0 5pt 18pt");
+      else if (t === "LI") o.push("margin:0 0 2pt 0");
+      if (/^(TD|TH)$/.test(t)) o.push("vertical-align:" + (cs.verticalAlign === "bottom" ? "bottom" : cs.verticalAlign === "top" ? "top" : "middle"));
+      if (/^(P|LI|H\d|TD|TH|DIV)$/.test(t)) o.push("line-height:" + (enT ? "112%" : /^H/.test(t) ? "110%" : "120%"));
+
     } else if (!transp(cs.backgroundColor)) o.push("background:" + cs.backgroundColor);
     if (/^H[1-4]$/.test(t)) o.push("mso-outline-level:" + t[1], "page-break-after:avoid");
     return o.join(";");
@@ -487,6 +494,10 @@
       if ((el.tagName === "TD" || el.tagName === "TH") && el.style.width) c.style.width = el.style.width;
     });
     clone.querySelectorAll("[data-quitar]").forEach(n => n.remove());
+    // Párrafos vacíos: quedan como máximo uno seguido y ninguno al final de una celda o antes de un título.
+    const vacio = n => n && n.nodeType === 1 && /^(P|DIV)$/.test(n.tagName) && !n.textContent.replace(/\u00a0/g, " ").trim() && !n.querySelector("img,table,hr");
+    [...clone.querySelectorAll("p,div")].forEach(n => { if (!vacio(n)) return; const nx = n.nextElementSibling;
+      if (!nx || vacio(nx) || /^H\d$/.test(nx.tagName) || n.parentElement.closest("td,th")) n.remove(); });
     clone.querySelectorAll("[contenteditable]").forEach(n => n.removeAttribute("contenteditable"));
     clone.querySelectorAll(".pt-g td.g-c.on").forEach(td => { td.innerHTML = "&nbsp;"; });
     return clone;
@@ -500,17 +511,14 @@
     const prog = g(".doc-cover__prog", ""), kind = g(".doc-cover__kind", ""), tit = g(".doc-cover__title", M.titulo);
     const campos = cv ? [...cv.querySelectorAll(".doc-cover__f")].map(f => { const b = f.querySelector("b"); const l = b ? b.textContent.trim() : ""; return [l, f.textContent.replace(l, "").trim()]; })
       : [["Código", M.codigo || "—"], ["Versión", "v" + M.version], ["Fecha", fechaCL(M.fecha)], ["Elaborado por", M.responsable || "—"]];
-    const fb = st(".doc-cover__f b") || "font-size:7pt;color:#7a8aa0;font-weight:bold;text-transform:uppercase;", fv = "font-family:'Nunito',Calibri,sans-serif;font-size:9pt;font-weight:bold;color:#17263d";
-    return `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:24pt 0 0"><tr><td align="center" style="border:none;text-align:center">
-        <table cellspacing="0" cellpadding="0" align="center" style="border-collapse:collapse;margin:0 auto"><tr>
-          <td style="border:none;vertical-align:middle;padding:0 8pt 0 0">${logoLoc ? `<img src="${logoLoc}" width="50" height="50" style="width:50px;height:50px">` : ""}</td>
-          <td style="border:none;vertical-align:middle;text-align:left"><p style="margin:0;${st(".doc-cover__unit") || "font-family:Georgia,serif;font-size:12pt;font-weight:bold;color:#0d5044;"}">${esc(unit)}</p>${prog ? `<p style="margin:0;${st(".doc-cover__prog")}">${esc(prog)}</p>` : ""}<p style="margin:0;${st(".doc-cover__hosp") || "font-size:9pt;color:#5a6b84;"}">${esc(hosp)}</p></td></tr></table>
-      </td></tr></table>
+    const fb = st(".doc-cover__f b") || "font-size:7pt;color:#7a8aa0;font-weight:bold;text-transform:uppercase;", fv = "font-family:Calibri,Arial,sans-serif;font-size:9pt;font-weight:bold;color:#17263d";
+    return `<p align="center" style="margin:18pt 0 0;text-align:center;line-height:115%">${logoLoc ? `<img src="${logoLoc}" width="46" height="46" style="width:46px;height:46px;vertical-align:middle">&nbsp;&nbsp;` : ""}<span style="${st(".doc-cover__unit").replace(/font-family:[^;]*;/, "") || "font-size:12pt;font-weight:bold;color:#0d5044;"}font-family:Calibri,Arial,sans-serif;vertical-align:middle">${esc(unit)}</span></p>
+      ${prog ? `<p align="center" style="margin:0;text-align:center;font-family:Calibri,Arial,sans-serif;${st(".doc-cover__prog").replace(/font-family:[^;]*;/, "")}">${esc(prog)}</p>` : ""}<p align="center" style="margin:0;text-align:center;font-family:Calibri,Arial,sans-serif;${st(".doc-cover__hosp").replace(/font-family:[^;]*;/, "") || "font-size:9pt;color:#5a6b84;"}">${esc(hosp)}</p>
       <p style="margin:0 0 140pt;font-size:2pt">&nbsp;</p><p style="margin:0 0 8pt;text-align:center;${st(".doc-cover__kind") || "font-size:8.5pt;font-weight:bold;color:#5b34b0;letter-spacing:1.5pt;text-transform:uppercase;"}">${esc(kind)}</p>
       <p style="margin:0;text-align:center;line-height:120%;${st(".doc-cover__title") || "font-family:Georgia,serif;font-size:24pt;color:#17263d;"}">${esc(tit)}</p>
-      <table cellspacing="0" cellpadding="0" align="center" style="border-collapse:collapse;margin:12pt auto 0"><tr><td width="32" style="width:32pt;border:none;border-top:3pt solid #12b5a5;font-size:1pt;line-height:1pt;padding:0">&nbsp;</td><td width="32" style="width:32pt;border:none;border-top:3pt solid #7a5cd0;font-size:1pt;line-height:1pt;padding:0">&nbsp;</td></tr></table>
+<p align="center" style="margin:10pt 0 0;text-align:center;font-size:11pt;line-height:100%"><span style="color:#12b5a5">━━━</span><span style="color:#7a5cd0">━━━</span></p>
       <p style="margin:0 0 150pt;font-size:2pt">&nbsp;</p><table cellspacing="0" cellpadding="0" align="center" width="${campos.length * 118}" style="border-collapse:collapse;margin:0 auto;border:1px solid #dfe7f0;width:${campos.length * 88}pt">
-        <tr>${campos.map((c, i) => `<td width="118" style="width:88pt;border:none;${i < campos.length - 1 ? "border-right:1px solid #eaf0f6;" : ""}padding:6pt 14pt;text-align:center;vertical-align:top"><p style="margin:0 0 2pt;font-family:'Nunito',Calibri,sans-serif;${fb}">${esc(c[0])}</p><p style="margin:0;${fv}">${esc(c[1] || "—")}</p></td>`).join("")}</tr></table>`;
+        <tr>${campos.map((c, i) => `<td width="118" style="width:88pt;border-top:1px solid #dfe7f0;border-bottom:1px solid #dfe7f0;border-left:${i ? "1px solid #eaf0f6" : "1px solid #dfe7f0"};border-right:${i < campos.length - 1 ? "none" : "1px solid #dfe7f0"};padding:6pt 10pt;text-align:center;vertical-align:top"><p style="margin:0 0 2pt;font-family:Calibri,Arial,sans-serif;${fb}">${esc(c[0])}</p><p style="margin:0;${fv}">${esc(c[1] || "—")}</p></td>`).join("")}</tr></table>`;
   }
   function exportWord(tituloDoc, bodyHTML, rec, me) {
     return conEspera("doc-word", "Generando Word…", async () => {
@@ -545,8 +553,15 @@
         // Índice (mismo estilo del documento; páginas desde la última vista previa)
         const idxItems = []; capitulos(bodyHTML).forEach(c => { const d = document.createElement("div"); d.innerHTML = c.html; d.querySelectorAll("[data-toc]").forEach(el => idxItems.push({ id: el.dataset.tocId, t: el.dataset.tocT, lvl: el.dataset.toc })); });
         const h2cs = live.querySelector("h2") ? getComputedStyle(live.querySelector("h2")) : null;
-        const idxH = `font-family:${familia(h2cs ? h2cs.fontFamily : "Georgia")};font-size:${h2cs ? PX2PT(h2cs.fontSize) : 13}pt;color:${h2cs ? h2cs.color : "#0f8f83"};font-weight:bold;margin:0 0 8pt;border-bottom:1px solid #eef2f8;padding-bottom:3pt;mso-outline-level:1`;
-        const idx = idxItems.length ? `<p style="${idxH}">Índice</p><table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%">${idxItems.map(t => `<tr><td style="border:none;border-bottom:1px dotted #cdd8e2;padding:3pt 2pt 3pt ${t.lvl === "2" ? 16 : 2}pt;font-family:'Nunito',Calibri,sans-serif;font-size:${t.lvl === "2" ? 9.5 : 10.5}pt;color:${t.lvl === "2" ? "#40536f" : "#22303a"};${t.lvl === "2" ? "" : "font-weight:bold"}">${esc(t.t)}</td><td style="border:none;border-bottom:1px dotted #cdd8e2;padding:3pt 2pt;text-align:right;width:40pt;font-family:'Nunito',Calibri,sans-serif;font-size:10pt;color:#0f8f83;font-weight:bold">${(_pag && _pag[t.id]) || ""}</td></tr>`).join("")}</table>` : "";
+        const idxH = `font-family:Calibri,Arial,sans-serif;font-size:${h2cs ? PX2PT(h2cs.fontSize) + 2 : 15}pt;color:${h2cs ? h2cs.color : "#0f8f83"};font-weight:bold;margin:0 0 8pt;border-bottom:1px solid #cfe7e3;padding-bottom:3pt`;
+        const FLD = (code, val) => `<!--[if supportFields]><span style='mso-element:field-begin'></span>${code}<span style='mso-element:field-separator'></span><![endif]-->${val}<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->`;
+        // Marcadores en cada título para que el índice apunte a su página real.
+        const heads = [...body.querySelectorAll("h2,h3")];
+        if (heads.length === idxItems.length) heads.forEach((h, i) => { h.insertAdjacentHTML("afterbegin", `<a name="_Toc_${idxItems[i].id.replace(/[^\w]/g, "_")}"></a>`); idxItems[i].bm = "_Toc_" + idxItems[i].id.replace(/[^\w]/g, "_"); });
+        if (idxItems.length && !Object.keys(_pag || {}).length) { try { _pag = (await generarPDF(tituloDoc, bodyHTML, rec, me)).pag || {}; } catch (e) {} }
+        const W0 = "border-top:.5pt solid #ffffff;border-left:.5pt solid #ffffff;border-right:.5pt solid #ffffff;border-bottom:.75pt dotted #b9c7d4";
+        const idx = idxItems.length ? `<p style="${idxH}">Índice</p><table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%">${idxItems.map(t => { const pg = (_pag && _pag[t.id]) || ""; const l2 = t.lvl === "2";
+          return `<tr><td style="${W0};padding:${l2 ? "2pt 2pt 2pt 14pt" : "6pt 2pt 2pt 2pt"};text-align:left;font-family:Calibri,Arial,sans-serif;font-size:${l2 ? 10 : 11}pt;color:${l2 ? "#40536f" : "#17263d"};${l2 ? "" : "font-weight:bold"}">${esc(t.t)}</td><td width="40" style="${W0};width:30pt;padding:${l2 ? "2pt" : "6pt 2pt 2pt"};text-align:right;vertical-align:bottom;font-family:Calibri,Arial,sans-serif;font-size:${l2 ? 10 : 11}pt;color:#0f8f83;font-weight:bold">${t.bm ? FLD(" PAGEREF " + t.bm + " \\h ", pg) : pg}</td></tr>`; }).join("")}</table>` : "";
         const TR = []; caps.forEach(c => { const l = TR[TR.length - 1]; if (l && l.land === c.land) l.caps.push(c); else TR.push({ land: c.land, caps: [c] }); });
         let secs = [], css = "";
         const pre = [cover, idx].filter(Boolean).join(BR);
@@ -554,7 +569,7 @@
         TR.forEach((t, i) => {
           const inner = t.caps.map((c, j) => (j && t.land ? BR : "") + c.html).join("");
           css += pageCSS(i + 1, t.land);
-          secs.push(`<div class="Section${i + 1}">${i === 0 ? pre + (pre && inner ? BR : "") : ""}${inner}${i === 0 ? HF(M) : ""}</div>`);
+          secs.push(`<div class="Section${i + 1}">${i === 0 ? HF(M) + pre + (pre && inner ? BR : "") : ""}${inner}</div>`);
         });
         const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(M.titulo)}</title>
           <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${WORD_CSS_ED}${css}</style></head><body>${secs.join(SEC)}</body></html>`;
@@ -570,13 +585,14 @@
       } finally { if (tmp) tmp.remove(); }
     });
   }
-  const WORD_CSS_ED = `body{font-family:'Nunito',Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#22303a}
-    table{border-collapse:collapse}p.MsoHeader,p.MsoFooter{font-family:'Nunito',Calibri,sans-serif;font-size:8pt;color:#5a6b84;margin:0}
+  const WORD_CSS_ED = `body{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#22303a}
+    table{border-collapse:collapse}p.MsoHeader,p.MsoFooter{font-family:Calibri,Arial,sans-serif;font-size:8pt;color:#5a6b84;margin:0}
     table#hdrftr{margin:0 0 0 900in;width:1px;height:1px;overflow:hidden}`;
+  const PGF = c => `<!--[if supportFields]><span style='mso-element:field-begin'></span> ${c} <span style='mso-element:field-separator'></span><![endif]-->1<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->`;
   function HF(M) {
     return `<table id="hdrftr" border="0" cellspacing="0" cellpadding="0"><tr><td>
       <div style="mso-element:header" id="h1"><p class="MsoHeader" style="border-bottom:1px solid #0f8f83;padding-bottom:2pt"><b style="color:#0d5044">Plan Anual de Trabajo UBPC ${esc(M.y)}</b> — Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado · HUAP</p></div>
-      <div style="mso-element:footer" id="f1"><p class="MsoFooter">${esc([M.codigo, "v" + M.version, M.estado].filter(Boolean).join(" · "))}<span style="mso-tab-count:3"></span> Página <span style="mso-field-code:' PAGE '"></span> de <span style="mso-field-code:' NUMPAGES '"></span></p></div>
+      <div style="mso-element:footer" id="f1"><p class="MsoFooter" style="border-top:1px solid #cfe7e3;padding-top:2pt;tab-stops:right 495pt">${esc([M.codigo, "v" + M.version, M.estado].filter(Boolean).join(" · "))}<span style="mso-tab-count:1"></span> Página ${PGF("PAGE")} de ${PGF("NUMPAGES")}</p></div>
       </td></tr></table>`;
   }
 
