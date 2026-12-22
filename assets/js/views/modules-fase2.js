@@ -179,7 +179,7 @@
         </div>
       </div>
       <div class="section__head"><div><h3 class="section__title">Códigos generados</h3>
-        <p class="section__hint">Registro de los códigos internos emitidos (incluye los usados fuera del portal).</p></div></div>
+        <p class="section__hint">Registro completo de los códigos UBPC emitidos, dentro y fuera del portal.</p></div></div>
       <div id="gen-filtros" class="gen-fil"></div>
       <div id="gen-list"></div>`;
 
@@ -245,31 +245,77 @@
   function fallbackCopy(txt, done) {
     try { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done(); } catch (e) { ui().toast("No se pudo copiar automáticamente: " + txt, "warn"); }
   }
+  /* Registro COMPLETO de códigos: los del generador + todos los que el portal asignó
+     al crear registros (documentos, documentos de trabajo, actas, capacitaciones…)
+     + los correlativos emitidos que ya no tienen registro asociado. */
+  const ORIGEN_COL = { documentos: "Documentos institucionales", docsTrabajo: "Documentos de trabajo", reuniones: "Reuniones / actas", acuerdos: "Acuerdos",
+    actividades: "Capacitación", colaboraciones: "Red de colaboración", accionesRNAO: "Acciones RNAO", edicionesEVI: "Boletín EVI", edicionesEVIClinico: "EVI Clínico",
+    entrenamientoBPSO: "Entrenamiento BPSO", planesIntervencion: "Planes de intervención RNAO", protocolosEnf: "Control de protocolos", evidenciaSemana: "Evidencia de la semana",
+    kanban: "Tareas", solicitudes: "Enlace con el Referente", articulaciones: "Articulaciones", rondasClinicas: "Rondas Clínicas UBPC" };
+  const PREF_LABEL = { DOC: "Documento", INF: "Informe técnico", AUD: "Auditoría", EDU: "Material educativo", FIC: "Ficha / instrumento", PPT: "Presentación",
+    PRO: "Protocolo enfermería", PIN: "Plan intervención RNAO", REU: "Acta / reunión", ACU: "Acuerdo", CAP: "Capacitación", COL: "Colaboración",
+    EVI: "Boletín EVI", EVIC: "EVI Clínico", SOL: "Solicitud", TAR: "Tarea", ENT: "Entrenamiento BPSO", ACC: "Acción RNAO", EVA: "Evidencia", ART: "Articulación", RON: "Ronda clínica" };
+  const RX_COD = /^UBPC-([A-Z]+)-(\d{4})-(\d{3,})$/;
+  function registroCodigos() {
+    const out = [], vistos = new Set();
+    S().all("codigosInternos").forEach(r => { if (!r.codigo) return; vistos.add(r.codigo); out.push(Object.assign({ origen: "Generador de código", gen: true }, r)); });
+    (S().collections || []).forEach(col => {
+      if (/^(codigosInternos|config|usuarios)$/.test(col)) return;
+      S().all(col).forEach(r => {
+        const c = String(r.codigo || "").trim(); if (!RX_COD.test(c) || vistos.has(c)) return; vistos.add(c);
+        out.push({ id: r.id, codigo: c, col, origen: ORIGEN_COL[col] || col,
+          nombre: r.titulo || r.nombre || r.actividad || r.tema || r.asunto || r.problema || r.institucion || r.unidad || "",
+          tipo: r.tipoDocumento || r.tipo || "", responsable: r.responsable || r.elaboradoPor || r.creadoPor || "",
+          fecha: r.fecha || r.fechaElaboracion || r.fechaCreacion || "" });
+      });
+    });
+    // Correlativos emitidos sin registro (p. ej. un borrador que se eliminó): quedan a la vista.
+    const seq = (S().raw && S().raw().__seq) || {};
+    Object.keys(seq).forEach(k => {
+      const m = /^([A-Z]+)-(\d{4})$/.exec(k); if (!m) return;
+      for (let n = 1; n <= Number(seq[k]) || 0; n++) {
+        const c = `UBPC-${m[1]}-${m[2]}-${String(n).padStart(3, "0")}`;
+        if (!vistos.has(c)) out.push({ codigo: c, origen: "Sin registro asociado", sinReg: true, nombre: "", fecha: "" });
+      }
+    });
+    return out;
+  }
+  function prefDe(c) { const m = RX_COD.exec(c || ""); return m ? m[1] : ""; }
   function renderGenLista(box) {
     const u = ui();
     const el = box.querySelector("#gen-list");
-    const all = S().all("codigosInternos").sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-    const fil = box.dataset.genFil || "";
+    const all = registroCodigos().sort((a, b) => String(b.codigo).localeCompare(String(a.codigo)) );
+    // Orden: año y correlativo descendente dentro de cada familia, mostrando primero lo más reciente
+    all.sort((a, b) => { const ma = RX_COD.exec(a.codigo) || [], mb = RX_COD.exec(b.codigo) || []; return (mb[2] || "").localeCompare(ma[2] || "") || String(b.fecha || "").localeCompare(String(a.fecha || "")) || (Number(mb[3]) - Number(ma[3])); });
+    const fil = box.dataset.genFil || "", q = (box.dataset.genQ || "").toLowerCase();
     const fe = box.querySelector("#gen-filtros");
     if (fe) {
-      const cnt = {}; all.forEach(r => { cnt[r.familia] = (cnt[r.familia] || 0) + 1; });
-      fe.innerHTML = all.length ? `<button class="gen-fil__b ${!fil ? "is-on" : ""}" data-genfil="">Todos <b>${all.length}</b></button>` + GEN_FAMILIAS.filter(f => cnt[f.key]).map(f =>
-        `<button class="gen-fil__b ${fil === f.key ? "is-on" : ""}" data-genfil="${f.key}">${u.esc(f.label.replace(/\s*\(UBPC-\w+\)/, ""))} <b>${cnt[f.key]}</b></button>`).join("") : "";
+      const cnt = {}; all.forEach(r => { const p = prefDe(r.codigo); cnt[p] = (cnt[p] || 0) + 1; });
+      const nSin = all.filter(r => r.sinReg).length;
+      fe.innerHTML = all.length ? `<input class="input gen-fil__q" id="gen-q" placeholder="🔎 Buscar código o nombre…" value="${u.esc(box.dataset.genQ || "")}">
+        <button class="gen-fil__b ${!fil ? "is-on" : ""}" data-genfil="">Todos <b>${all.length}</b></button>` + Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map(p =>
+        `<button class="gen-fil__b ${fil === p ? "is-on" : ""}" data-genfil="${p}">${u.esc(PREF_LABEL[p] || p)} <b>${cnt[p]}</b></button>`).join("")
+        + (nSin ? `<button class="gen-fil__b ${fil === "__sin" ? "is-on" : ""}" data-genfil="__sin" title="Correlativos emitidos cuyo registro ya no existe">Sin registro <b>${nSin}</b></button>` : "") : "";
       fe.querySelectorAll("[data-genfil]").forEach(b => b.onclick = () => { box.dataset.genFil = b.dataset.genfil; renderGenLista(box); });
+      const qi = fe.querySelector("#gen-q"); if (qi) qi.oninput = () => { box.dataset.genQ = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { renderGenLista(box); const n = box.querySelector("#gen-q"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
     }
-    const list = fil ? all.filter(r => r.familia === fil) : all;
-    if (!all.length) { el.innerHTML = u.empty("Aún no has generado códigos internos.", "Genera el primero arriba para documentos que trabajes fuera del portal.", "🔢"); return; }
-    el.innerHTML = `<div class="table-wrap"><table class="tbl"><thead><tr>
-      <th>Código</th><th>Documento / material</th><th class="center">Tipo</th><th class="center">Responsable</th><th class="center">Fecha</th><th></th></tr></thead><tbody>
-      ${list.map(r => `<tr>
+    let list = fil === "__sin" ? all.filter(r => r.sinReg) : fil ? all.filter(r => prefDe(r.codigo) === fil) : all;
+    if (q) list = list.filter(r => (r.codigo + " " + (r.nombre || "") + " " + (r.responsable || "") + " " + r.origen).toLowerCase().includes(q));
+    if (!all.length) { el.innerHTML = u.empty("Aún no hay códigos emitidos.", "Genera el primero arriba o crea un documento en el portal.", "🔢"); return; }
+    el.innerHTML = `<p class="section__hint" style="margin:.2rem 0 .5rem">Incluye <b>todos</b> los códigos UBPC: los generados aquí, los asignados por el portal al crear documentos y registros, y los correlativos emitidos que ya no tienen registro.</p>
+      <div class="table-wrap"><table class="tbl"><thead><tr>
+      <th>Código</th><th>Documento / material</th><th class="center">Tipo</th><th class="center">Origen</th><th class="center">Responsable</th><th class="center">Fecha</th><th></th></tr></thead><tbody>
+      ${list.length ? list.map(r => `<tr${r.sinReg ? ' style="opacity:.75"' : ""}>
         <td><span class="mono"><strong>${u.esc(r.codigo)}</strong></span></td>
-        <td>${u.esc(r.nombre || "—")}${r.familia === "recursosEdu" && (r.publico || r.unidad) ? `<div class="kpi__sub">${u.esc([r.publico, r.unidad].filter(Boolean).join(" · "))}</div>` : ""}${r.enlace ? ` <a href="${u.esc(r.enlace)}" target="_blank" rel="noopener" title="Abrir material">📎</a>` : ""}</td>
+        <td>${r.sinReg ? `<span class="muted">Código emitido · el registro asociado se eliminó o nunca se guardó</span>` : u.esc(r.nombre || "—")}${r.familia === "recursosEdu" && (r.publico || r.unidad) ? `<div class="kpi__sub">${u.esc([r.publico, r.unidad].filter(Boolean).join(" · "))}</div>` : ""}${r.enlace ? ` <a href="${u.esc(r.enlace)}" target="_blank" rel="noopener" title="Abrir material">📎</a>` : ""}</td>
         <td class="center">${r.tipo ? tipoDocChip(r.tipo, u) : "—"}</td>
+        <td class="center"><span class="badge badge--${r.gen ? "info" : r.sinReg ? "neutral" : "ok"}">${u.esc(r.origen)}</span></td>
         <td class="center">${u.esc(r.responsable || "—")}</td>
-        <td class="center">${u.fechaCL(r.fecha)}</td>
+        <td class="center">${r.fecha ? u.fechaCL(r.fecha) : "—"}</td>
         <td class="right"><div class="btn-row" style="justify-content:flex-end">
           <button class="btn-icon" data-copy="${u.esc(r.codigo)}" title="Copiar código">📋</button>
-          <button class="btn-icon" data-gendel="${r.id}" title="Eliminar del registro">🗑️</button></div></td></tr>`).join("")}
+          ${r.gen ? `<button class="btn-icon" data-gendel="${r.id}" title="Eliminar del registro">🗑️</button>` : ""}</div></td></tr>`).join("")
+        : `<tr><td colspan="7" class="center muted">Ningún código coincide con la búsqueda.</td></tr>`}
       </tbody></table></div>`;
     el.querySelectorAll("[data-gendel]").forEach(b => b.onclick = () =>
       u.confirmDelete("¿Quitar este código del registro? (No revierte el contador correlativo.)", () => { S().remove("codigosInternos", b.dataset.gendel); renderGenLista(box); bindCopy(box); }));

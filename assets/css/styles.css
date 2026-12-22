@@ -3480,3 +3480,5 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .rep-ia:hover{box-shadow:0 6px 20px rgba(11,110,110,.15)}
 .rep-ia__ico{font-size:2rem;line-height:1}.rep-ia__t{flex:1;min-width:0}.rep-ia__t h3{margin:0 0 .2rem}.rep-ia__t p{margin:0}
 @media (max-width:640px){.rep-ia{flex-direction:column;align-items:flex-start}}
+
+.gen-fil__q{max-width:260px;height:32px;padding-top:0;padding-bottom:0;margin-right:.3rem}
