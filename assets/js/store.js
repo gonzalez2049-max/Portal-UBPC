@@ -16,14 +16,14 @@
     "planesNT234", "colaboraciones", "notificaciones", "hitos", "kanban",
     "bibliotecaBitacora", "evidenciaRef", "capacitacionRef", "monitoreoRef",
     "indicadores", "capacidadOperativa", "planesIntervencion", "protocolosEnf", "evidenciaSemana", "actividadReciente", "docsTrabajo", "agendaEventos", "recursosGuia",
-    "participacionChampion", "convocatoriaChampion", "codigosInternos", "epiLPP", "masaCritica", "entrenamientoBPSO", "informesAnuales", "config"
+    "participacionChampion", "convocatoriaChampion", "codigosInternos", "epiLPP", "masaCritica", "entrenamientoBPSO", "informesAnuales", "rondasClinicas", "config"
   ];
 
   // Prefijos de códigos automáticos por colección
   const CODE_PREFIX = {
     solicitudes: "SOL", reuniones: "REU", acuerdos: "ACU", kanban: "TAR",
     documentos: "DOC", edicionesEVI: "EVI", edicionesEVIClinico: "EVIC", colaboraciones: "COL",
-    actividades: "CAP", articulaciones: "ART", accionesRNAO: "ACC", entrenamientoBPSO: "ENT",
+    actividades: "CAP", articulaciones: "ART", accionesRNAO: "ACC", entrenamientoBPSO: "ENT", rondasClinicas: "RON",
     evidenciaSemana: "EVA", docsTrabajo: "DOC", planesIntervencion: "PIN", protocolosEnf: "PRO",
     // Familias del "Generador de código interno" (documentos trabajados fuera del portal)
     informesTec: "INF", auditorias: "AUD", recursosEdu: "EDU", fichasTec: "FIC", presentaciones: "PPT"

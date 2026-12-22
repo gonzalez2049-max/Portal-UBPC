@@ -10,9 +10,10 @@
   const M6_TABS = [
     { key: "alertas", label: "Dashboard NT 234 · Alertas y Plan de Mejora" },
     { key: "seguimiento", label: "Seguimiento NT 234" },
-    { key: "epi", label: "Epidemiología LPP" }
+    { key: "epi", label: "Epidemiología LPP" },
+    { key: "rondas", label: "Rondas Clínicas UBPC" }
   ];
-  const ntPrintTitle = k => ({ alertas: "Dashboard NT 234 · Alertas y Plan de Mejora", seguimiento: "Seguimiento NT 234", epi: "Epidemiología de LPP" }[k] || "Norma Técnica 234");
+  const ntPrintTitle = k => ({ alertas: "Dashboard NT 234 · Alertas y Plan de Mejora", seguimiento: "Seguimiento NT 234", epi: "Epidemiología de LPP", rondas: "Rondas Clínicas UBPC" }[k] || "Norma Técnica 234");
   // Indicadores de la NT 234. SON INDEPENDIENTES: cada uno tiene su propio
   // numerador y denominador y NO se suman ni promedian entre sí.
   //  1) Valoración de riesgo de LPP.
@@ -89,12 +90,12 @@
     const tab = (params && params.tab) || "alertas";
     return `<div class="page-head"><h1>Norma Técnica 234</h1>
       <p>Seguimiento mensual del cumplimiento por unidad, mapa de alertas, planes de mejora e informe.</p></div>
-      ${R().tabsBar("coord", "m6", M6_TABS, tab)}${ui().printBar("#m6-body", ntPrintTitle(tab === "planes" ? "alertas" : tab))}<div id="m6-body"></div>`;
+      ${R().tabsBar("coord", "m6", M6_TABS, tab)}${tab === "rondas" ? "" : ui().printBar("#m6-body", ntPrintTitle(tab === "planes" ? "alertas" : tab))}<div id="m6-body"></div>`;
   }
   function m6Bind(main, params) {
     const tab = (params && params.tab) || "alertas";
     const box = document.getElementById("m6-body");
-    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[tab] || alertasPlanes234)(box);
+    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), rondas: b => (U.rondas ? U.rondas.render(b, params) : null), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[tab] || alertasPlanes234)(box);
   }
 
   // Versión embebida dentro de «Apoyo y Mejora Continua» (m1?tab=nt234). Usa
@@ -104,9 +105,9 @@
     const u = ui();
     const sub = (params && params.sub) || "alertas";
     box.innerHTML = `<div class="tabs no-print" style="margin-bottom:1rem">${M6_TABS.map((t, i) =>
-      `<a class="tab ${t.key === (sub === "planes" ? "alertas" : sub) ? "active" : ""}" style="--tab-c:${NT_SUB_COLORS[i % NT_SUB_COLORS.length]}" href="#/coord/m1?tab=nt234&sub=${t.key}"><span class="tab__dot"></span>${u.esc(t.label)}</a>`).join("")}</div>${u.printBar("#m6-body", ntPrintTitle(sub === "planes" ? "alertas" : sub))}<div id="m6-body"></div>`;
+      `<a class="tab ${t.key === (sub === "planes" ? "alertas" : sub) ? "active" : ""}" style="--tab-c:${NT_SUB_COLORS[i % NT_SUB_COLORS.length]}" href="#/coord/m1?tab=nt234&sub=${t.key}"><span class="tab__dot"></span>${u.esc(t.label)}</a>`).join("")}</div>${sub === "rondas" ? "" : u.printBar("#m6-body", ntPrintTitle(sub === "planes" ? "alertas" : sub))}<div id="m6-body"></div>`;
     const inner = box.querySelector("#m6-body");
-    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[sub] || alertasPlanes234)(inner);
+    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), rondas: b => (U.rondas ? U.rondas.render(b, params) : null), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[sub] || alertasPlanes234)(inner);
   }
 
   /* ---------- Tab: Epidemiología LPP (incidencia / prevalencia / % libres) ---------- */
