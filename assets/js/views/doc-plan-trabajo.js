@@ -185,13 +185,17 @@
     let pil = "", sub = "";
     for (i++; i < kids.length && kids[i].tagName !== "H2"; i++) {
       const el = kids[i];
+      // Fin del capítulo 3 aunque el título del capítulo siguiente quede anidado o sin formato de H2.
+      if (el.querySelector && el.querySelector("h2,[data-pt]")) break;
+      if (/^\s*[4-7]\.\s*(plan anual de capacitaci|cronograma|indicadores y metas|recursos)/i.test(el.textContent || "") && /^H[1-6]$|^P$|^DIV$/.test(el.tagName) && (el.textContent || "").length < 80) break;
       if (el.tagName === "H3") { pil = el.textContent.trim(); sub = ""; continue; }
       if (el.tagName === "H4") { sub = el.textContent.trim(); continue; }
       const tbls = el.tagName === "TABLE" ? [el] : [...el.querySelectorAll("table")];
       tbls.forEach(tb => {
         const hs = [...tb.querySelectorAll("tr:first-child th, thead th")].map(h => norm(h.textContent));
         const ia = hs.findIndex(h => /actividad/.test(h)), ip = hs.findIndex(h => /plazo/.test(h));
-        if (ia < 0) return;
+        // Solo matrices por pilar (con columna «Plazo»); el plan de capacitación no entra en la carta Gantt.
+        if (ia < 0 || ip < 0 || tb.classList.contains("pt-cap")) return;
         [...tb.querySelectorAll("tr")].filter(r => r.querySelector("td")).forEach(r => {
           const c = [...r.children]; const a = (c[ia] && c[ia].textContent || "").trim();
           if (!a || a === "—" || a === "-") return;
