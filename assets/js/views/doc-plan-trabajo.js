@@ -429,7 +429,7 @@
     .ia-cover-w{text-align:center}
     p.MsoHeader,p.MsoFooter{font-size:8pt;color:#5b6b7c;margin:0}
     table#hdrftr{margin:0 0 0 900in;width:1px;height:1px;overflow:hidden}`;
-  const pageCSS = (i, land) => `@page Section${i}{size:${land ? "29.7cm 21cm" : "21cm 29.7cm"};${land ? "mso-page-orientation:landscape;" : ""}margin:2.2cm 1.6cm 1.8cm 1.6cm;mso-header-margin:.8cm;mso-footer-margin:.7cm;mso-header:h1;mso-footer:f1;${i === 1 ? "mso-title-page:yes;" : ""}} div.Section${i}{page:Section${i}}`;
+  const pageCSS = (i, land) => `@page Section${i}{size:${land ? "29.7cm 21cm" : "21cm 29.7cm"};${land ? "mso-page-orientation:landscape;" : ""}margin:2.7cm 1.8cm 2cm 1.8cm;mso-header-margin:1.2cm;mso-footer-margin:.9cm;mso-header:h1;mso-footer:f1;${i === 1 ? "mso-title-page:yes;" : ""}} div.Section${i}{page:Section${i}}`;
   function inlineWord(root) {
     // Word no aplica bien clases en celdas: se fijan estilos en línea en la Gantt y tablas.
     root.querySelectorAll(".pt-g tr.g-pil td").forEach(td => td.setAttribute("style", "background:#0b6e6e;color:#fff;font-weight:bold;font-size:8.5pt;padding:3pt 4pt"));
@@ -545,6 +545,10 @@
         body.querySelectorAll("img").forEach(im => { const s = im.getAttribute("src") || ""; if (/^data:image\//.test(s)) im.setAttribute("src", addImg(s, s.slice(5, s.indexOf(";")))); else if (/huap-logo/.test(s) && logo) im.setAttribute("src", logoLoc); });
         const BR = `<br clear=all style="page-break-before:always">`, SEC = `<br clear=all style="mso-special-character:line-break;page-break-before:always;mso-break-type:section-break">`;
         body.querySelectorAll(".doc-pagebreak").forEach(n => { const x = document.createElement("span"); x.innerHTML = BR; n.replaceWith(x); });
+        const idxItems = []; capitulos(bodyHTML).forEach(c => { const d = document.createElement("div"); d.innerHTML = c.html; d.querySelectorAll("[data-toc]").forEach(el => idxItems.push({ id: el.dataset.tocId, t: el.dataset.tocT, lvl: el.dataset.toc })); });
+        // Marcadores en cada título para que el índice apunte a su página real.
+        const heads = [...body.querySelectorAll("h2,h3")];
+        if (heads.length === idxItems.length) heads.forEach((h, i) => { h.insertAdjacentHTML("afterbegin", `<a name="_Toc_${idxItems[i].id.replace(/[^\w]/g, "_")}"><span style='mso-bookmark:_Toc_${idxItems[i].id.replace(/[^\w]/g, "_")}'></span></a>`); idxItems[i].bm = "_Toc_" + idxItems[i].id.replace(/[^\w]/g, "_"); });
         // Capítulos (por título de nivel 2) agrupados por orientación de página
         const caps = []; let cur = null;
         [...body.childNodes].forEach(n => {
@@ -553,17 +557,13 @@
           cur.html += n.nodeType === 1 ? n.outerHTML : esc(n.textContent);
         });
         // Índice (mismo estilo del documento; páginas desde la última vista previa)
-        const idxItems = []; capitulos(bodyHTML).forEach(c => { const d = document.createElement("div"); d.innerHTML = c.html; d.querySelectorAll("[data-toc]").forEach(el => idxItems.push({ id: el.dataset.tocId, t: el.dataset.tocT, lvl: el.dataset.toc })); });
         const h2cs = live.querySelector("h2") ? getComputedStyle(live.querySelector("h2")) : null;
         const idxH = `font-family:Calibri,Arial,sans-serif;font-size:${h2cs ? PX2PT(h2cs.fontSize) + 2 : 15}pt;color:${h2cs ? h2cs.color : "#0f8f83"};font-weight:bold;margin:0 0 8pt;border-bottom:1px solid #cfe7e3;padding-bottom:3pt`;
         const FLD = (code, val) => `<!--[if supportFields]><span style='mso-element:field-begin'></span>${code}<span style='mso-element:field-separator'></span><![endif]-->${val}<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->`;
-        // Marcadores en cada título para que el índice apunte a su página real.
-        const heads = [...body.querySelectorAll("h2,h3")];
-        if (heads.length === idxItems.length) heads.forEach((h, i) => { h.insertAdjacentHTML("afterbegin", `<a name="_Toc_${idxItems[i].id.replace(/[^\w]/g, "_")}"></a>`); idxItems[i].bm = "_Toc_" + idxItems[i].id.replace(/[^\w]/g, "_"); });
         if (idxItems.length && !Object.keys(_pag || {}).length) { try { _pag = (await generarPDF(tituloDoc, bodyHTML, rec, me)).pag || {}; } catch (e) {} }
         const W0 = "border-top:.5pt solid #ffffff;border-left:.5pt solid #ffffff;border-right:.5pt solid #ffffff;border-bottom:.75pt dotted #b9c7d4";
         const idx = idxItems.length ? `<p style="${idxH}">Índice</p><table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%">${idxItems.map(t => { const pg = (_pag && _pag[t.id]) || ""; const l2 = t.lvl === "2";
-          return `<tr><td style="${W0};padding:${l2 ? "2pt 2pt 2pt 14pt" : "6pt 2pt 2pt 2pt"};text-align:left;font-family:Calibri,Arial,sans-serif;font-size:${l2 ? 10 : 11}pt;color:${l2 ? "#40536f" : "#17263d"};${l2 ? "" : "font-weight:bold"}">${esc(t.t)}</td><td width="40" style="${W0};width:30pt;padding:${l2 ? "2pt" : "6pt 2pt 2pt"};text-align:right;vertical-align:bottom;font-family:Calibri,Arial,sans-serif;font-size:${l2 ? 10 : 11}pt;color:#0f8f83;font-weight:bold">${t.bm ? FLD(" PAGEREF " + t.bm + " \\h ", pg) : pg}</td></tr>`; }).join("")}</table>` : "";
+          return `<tr><td style="${W0};padding:${l2 ? "2pt 2pt 2pt 14pt" : "6pt 2pt 2pt 2pt"};text-align:left;font-family:Calibri,Arial,sans-serif;font-size:${l2 ? 10 : 11}pt;color:${l2 ? "#40536f" : "#17263d"};${l2 ? "" : "font-weight:bold"}">${esc(t.t)}</td><td width="60" style="${W0};width:45pt;white-space:nowrap;padding:${l2 ? "2pt" : "6pt 2pt 2pt"};text-align:right;vertical-align:bottom;font-family:Calibri,Arial,sans-serif;font-size:${l2 ? 10 : 11}pt;color:#0f8f83;font-weight:bold">${t.bm ? FLD(" PAGEREF " + t.bm + " \\h ", pg) : pg}</td></tr>`; }).join("")}</table>` : "";
         const TR = []; caps.forEach(c => { const l = TR[TR.length - 1]; if (l && l.land === c.land) l.caps.push(c); else TR.push({ land: c.land, caps: [c] }); });
         let secs = [], css = "";
         const pre = [cover, idx].filter(Boolean).join(BR);
@@ -588,7 +588,7 @@
     });
   }
   const WORD_CSS_ED = `body{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#22303a}
-    table{border-collapse:collapse}p.MsoHeader,p.MsoFooter{font-family:Calibri,Arial,sans-serif;font-size:8pt;color:#5a6b84;margin:0}
+    table{border-collapse:collapse}p.MsoHeader,p.MsoFooter{font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#5a6b84;margin:0}
     table#hdrftr{margin:0 0 0 900in;width:1px;height:1px;overflow:hidden}`;
   const PGF = c => `<!--[if supportFields]><span style='mso-element:field-begin'></span> ${c} <span style='mso-element:field-separator'></span><![endif]-->1<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->`;
   function HF(M) {
