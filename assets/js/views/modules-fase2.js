@@ -264,9 +264,9 @@
       S().all(col).forEach(r => {
         const c = String(r.codigo || "").trim(); if (!RX_COD.test(c) || vistos.has(c)) return; vistos.add(c);
         out.push({ id: r.id, codigo: c, col, origen: ORIGEN_COL[col] || col,
-          nombre: r.titulo || r.nombre || r.actividad || r.tema || r.asunto || r.problema || r.institucion || r.unidad || "",
+          nombre: nombreReg(col, r),
           tipo: r.tipoDocumento || r.tipo || "", responsable: r.responsable || r.elaboradoPor || r.creadoPor || "",
-          fecha: r.fecha || r.fechaElaboracion || r.fechaCreacion || "" });
+          fecha: r.fecha || r.fechaEnvio || r.fechaElaboracion || r.fechaCreacion || "" });
       });
     });
     // Correlativos emitidos sin registro (p. ej. un borrador que se eliminó): quedan a la vista.
@@ -279,6 +279,42 @@
       }
     });
     return out;
+  }
+  // Nombre legible según el módulo (EVI muestra solo la edición, no todo el contenido).
+  function nombreReg(col, r) {
+    if (col === "edicionesEVI") return "Boletín EVI · Edición N.º " + (r.numeroEdicion || "s/n") + (r.version ? " · v" + r.version : "");
+    if (col === "edicionesEVIClinico") return "EVI Clínico · Boletín N.º " + (r.numeroEdicion || "s/n") + (r.titulo ? " · " + r.titulo : "");
+    if (col === "acuerdos") return r.compromiso ? "Acuerdo: " + r.compromiso : "";
+    return r.titulo || r.nombre || r.actividad || r.tema || r.asunto || r.compromiso || r.problema || r.institucion || r.unidad || "";
+  }
+  const RUTA_COL = { documentos: "#/coord/m2?tab=documentos", docsTrabajo: "#/coord/m2?tab=docs", protocolosEnf: "#/coord/m2?tab=protocolos",
+    reuniones: "#/coord/m5?tab=reuniones", acuerdos: "#/coord/m5?tab=reuniones", colaboraciones: "#/coord/m5?tab=respaldos",
+    edicionesEVI: "#/coord/m4?tab=evi", edicionesEVIClinico: "#/coord/m4?tab=evi", entrenamientoBPSO: "#/coord/m4?tab=capbpso", actividades: "#/coord/m4?tab=capbpso",
+    planesIntervencion: "#/coord/m3?tab=planes", accionesRNAO: "#/coord/m3", solicitudes: "#/coord/enlace", rondasClinicas: "#/coord/m1?tab=nt234&sub=rondas" };
+  const CAMPOS_OCULTOS = /^(id|codigo|_.*|creado.*|actualizado.*|modificado.*|fechaCreacion|fechaModificacion|esquemaVersion|updatedAt|createdAt|year|evidencias|historial|owner.*|sync.*)$/i;
+  const ETQ = { compromiso: "Compromiso", responsable: "Responsable", plazo: "Plazo", estado: "Estado", reunionOrigen: "Reunión de origen", observaciones: "Observaciones",
+    numeroEdicion: "N.º de edición", version: "Versión", fechaEnvio: "Fecha de envío", titulo: "Título", tema: "Tema", fecha: "Fecha", nombre: "Nombre", tipo: "Tipo",
+    enlace: "Enlace", mensajeClave: "Mensaje clave", publico: "Público", unidad: "Unidad", objetivo: "Temas y acuerdos", lugar: "Lugar", evidenciaOrigen: "Evidencia de origen" };
+  function verCodigo(box, r) {
+    const u = ui();
+    const rec = r.col ? S().get(r.col, r.id) : null;
+    const filas = rec ? Object.keys(rec).filter(k => !CAMPOS_OCULTOS.test(k) && rec[k] !== "" && rec[k] != null && typeof rec[k] !== "object").map(k =>
+      `<tr><th style="text-align:left;width:34%;font-weight:600">${u.esc(ETQ[k] || k)}</th><td>${u.esc(String(rec[k]).slice(0, 300))}</td></tr>`).join("") : "";
+    const extra = rec && rec.evidencias && rec.evidencias.length ? `<p class="muted" style="margin:.3rem 0 0">Contiene ${rec.evidencias.length} evidencia(s) en la edición.</p>` : "";
+    const vacio = !rec || !filas || !r.nombre; // sin contenido propio (solo responsable/plazo o nada)
+    const ruta = r.col && RUTA_COL[r.col];
+    u.modal({ title: "Código " + r.codigo,
+      body: `<p style="margin:0 0 .5rem"><b>Origen:</b> ${u.esc(r.origen)}${ruta ? ` · <a href="${ruta}" data-ir>Ir al módulo →</a>` : ""}</p>
+        ${r.sinReg ? `<p>Este correlativo se emitió, pero su registro ya no existe (se eliminó o nunca se guardó). Puedes dejarlo como constancia; el número no se reutiliza.</p>`
+          : vacio ? `<div class="gen-rec" style="margin:0 0 .5rem">⚠️ <span>Este registro está <b>vacío</b>: tiene código, pero no tiene contenido (título, compromiso o edición). Si no corresponde a nada, puedes eliminarlo.</span></div>${filas ? `<div class="table-wrap"><table class="tbl">${filas}</table></div>` : ""}`
+          : `<div class="table-wrap"><table class="tbl">${filas}</table></div>${extra}`}`,
+      footer: `${r.col && rec ? `<button class="btn ${vacio ? "btn--danger" : "btn--ghost"}" data-delreg>🗑️ Eliminar registro</button>` : ""}<button class="btn btn--primary" data-cerrar>Cerrar</button>`,
+      onMount: m => {
+        m.querySelector("[data-cerrar]").onclick = () => u.closeModal();
+        const ir = m.querySelector("[data-ir]"); if (ir) ir.onclick = () => u.closeModal();
+        const d = m.querySelector("[data-delreg]");
+        if (d) d.onclick = () => { u.closeModal(); u.confirmDelete(vacio ? "¿Eliminar este registro vacío? El código queda como constancia." : `¿Eliminar este registro de «${r.origen}»? Se borra también en su módulo.`, () => { S().remove(r.col, r.id); u.toast("Registro eliminado", "ok"); renderGenLista(box); }); };
+      } });
   }
   function prefDe(c) { const m = RX_COD.exec(c || ""); return m ? m[1] : ""; }
   function renderGenLista(box) {
@@ -306,17 +342,18 @@
       <div class="table-wrap"><table class="tbl"><thead><tr>
       <th>Código</th><th>Documento / material</th><th class="center">Tipo</th><th class="center">Origen</th><th class="center">Responsable</th><th class="center">Fecha</th><th></th></tr></thead><tbody>
       ${list.length ? list.map(r => `<tr${r.sinReg ? ' style="opacity:.75"' : ""}>
-        <td><span class="mono"><strong>${u.esc(r.codigo)}</strong></span></td>
-        <td>${r.sinReg ? `<span class="muted">Código emitido · el registro asociado se eliminó o nunca se guardó</span>` : u.esc(r.nombre || "—")}${r.familia === "recursosEdu" && (r.publico || r.unidad) ? `<div class="kpi__sub">${u.esc([r.publico, r.unidad].filter(Boolean).join(" · "))}</div>` : ""}${r.enlace ? ` <a href="${u.esc(r.enlace)}" target="_blank" rel="noopener" title="Abrir material">📎</a>` : ""}</td>
+        <td style="white-space:nowrap"><span class="mono"><strong>${u.esc(r.codigo)}</strong></span></td>
+        <td>${r.sinReg ? `<span class="muted">Código emitido · el registro asociado se eliminó o nunca se guardó</span>` : r.nombre ? u.esc(r.nombre) : `<span class="gen-vacio">⚠️ Registro sin datos</span> <button class="btn btn--ghost btn--sm" data-genver="${u.esc(r.codigo)}">Ver / eliminar</button>`}${r.familia === "recursosEdu" && (r.publico || r.unidad) ? `<div class="kpi__sub">${u.esc([r.publico, r.unidad].filter(Boolean).join(" · "))}</div>` : ""}${r.enlace ? ` <a href="${u.esc(r.enlace)}" target="_blank" rel="noopener" title="Abrir material">📎</a>` : ""}</td>
         <td class="center">${r.tipo ? tipoDocChip(r.tipo, u) : "—"}</td>
         <td class="center"><span class="badge badge--${r.gen ? "info" : r.sinReg ? "neutral" : "ok"}">${u.esc(r.origen)}</span></td>
         <td class="center">${u.esc(r.responsable || "—")}</td>
-        <td class="center">${r.fecha ? u.fechaCL(r.fecha) : "—"}</td>
+        <td class="center" style="white-space:nowrap">${r.fecha ? u.fechaCL(r.fecha) : "—"}</td>
         <td class="right"><div class="btn-row" style="justify-content:flex-end">
           <button class="btn-icon" data-copy="${u.esc(r.codigo)}" title="Copiar código">📋</button>
-          ${r.gen ? `<button class="btn-icon" data-gendel="${r.id}" title="Eliminar del registro">🗑️</button>` : ""}</div></td></tr>`).join("")
+          ${r.gen ? `<button class="btn-icon" data-gendel="${r.id}" title="Eliminar del registro">🗑️</button>` : `<button class="btn-icon" data-genver="${u.esc(r.codigo)}" title="Ver qué es y dónde está">👁️</button>`}</div></td></tr>`).join("")
         : `<tr><td colspan="7" class="center muted">Ningún código coincide con la búsqueda.</td></tr>`}
       </tbody></table></div>`;
+    el.querySelectorAll("[data-genver]").forEach(b => b.onclick = () => { const r = all.find(x => x.codigo === b.dataset.genver); if (r) verCodigo(box, r); });
     el.querySelectorAll("[data-gendel]").forEach(b => b.onclick = () =>
       u.confirmDelete("¿Quitar este código del registro? (No revierte el contador correlativo.)", () => { S().remove("codigosInternos", b.dataset.gendel); renderGenLista(box); bindCopy(box); }));
     bindCopy(box);
