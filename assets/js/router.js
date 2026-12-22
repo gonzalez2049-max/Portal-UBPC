@@ -80,6 +80,8 @@
   function rolFor(portal) { return portal === "coord" ? "coordinador" : "referente"; }
   function updateActiveNav(portal, viewKey) {
     document.querySelectorAll(".nav-item").forEach(a => a.classList.remove("active"));
+    // Vistas que viven dentro de otro módulo del menú (ej.: Informe Anual → Reportes).
+    if (viewKey === "informeAnual") viewKey = "reportes";
     const active = document.querySelector('.nav-item[href="#/' + portal + '/' + viewKey + '"]');
     if (active) active.classList.add("active");
   }
@@ -122,7 +124,7 @@
         ${group.label ? `<div class="nav-group__label">${ui.esc(group.label)}</div>` : ""}
         ${group.items.map(it => {
           const badge = it.badgeFn ? it.badgeFn() : 0;
-          return `<a class="nav-item ${it.key === activeKey ? "active" : ""}" href="#/${portal}/${it.key}">
+          return `<a class="nav-item ${it.key === (activeKey === "informeAnual" ? "reportes" : activeKey) ? "active" : ""}" href="#/${portal}/${it.key}">
             <span class="nav-item__ico">${it.ico}</span><span>${ui.esc(it.label)}</span>
             ${badge ? `<span class="nav-item__badge">${badge}</span>` : ""}
           </a>`;

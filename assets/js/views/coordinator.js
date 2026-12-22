@@ -24,7 +24,6 @@
       { key: "enlace", label: "Enlace con el Referente", ico: "🔗",
         badgeFn: () => S().all("solicitudes").filter(x => x.direccion === "ref-a-coord" && !/cerrad/i.test(x.estado || "")).length },
       { key: "reportes", label: "Reportes", ico: "📑" },
-      { key: "informeAnual", label: "Informe Anual de Gestión", ico: "📘" },
       { key: "usuarios", label: "Usuarios y perfiles", ico: "👥" },
       { key: "config", label: "Configuración", ico: "⚙️" }
     ]}

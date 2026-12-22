@@ -1025,7 +1025,7 @@
   }
 
   function view() {
-    return `<div class="page-head"><h1>Informe Anual de Gestión</h1>
+    return `<a class="btn btn--ghost btn--sm no-print" href="#/coord/reportes" style="margin-bottom:.4rem">← Reportes</a><div class="page-head"><h1>Informe Anual de Gestión</h1>
       <p>Informe institucional de la UBPC para la Subdirección de Gestión del Cuidado y la Dirección del HUAP. Se alimenta automáticamente de los módulos del portal.</p></div>
       <div id="ia-root"></div>`;
   }

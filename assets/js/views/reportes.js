@@ -1309,6 +1309,11 @@
   function reportes() {
     return `<div class="page-head"><h1>Reportes institucionales</h1>
       <p>Genera reportes con la identidad HUAP/UBPC, listos para imprimir, exportar a PDF, Word o Excel.</p></div>
+      <a class="card rep-ia no-print" href="#/coord/informeAnual">
+        <div class="rep-ia__ico">📘</div>
+        <div class="rep-ia__t"><h3 class="card__title">Informe Anual de Gestión</h3>
+          <p class="card__hint">Informe institucional completo del año para la SDGC y la Dirección: portada, índice, cuatro pilares, hitos, balance, proyecciones y anexos. Se alimenta solo desde los módulos y se exporta a PDF y Word.</p></div>
+        <span class="btn btn--primary btn--sm">Abrir informe anual →</span></a>
       <div class="grid grid--3 no-print" id="rep-cards">
         ${REPORTS.map(r => `<div class="card rep-card" data-rep="${r.key}">
           <div class="rep-card__ico">${r.icon}</div>

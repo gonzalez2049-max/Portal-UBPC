@@ -3474,3 +3474,9 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 }
 .reporte td p, .reporte th p, .reporte td li, .doc-page__body td p, .doc-page__body th p, .doc-page__body td li,
 .nt-inf td p, .icr td p, .ia-doc td p, .ia-doc .ia-tbl td, .doc-cover p { text-align: inherit; }
+
+/* Acceso al Informe Anual de Gestión dentro de Reportes */
+.rep-ia{display:flex;align-items:center;gap:1rem;padding:1rem 1.2rem;margin-bottom:1rem;text-decoration:none;color:inherit;border-left:5px solid #0b6e6e;background:linear-gradient(100deg,#eef7f6,#fff 60%)}
+.rep-ia:hover{box-shadow:0 6px 20px rgba(11,110,110,.15)}
+.rep-ia__ico{font-size:2rem;line-height:1}.rep-ia__t{flex:1;min-width:0}.rep-ia__t h3{margin:0 0 .2rem}.rep-ia__t p{margin:0}
+@media (max-width:640px){.rep-ia{flex-direction:column;align-items:flex-start}}
