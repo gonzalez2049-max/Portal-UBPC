@@ -444,48 +444,138 @@
     root.querySelectorAll(".pt-g .g-a").forEach(c => c.setAttribute("width", "30%"));
     root.querySelectorAll(".ia-cap__h").forEach(h => { const n = h.querySelector(".ia-cap__n"), t = h.querySelector("h1"); const x = root.ownerDocument.createElement("h1"); x.textContent = ((n && n.textContent.trim()) ? n.textContent.trim() + ". " : "") + (t ? t.textContent : ""); h.replaceWith(x); });
   }
+  /* Copia los estilos REALES del editor (lo que el usuario ve en pantalla) como estilos en línea,
+     para que Word conserve fuentes, colores, tablas y alineación. */
+  const PX2PT = v => Math.round(parseFloat(v) * 0.75 * 10) / 10;
+  function familia(ff) {
+    const f = String(ff || "").toLowerCase();
+    if (/fraunces|georgia|serif/.test(f) && !/sans-serif/.test(f.split(",")[0])) return "'Fraunces',Georgia,serif";
+    return "'Nunito',Calibri,'Segoe UI',Arial,sans-serif";
+  }
+  const transp = c => !c || c === "transparent" || /rgba\(.*,\s*0\)$/.test(c);
+  function estiloDe(cs, el) {
+    const t = el.tagName, o = [];
+    o.push("font-family:" + familia(cs.fontFamily), "font-size:" + PX2PT(cs.fontSize) + "pt", "color:" + cs.color);
+    if (parseInt(cs.fontWeight, 10) >= 600) o.push("font-weight:bold"); else if (/^(B|STRONG|TH|H\d)$/.test(t)) o.push("font-weight:normal");
+    if (cs.fontStyle === "italic") o.push("font-style:italic");
+    if (cs.textTransform && cs.textTransform !== "none") o.push("text-transform:" + cs.textTransform);
+    if (cs.textDecorationLine && cs.textDecorationLine !== "none") o.push("text-decoration:" + cs.textDecorationLine);
+    const inline = cs.display === "inline";
+    if (!inline) {
+      o.push("text-align:" + (cs.textAlign === "start" ? "left" : cs.textAlign === "end" ? "right" : cs.textAlign));
+      if (!transp(cs.backgroundColor)) o.push("background:" + cs.backgroundColor);
+      ["Top", "Right", "Bottom", "Left"].forEach(sd => { const w = parseFloat(cs["border" + sd + "Width"]); if (w > 0 && cs["border" + sd + "Style"] !== "none") o.push(`border-${sd.toLowerCase()}:${Math.max(0.5, PX2PT(w))}pt ${cs["border" + sd + "Style"]} ${cs["border" + sd + "Color"]}`); });
+      if (/^(TD|TH|H\d|P|LI|DIV|BLOCKQUOTE)$/.test(t)) o.push(`padding:${PX2PT(cs.paddingTop)}pt ${PX2PT(cs.paddingRight)}pt ${PX2PT(cs.paddingBottom)}pt ${PX2PT(cs.paddingLeft)}pt`);
+      if (/^(H\d|P|UL|OL|TABLE|DIV|BLOCKQUOTE)$/.test(t)) o.push(`margin:${PX2PT(cs.marginTop)}pt 0 ${PX2PT(cs.marginBottom)}pt 0`);
+      if (/^(TD|TH)$/.test(t)) o.push("vertical-align:" + (cs.verticalAlign === "middle" ? "middle" : cs.verticalAlign === "bottom" ? "bottom" : "top"));
+      if (/^(P|LI|H\d|TD)$/.test(t) && cs.lineHeight !== "normal") o.push("line-height:" + Math.round(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) * 100) + "%");
+    } else if (!transp(cs.backgroundColor)) o.push("background:" + cs.backgroundColor);
+    if (/^H[1-4]$/.test(t)) o.push("mso-outline-level:" + t[1], "page-break-after:avoid");
+    return o.join(";");
+  }
+  function copiarEstilos(live) {
+    const clone = live.cloneNode(true);
+    const L = [live, ...live.querySelectorAll("*")], C = [clone, ...clone.querySelectorAll("*")];
+    L.forEach((el, i) => {
+      const c = C[i]; if (!c || el.closest(".doc-cover")) return;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none") { c.setAttribute("data-quitar", ""); return; }
+      if (el.tagName === "IMG") { const r = el.getBoundingClientRect(); c.setAttribute("width", Math.round(r.width)); c.setAttribute("height", Math.round(r.height)); return; }
+      if (el.tagName === "TABLE") { c.setAttribute("width", "100%"); c.setAttribute("cellspacing", "0"); c.setAttribute("cellpadding", "0"); c.setAttribute("style", "border-collapse:collapse;width:100%;" + estiloDe(cs, el).replace(/(^|;)padding:[^;]*/g, "")); return; }
+      if (/^(TBODY|THEAD|TR|BR|COL|COLGROUP)$/.test(el.tagName)) return;
+      c.setAttribute("style", estiloDe(cs, el));
+      if ((el.tagName === "TD" || el.tagName === "TH") && el.style.width) c.style.width = el.style.width;
+    });
+    clone.querySelectorAll("[data-quitar]").forEach(n => n.remove());
+    clone.querySelectorAll("[contenteditable]").forEach(n => n.removeAttribute("contenteditable"));
+    clone.querySelectorAll(".pt-g td.g-c.on").forEach(td => { td.innerHTML = "&nbsp;"; });
+    return clone;
+  }
+  // Portada en el mismo diseño del editor (tablas en vez de flex, que Word no entiende).
+  function portadaWord(live, M, logoLoc) {
+    const cv = live && live.querySelector(".doc-cover");
+    const g = (sel, def) => { const el = cv && cv.querySelector(sel); return el ? el.textContent.trim() : def; };
+    const st = sel => { const el = cv && cv.querySelector(sel); if (!el) return ""; const cs = getComputedStyle(el); return `font-family:${familia(cs.fontFamily)};font-size:${PX2PT(cs.fontSize)}pt;color:${cs.color};${parseInt(cs.fontWeight, 10) >= 600 ? "font-weight:bold;" : ""}${cs.textTransform !== "none" ? "text-transform:" + cs.textTransform + ";" : ""}${parseFloat(cs.letterSpacing) ? "letter-spacing:" + PX2PT(cs.letterSpacing) + "pt;" : ""}`; };
+    const unit = g(".doc-cover__unit", "Unidad de Buenas Prácticas Clínicas · UBPC"), hosp = g(".doc-cover__hosp", "Hospital de Urgencia Asistencia Pública");
+    const prog = g(".doc-cover__prog", ""), kind = g(".doc-cover__kind", ""), tit = g(".doc-cover__title", M.titulo);
+    const campos = cv ? [...cv.querySelectorAll(".doc-cover__f")].map(f => { const b = f.querySelector("b"); const l = b ? b.textContent.trim() : ""; return [l, f.textContent.replace(l, "").trim()]; })
+      : [["Código", M.codigo || "—"], ["Versión", "v" + M.version], ["Fecha", fechaCL(M.fecha)], ["Elaborado por", M.responsable || "—"]];
+    const fb = st(".doc-cover__f b") || "font-size:7pt;color:#7a8aa0;font-weight:bold;text-transform:uppercase;", fv = "font-family:'Nunito',Calibri,sans-serif;font-size:9pt;font-weight:bold;color:#17263d";
+    return `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:24pt 0 0"><tr><td align="center" style="border:none;text-align:center">
+        <table cellspacing="0" cellpadding="0" align="center" style="border-collapse:collapse;margin:0 auto"><tr>
+          <td style="border:none;vertical-align:middle;padding:0 8pt 0 0">${logoLoc ? `<img src="${logoLoc}" width="50" height="50" style="width:50px;height:50px">` : ""}</td>
+          <td style="border:none;vertical-align:middle;text-align:left"><p style="margin:0;${st(".doc-cover__unit") || "font-family:Georgia,serif;font-size:12pt;font-weight:bold;color:#0d5044;"}">${esc(unit)}</p>${prog ? `<p style="margin:0;${st(".doc-cover__prog")}">${esc(prog)}</p>` : ""}<p style="margin:0;${st(".doc-cover__hosp") || "font-size:9pt;color:#5a6b84;"}">${esc(hosp)}</p></td></tr></table>
+      </td></tr></table>
+      <p style="margin:0 0 140pt;font-size:2pt">&nbsp;</p><p style="margin:0 0 8pt;text-align:center;${st(".doc-cover__kind") || "font-size:8.5pt;font-weight:bold;color:#5b34b0;letter-spacing:1.5pt;text-transform:uppercase;"}">${esc(kind)}</p>
+      <p style="margin:0;text-align:center;line-height:120%;${st(".doc-cover__title") || "font-family:Georgia,serif;font-size:24pt;color:#17263d;"}">${esc(tit)}</p>
+      <table cellspacing="0" cellpadding="0" align="center" style="border-collapse:collapse;margin:12pt auto 0"><tr><td width="32" style="width:32pt;border:none;border-top:3pt solid #12b5a5;font-size:1pt;line-height:1pt;padding:0">&nbsp;</td><td width="32" style="width:32pt;border:none;border-top:3pt solid #7a5cd0;font-size:1pt;line-height:1pt;padding:0">&nbsp;</td></tr></table>
+      <p style="margin:0 0 150pt;font-size:2pt">&nbsp;</p><table cellspacing="0" cellpadding="0" align="center" width="${campos.length * 118}" style="border-collapse:collapse;margin:0 auto;border:1px solid #dfe7f0;width:${campos.length * 88}pt">
+        <tr>${campos.map((c, i) => `<td width="118" style="width:88pt;border:none;${i < campos.length - 1 ? "border-right:1px solid #eaf0f6;" : ""}padding:6pt 14pt;text-align:center;vertical-align:top"><p style="margin:0 0 2pt;font-family:'Nunito',Calibri,sans-serif;${fb}">${esc(c[0])}</p><p style="margin:0;${fv}">${esc(c[1] || "—")}</p></td>`).join("")}</tr></table>`;
+  }
   function exportWord(tituloDoc, bodyHTML, rec, me) {
     return conEspera("doc-word", "Generando Word…", async () => {
       const eng = E(); await eng.cargarLogo();
-      const M = meta(tituloDoc, rec, me), caps = capitulos(bodyHTML), TR = tramos(caps).filter(t => t.k === "caps");
-      const imgs = []; const addImg = (data, mime) => { const n = imgs.length + 1; const loc = `file:///C:/ubpc/plan_files/image${String(n).padStart(3, "0")}.${/png/.test(mime) ? "png" : "jpg"}`; imgs.push({ loc, mime, b64: data.split(",")[1] }); return loc; };
-      const logo = eng.logo && eng.logo(); const logoLoc = logo ? addImg(logo, "image/png") : "";
-      const logoU = S().getConfig("informeAnual.logoUBPC", ""); const logoULoc = logoU ? addImg(logoU, logoU.slice(5, logoU.indexOf(";"))) : "";
-      // Tamaño proporcional del logo UBPC (sin alto explícito Word lo estira).
-      let uw = 0, uh = 62; if (logoU) { const z = await new Promise(ok => { const i = new Image(); i.onload = () => ok([i.naturalWidth || 1, i.naturalHeight || 1]); i.onerror = () => ok([1, 1]); i.src = logoU; }); const k = Math.min(140 / z[0], 62 / z[1]); uw = Math.round(z[0] * k); uh = Math.round(z[1] * k); }
-      const cover = `<div class="ia-cover-w"><table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%"><tr><td style="text-align:left;border:none">${logoLoc ? `<img src="${logoLoc}" width="62" height="62" style="width:62px;height:62px">` : ""}</td><td style="text-align:right;border:none">${logoULoc ? `<img src="${logoULoc}" width="${uw}" height="${uh}" style="width:${uw}px;height:${uh}px">` : `<span style="background:#0b6e6e;color:#fff;font-family:Georgia,serif;font-size:18pt;font-weight:bold;padding:8pt 12pt">UBPC</span>`}</td></tr></table>
-        <p style="margin-top:110pt;font-size:10pt;letter-spacing:3pt;color:#0b6e6e;text-transform:uppercase;text-align:center"><b>Planificación institucional</b></p>
-        <p style="font-family:Georgia,serif;font-size:30pt;color:#17324d;margin:6pt 0;text-align:center"><b>Plan Anual de Trabajo UBPC</b></p>
-        <p style="font-family:Georgia,serif;font-size:54pt;color:#0b6e6e;margin:0;text-align:center"><b>${esc(M.y)}</b></p>
-        <p style="font-size:14pt;color:#17324d;margin-top:20pt;text-align:center"><b>Unidad de Buenas Prácticas Clínicas · UBPC</b></p><p style="font-size:12pt;color:#5b6b7c;text-align:center;margin-bottom:70pt">Subdirección de Gestión del Cuidado</p>
-        <table align="center" style="width:80%;margin:0 auto;font-size:9.5pt">${[["Responsable", esc(M.responsable || "—") + (M.cargo ? " · " + esc(M.cargo) : "")], ["Dependencia", "Subdirección de Gestión del Cuidado · HUAP"], ["Fecha", fechaCL(M.fecha)], ["Versión · Estado", "v" + esc(M.version) + " · " + esc(M.estado)]].concat(M.codigo ? [["Código documental", esc(M.codigo)]] : []).map(r => `<tr><td style="border-bottom:1px solid #e3e8ee;padding:4pt;color:#5b6b7c;width:45%">${r[0]}</td><td style="border-bottom:1px solid #e3e8ee;padding:4pt"><b>${r[1]}</b></td></tr>`).join("")}</table></div>`;
-      const BR = `<br clear=all style="page-break-before:always">`, SEC = `<br clear=all style="mso-special-character:line-break;page-break-before:always;mso-break-type:section-break">`;
-      const xd = document.implementation.createHTMLDocument("w");
-      const conv = html => { const h = xd.createElement("div"); h.innerHTML = html; xd.body.appendChild(h); inlineWord(h); const o = h.innerHTML; h.remove(); return o; };
-      const idx = conv(indice(caps, _pag)) + (Object.keys(_pag).length ? "" : `<p style="font-size:8pt;color:#5b6b7c">Los números de página se completan después de generar el PDF.</p>`);
-      let secs = [], css = "";
-      TR.forEach((t, i) => {
-        const inner = t.caps.map((c, j) => (j && t.land ? BR : "") + conv(c.html)).join("");
-        const n = i + 1; css += pageCSS(n, t.land);
-        secs.push(`<div class="Section${n}">${i === 0 ? cover + BR + idx + BR : ""}${inner}${i === 0 ? HF(M) : ""}</div>`);
-      });
-      if (!secs.length) { css += pageCSS(1, false); secs.push(`<div class="Section1">${cover}${BR}${idx}${HF(M)}</div>`); }
-      const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(M.titulo)}</title>
-        <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${WORD_CSS}${css}</style></head><body>${secs.join(SEC)}</body></html>`;
-      const B = "----=_NextPart_UBPC_PAT";
-      const b64 = s => { const bytes = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin).replace(/.{76}/g, "$&\r\n"); };
-      let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n--${B}\r\nContent-Location: file:///C:/ubpc/plan.htm\r\nContent-Transfer-Encoding: base64\r\nContent-Type: text/html; charset="utf-8"\r\n\r\n${b64(html)}\r\n`;
-      imgs.forEach(im => { mht += `\r\n--${B}\r\nContent-Location: ${im.loc}\r\nContent-Transfer-Encoding: base64\r\nContent-Type: ${im.mime}\r\n\r\n${im.b64.replace(/.{76}/g, "$&\r\n")}\r\n`; });
-      mht += `\r\n--${B}--\r\n`;
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([mht], { type: "application/msword" }));
-      a.download = M.titulo.replace(/[^\wÁÉÍÓÚáéíóúÑñ .-]+/g, " ").replace(/\s+/g, " ").trim() + " v" + M.version + ".doc";
-      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      ui().toast("Word descargado (editable)", "ok");
+      const M = meta(tituloDoc, rec, me);
+      // Origen: el editor en pantalla (si no está abierto, se arma uno oculto con los mismos estilos).
+      let live = document.getElementById("doc-body"), tmp = null;
+      if (!live || live.innerHTML !== bodyHTML) {
+        estiloEditor();
+        tmp = document.createElement("div"); tmp.className = "doc-page"; tmp.style.cssText = "position:fixed;left:-14000px;top:0;width:794px";
+        tmp.innerHTML = `<div class="doc-page__body">${bodyHTML}</div>`; document.body.appendChild(tmp); live = tmp.firstElementChild;
+      }
+      try {
+        refreshGantt(live);
+        const imgs = []; const addImg = (data, mime) => { const n = imgs.length + 1; const loc = `file:///C:/ubpc/plan_files/image${String(n).padStart(3, "0")}.${/png/.test(mime) ? "png" : "jpg"}`; imgs.push({ loc, mime, b64: data.split(",")[1] }); return loc; };
+        const logo = eng.logo && eng.logo(); const logoLoc = logo ? addImg(logo, "image/png") : "";
+        const hasCover = !!live.querySelector(".doc-cover");
+        const cover = hasCover ? portadaWord(live, M, logoLoc) : "";
+        const body = copiarEstilos(live);
+        body.querySelectorAll(".doc-cover").forEach(n => n.remove());
+        // Imágenes incrustadas en el texto
+        body.querySelectorAll("img").forEach(im => { const s = im.getAttribute("src") || ""; if (/^data:image\//.test(s)) im.setAttribute("src", addImg(s, s.slice(5, s.indexOf(";")))); else if (/huap-logo/.test(s) && logo) im.setAttribute("src", logoLoc); });
+        const BR = `<br clear=all style="page-break-before:always">`, SEC = `<br clear=all style="mso-special-character:line-break;page-break-before:always;mso-break-type:section-break">`;
+        body.querySelectorAll(".doc-pagebreak").forEach(n => { const x = document.createElement("span"); x.innerHTML = BR; n.replaceWith(x); });
+        // Capítulos (por título de nivel 2) agrupados por orientación de página
+        const caps = []; let cur = null;
+        [...body.childNodes].forEach(n => {
+          if (n.nodeType === 1 && n.tagName === "H2") { cur = { land: n.dataset.orient === "land" || /plan de trabajo por pilares|plan anual de capacitaci|cronograma/i.test(n.textContent), html: "" }; caps.push(cur); }
+          else if (!cur) { if (!(n.nodeType === 1 ? n.textContent.trim() || n.querySelector("img,table") : (n.textContent || "").trim())) return; cur = { land: false, html: "" }; caps.push(cur); }
+          cur.html += n.nodeType === 1 ? n.outerHTML : esc(n.textContent);
+        });
+        // Índice (mismo estilo del documento; páginas desde la última vista previa)
+        const idxItems = []; capitulos(bodyHTML).forEach(c => { const d = document.createElement("div"); d.innerHTML = c.html; d.querySelectorAll("[data-toc]").forEach(el => idxItems.push({ id: el.dataset.tocId, t: el.dataset.tocT, lvl: el.dataset.toc })); });
+        const h2cs = live.querySelector("h2") ? getComputedStyle(live.querySelector("h2")) : null;
+        const idxH = `font-family:${familia(h2cs ? h2cs.fontFamily : "Georgia")};font-size:${h2cs ? PX2PT(h2cs.fontSize) : 13}pt;color:${h2cs ? h2cs.color : "#0f8f83"};font-weight:bold;margin:0 0 8pt;border-bottom:1px solid #eef2f8;padding-bottom:3pt;mso-outline-level:1`;
+        const idx = idxItems.length ? `<p style="${idxH}">Índice</p><table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%">${idxItems.map(t => `<tr><td style="border:none;border-bottom:1px dotted #cdd8e2;padding:3pt 2pt 3pt ${t.lvl === "2" ? 16 : 2}pt;font-family:'Nunito',Calibri,sans-serif;font-size:${t.lvl === "2" ? 9.5 : 10.5}pt;color:${t.lvl === "2" ? "#40536f" : "#22303a"};${t.lvl === "2" ? "" : "font-weight:bold"}">${esc(t.t)}</td><td style="border:none;border-bottom:1px dotted #cdd8e2;padding:3pt 2pt;text-align:right;width:40pt;font-family:'Nunito',Calibri,sans-serif;font-size:10pt;color:#0f8f83;font-weight:bold">${(_pag && _pag[t.id]) || ""}</td></tr>`).join("")}</table>` : "";
+        const TR = []; caps.forEach(c => { const l = TR[TR.length - 1]; if (l && l.land === c.land) l.caps.push(c); else TR.push({ land: c.land, caps: [c] }); });
+        let secs = [], css = "";
+        const pre = [cover, idx].filter(Boolean).join(BR);
+        if (!TR.length || TR[0].land) TR.unshift({ land: false, caps: [] });
+        TR.forEach((t, i) => {
+          const inner = t.caps.map((c, j) => (j && t.land ? BR : "") + c.html).join("");
+          css += pageCSS(i + 1, t.land);
+          secs.push(`<div class="Section${i + 1}">${i === 0 ? pre + (pre && inner ? BR : "") : ""}${inner}${i === 0 ? HF(M) : ""}</div>`);
+        });
+        const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(M.titulo)}</title>
+          <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${WORD_CSS_ED}${css}</style></head><body>${secs.join(SEC)}</body></html>`;
+        const B = "----=_NextPart_UBPC_PAT";
+        const b64 = s => { const bytes = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin).replace(/.{76}/g, "$&\r\n"); };
+        let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n--${B}\r\nContent-Location: file:///C:/ubpc/plan.htm\r\nContent-Transfer-Encoding: base64\r\nContent-Type: text/html; charset="utf-8"\r\n\r\n${b64(html)}\r\n`;
+        imgs.forEach(im => { mht += `\r\n--${B}\r\nContent-Location: ${im.loc}\r\nContent-Transfer-Encoding: base64\r\nContent-Type: ${im.mime}\r\n\r\n${im.b64.replace(/.{76}/g, "$&\r\n")}\r\n`; });
+        mht += `\r\n--${B}--\r\n`;
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([mht], { type: "application/msword" }));
+        a.download = M.titulo.replace(/[^\wÁÉÍÓÚáéíóúÑñ .-]+/g, " ").replace(/\s+/g, " ").trim() + " v" + M.version + ".doc";
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        ui().toast("Word descargado (mismo formato del editor)", "ok");
+      } finally { if (tmp) tmp.remove(); }
     });
   }
+  const WORD_CSS_ED = `body{font-family:'Nunito',Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#22303a}
+    table{border-collapse:collapse}p.MsoHeader,p.MsoFooter{font-family:'Nunito',Calibri,sans-serif;font-size:8pt;color:#5a6b84;margin:0}
+    table#hdrftr{margin:0 0 0 900in;width:1px;height:1px;overflow:hidden}`;
   function HF(M) {
     return `<table id="hdrftr" border="0" cellspacing="0" cellpadding="0"><tr><td>
-      <div style="mso-element:header" id="h1"><p class="MsoHeader" style="border-bottom:1px solid #0b6e6e;padding-bottom:2pt"><b style="color:#17324d">Plan Anual de Trabajo UBPC ${esc(M.y)}</b> — Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado · HUAP</p></div>
+      <div style="mso-element:header" id="h1"><p class="MsoHeader" style="border-bottom:1px solid #0f8f83;padding-bottom:2pt"><b style="color:#0d5044">Plan Anual de Trabajo UBPC ${esc(M.y)}</b> — Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado · HUAP</p></div>
       <div style="mso-element:footer" id="f1"><p class="MsoFooter">${esc([M.codigo, "v" + M.version, M.estado].filter(Boolean).join(" · "))}<span style="mso-tab-count:3"></span> Página <span style="mso-field-code:' PAGE '"></span> de <span style="mso-field-code:' NUMPAGES '"></span></p></div>
       </td></tr></table>`;
   }
