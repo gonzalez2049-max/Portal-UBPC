@@ -323,7 +323,8 @@
       if (!neg) return;
       cells.forEach(c => c.setAttribute("style", "padding:3pt 6pt;border:1px solid #cfe3df;vertical-align:middle;background:#e8f4f2;color:#0d5044;font-weight:700;font-size:9pt"));
     });
-    root.querySelectorAll("tr").forEach(r => r.style.pageBreakInside = "avoid");
+    root.querySelectorAll("tr").forEach(r => { r.removeAttribute("height"); r.style.height = ""; r.style.pageBreakInside = "avoid"; });
+    root.querySelectorAll("td,th").forEach(c => c.removeAttribute("height"));
     // Saltos de hoja
     root.querySelectorAll(".doc-pagebreak").forEach(d => { const br = document.createElement("div"); br.setAttribute("style", "page-break-before:always;height:0;font-size:0;line-height:0;border:none"); br.innerHTML = "&nbsp;"; d.replaceWith(br); });
   }

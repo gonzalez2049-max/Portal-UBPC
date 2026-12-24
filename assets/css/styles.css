@@ -3483,3 +3483,9 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 
 .gen-fil__q{max-width:260px;height:32px;padding-top:0;padding-bottom:0;margin-right:.3rem}
 .gen-vacio{color:#b5651d;font-weight:600;font-size:.9em}
+/* Tablas compactas en el editor de documentos (igual que en la impresión) */
+.doc-page__body table{font-size:12.5px!important;line-height:1.35!important;margin:.5em 0 .8em!important}
+.doc-page__body td,.doc-page__body th{padding:4px 8px!important;height:auto!important;vertical-align:top}
+.doc-page__body td p,.doc-page__body th p,.doc-page__body td li,.doc-page__body th li{margin:0!important;line-height:1.35!important}
+.doc-page__body td ul,.doc-page__body td ol{margin:0 0 0 1.1em!important}
+.doc-page__body tr{height:auto!important}
