@@ -275,8 +275,14 @@
       const tmp = document.createElement("div"); tmp.innerHTML = html || "";
       const cod = tmp.querySelector(".doc-cover__cod"); if (cod) cod.textContent = "__________";
       const ver = tmp.querySelector(".doc-cover__ver"); if (ver) ver.textContent = "v" + (version || 1);
+      // La nueva versión lleva la fecha del día en que se crea
+      const fec = tmp.querySelector(".doc-cover__fec"); if (fec) fec.textContent = ui().fechaCL(new Date());
       return tmp.querySelector(".doc-cover") ? tmp.innerHTML : html;
     } catch (e) { return html; }
+  }
+  // ¿Es realmente el Plan Anual de Trabajo? (la plantilla "protocolo" también se usó para otros documentos)
+  function esPlanAnual(titulo, html) {
+    return /data-pt[=\s>]|pt-gantt/.test(html || "") || /plan\s+(anual\s+)?de\s+trabajo/i.test(titulo || "");
   }
   // Mantiene el título de la portada igual al título del documento (al guardar)
   function syncCoverTitle(html, titulo) {
@@ -1204,7 +1210,17 @@
     wfBtn("wf-version", () => nuevaVersion(container, current));
     wfBtn("wf-anular", () => anular(container, current));
     wfBtn("wf-hist", () => verHistorial(current));
-    if (plantilla === "protocolo" && U.planTrabajo) {
+    // Versiones nuevas ya creadas con la fecha antigua: la portada toma la fecha en que se creó la versión.
+    if (current && current.origenId && (current.estado || "borrador") === "borrador" && current.fechaCreacion) {
+      const fe = bodyEl.querySelector(".doc-cover__fec"), fc = u.fechaCL(current.fechaCreacion);
+      if (fe && fe.textContent.trim() !== fc) fe.textContent = fc;
+    }
+    if (plantilla === "protocolo" && !esPlanAnual(titleEl.value || p.titulo, bodyEl.innerHTML)) {
+      // Documento propio (p. ej. un manual) creado desde esta plantilla: la portada no debe decir "Plan de Trabajo".
+      const k = bodyEl.querySelector(".doc-cover__kind");
+      if (k && /^\s*plan( anual)? de trabajo ubpc\s*$/i.test(k.textContent)) k.textContent = "Documento UBPC";
+    }
+    if (plantilla === "protocolo" && U.planTrabajo && esPlanAnual(titleEl.value || p.titulo, bodyEl.innerHTML)) {
       // Plan Anual de Trabajo: exportación institucional (A4 + páginas horizontales, índice y numeración).
       const PT = U.planTrabajo; PT.estiloEditor(); PT.refreshGantt(bodyEl);
       let gT = null; bodyEl.addEventListener("input", () => { clearTimeout(gT); gT = setTimeout(() => PT.refreshGantt(bodyEl), 600); });
@@ -1572,7 +1588,7 @@
     const w = window.open("", "_blank");
     if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     rec = rec || {};
-    const label = rec.plantilla ? plMeta(rec.plantilla).label : "";
+    const label = rec.plantilla === "protocolo" && !esPlanAnual(rec.titulo || titulo, html) ? "Documento UBPC" : rec.plantilla ? plMeta(rec.plantilla).label : "";
     const PAGE = { a4: "A4", carta: "216mm 279mm", oficio: "216mm 330mm" };
     const pageSize = PAGE[sheet] || "A4";
     // Cuerpo unificado (mismo que Word) con estilos en línea → PDF y Word idénticos
@@ -1597,7 +1613,7 @@
   // Word con el MISMO cuerpo/formato que la impresión (estilos en línea)
   function exportWordDoc(titulo, html, me, rec, filenamePrefix) {
     const u = ui(); rec = rec || {};
-    const label = rec.plantilla ? plMeta(rec.plantilla).label : "";
+    const label = rec.plantilla === "protocolo" && !esPlanAnual(rec.titulo || titulo, html) ? "Documento UBPC" : rec.plantilla ? plMeta(rec.plantilla).label : "";
     const body = buildExportBody(titulo, html, me, rec, label);
     u.exportWord((filenamePrefix || "documento-ubpc") + "-" + u.hoyISO(), titulo, body);
   }
