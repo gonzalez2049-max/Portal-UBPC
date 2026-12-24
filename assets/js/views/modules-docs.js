@@ -305,14 +305,25 @@
     root.querySelectorAll("h2").forEach(h => h.setAttribute("style", S1 + "color:#0f8f83;font-size:14pt;font-weight:700;margin:15pt 0 4pt;border-bottom:1px solid #dbe6f2;padding-bottom:2pt"));
     root.querySelectorAll("h3").forEach(h => h.setAttribute("style", S1 + "color:#5b34b0;font-size:12pt;font-weight:700;margin:12pt 0 3pt"));
     // Texto corrido justificado (salvo dentro de tablas o con alineación propia).
-    root.querySelectorAll("p").forEach(p => { if (!p.getAttribute("style")) p.setAttribute("style", "margin:5pt 0;line-height:1.5" + (p.closest("td,th") ? "" : ";text-align:justify")); });
+    root.querySelectorAll("p").forEach(p => { if (!p.getAttribute("style")) p.setAttribute("style", p.closest("td,th") ? "margin:0;line-height:1.3" : "margin:5pt 0;line-height:1.5;text-align:justify"); });
     root.querySelectorAll("ul,ol").forEach(l => l.setAttribute("style", "margin:5pt 0 5pt 18pt;line-height:1.5"));
-    root.querySelectorAll("li").forEach(li => li.setAttribute("style", "margin:2pt 0" + (li.closest("td,th") ? "" : ";text-align:justify")));
+    root.querySelectorAll("li").forEach(li => li.setAttribute("style", li.closest("td,th") ? "margin:0;line-height:1.3" : "margin:2pt 0;text-align:justify"));
+    root.querySelectorAll("td p[style],th p[style]").forEach(p => p.setAttribute("style", p.getAttribute("style").replace(/;?\s*(margin|line-height)[^;]*/g, "") + ";margin:0;line-height:1.3"));
+    root.querySelectorAll("td ul,td ol,th ul,th ol").forEach(l => l.setAttribute("style", "margin:0 0 0 13pt;line-height:1.3"));
     root.querySelectorAll("hr").forEach(h => h.setAttribute("style", "border:none;border-top:1px solid #dbe6f2;margin:9pt 0"));
-    root.querySelectorAll("table").forEach(t => { if (!t.classList.contains("doc-kv") && !t.classList.contains("doc-bpso")) t.setAttribute("style", "border-collapse:collapse;width:100%;margin:7pt 0;font-size:10.5pt"); t.setAttribute("cellspacing", "0"); });
-    root.querySelectorAll("th").forEach(c => { if (c.closest("table.doc-bpso")) return; c.setAttribute("style", "background:#0f8f83;color:#fff;text-align:left;padding:5pt 7pt;border:1px solid #cdd8e2;font-weight:700"); });
+    root.querySelectorAll("table").forEach(t => { if (!t.classList.contains("doc-kv") && !t.classList.contains("doc-bpso")) t.setAttribute("style", "border-collapse:collapse;width:100%;margin:6pt 0 8pt;font-size:9.5pt;line-height:1.3"); t.setAttribute("cellspacing", "0"); });
+    root.querySelectorAll("th").forEach(c => { if (c.closest("table.doc-bpso")) return; c.setAttribute("style", "background:#0f8f83;color:#fff;text-align:left;padding:3pt 6pt;border:1px solid #cdd8e2;font-weight:700;font-size:9pt"); });
     // Las tablas "ficha" (clave/valor) y el anexo BPSO conservan sus estilos en línea; el resto usa el estilo estándar.
-    root.querySelectorAll("td").forEach(c => { if (c.closest("table.doc-kv") || c.closest("table.doc-bpso")) return; c.setAttribute("style", "padding:5pt 7pt;border:1px solid #e2e9f0;vertical-align:top"); });
+    root.querySelectorAll("td").forEach(c => { if (c.closest("table.doc-kv") || c.closest("table.doc-bpso")) return; c.setAttribute("style", "padding:3pt 6pt;border:1px solid #dbe4ec;vertical-align:top"); });
+    // Primera fila escrita como celdas normales (encabezado manual): se ve como encabezado suave y compacto.
+    root.querySelectorAll("table").forEach(t => {
+      if (t.classList.contains("doc-kv") || t.classList.contains("doc-bpso") || t.querySelector("th")) return;
+      const tr = t.rows && t.rows[0]; if (!tr || t.rows.length < 2) return;
+      const cells = [...tr.cells]; const neg = cells.every(c => !c.textContent.trim() || /^(strong|b)$/i.test((c.querySelector("strong,b") || {}).tagName || "") && c.querySelector("strong,b").textContent.trim() === c.textContent.trim());
+      if (!neg) return;
+      cells.forEach(c => c.setAttribute("style", "padding:3pt 6pt;border:1px solid #cfe3df;vertical-align:middle;background:#e8f4f2;color:#0d5044;font-weight:700;font-size:9pt"));
+    });
+    root.querySelectorAll("tr").forEach(r => r.style.pageBreakInside = "avoid");
     // Saltos de hoja
     root.querySelectorAll(".doc-pagebreak").forEach(d => { const br = document.createElement("div"); br.setAttribute("style", "page-break-before:always;height:0;font-size:0;line-height:0;border:none"); br.innerHTML = "&nbsp;"; d.replaceWith(br); });
   }
