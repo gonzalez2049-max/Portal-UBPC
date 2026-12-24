@@ -311,17 +311,19 @@
     root.querySelectorAll("td p[style],th p[style]").forEach(p => p.setAttribute("style", p.getAttribute("style").replace(/;?\s*(margin|line-height)[^;]*/g, "") + ";margin:0;line-height:1.3"));
     root.querySelectorAll("td ul,td ol,th ul,th ol").forEach(l => l.setAttribute("style", "margin:0 0 0 13pt;line-height:1.3"));
     root.querySelectorAll("hr").forEach(h => h.setAttribute("style", "border:none;border-top:1px solid #dbe6f2;margin:9pt 0"));
-    root.querySelectorAll("table").forEach(t => { if (!t.classList.contains("doc-kv") && !t.classList.contains("doc-bpso")) t.setAttribute("style", "border-collapse:collapse;width:100%;margin:6pt 0 8pt;font-size:9.5pt;line-height:1.3"); t.setAttribute("cellspacing", "0"); });
-    root.querySelectorAll("th").forEach(c => { if (c.closest("table.doc-bpso")) return; c.setAttribute("style", "background:#0f8f83;color:#fff;text-align:left;padding:3pt 6pt;border:1px solid #cdd8e2;font-weight:700;font-size:9pt"); });
+    root.querySelectorAll("table").forEach(t => { if (!t.classList.contains("doc-kv") && !t.classList.contains("doc-bpso")) t.setAttribute("style", "border-collapse:collapse;width:100%;margin:6pt 0 9pt;font-size:10pt;line-height:1.3"); t.setAttribute("cellspacing", "0"); });
+    root.querySelectorAll("th").forEach(c => { if (c.closest("table.doc-bpso")) return; c.setAttribute("style", "padding:3.5pt 6pt;border:1px solid #cfe3df;vertical-align:middle;background:#e8f4f2;color:#0d5044;font-weight:700;font-size:9.5pt"); });
     // Las tablas "ficha" (clave/valor) y el anexo BPSO conservan sus estilos en línea; el resto usa el estilo estándar.
-    root.querySelectorAll("td").forEach(c => { if (c.closest("table.doc-kv") || c.closest("table.doc-bpso")) return; c.setAttribute("style", "padding:3pt 6pt;border:1px solid #dbe4ec;vertical-align:top"); });
+    root.querySelectorAll("td").forEach(c => { if (c.closest("table.doc-kv") || c.closest("table.doc-bpso")) return; c.setAttribute("style", "padding:3.5pt 6pt;border:1px solid #dbe4ec;vertical-align:top"); });
     // Primera fila escrita como celdas normales (encabezado manual): se ve como encabezado suave y compacto.
     root.querySelectorAll("table").forEach(t => {
       if (t.classList.contains("doc-kv") || t.classList.contains("doc-bpso") || t.querySelector("th")) return;
       const tr = t.rows && t.rows[0]; if (!tr || t.rows.length < 2) return;
-      const cells = [...tr.cells]; const neg = cells.every(c => !c.textContent.trim() || /^(strong|b)$/i.test((c.querySelector("strong,b") || {}).tagName || "") && c.querySelector("strong,b").textContent.trim() === c.textContent.trim());
+      const cells = [...tr.cells]; const T = x => String(x || "").replace(/[\s\u00a0]+/g, " ").trim();
+      const neg = cells.every(c => { const t = T(c.textContent); if (!t) return true; const bs = [...c.querySelectorAll("strong,b")].map(b => T(b.textContent)).join(" ");
+        return T(bs) === t || /font-weight:\s*(bold|[6-9]00)/i.test(c.innerHTML); });
       if (!neg) return;
-      cells.forEach(c => c.setAttribute("style", "padding:3pt 6pt;border:1px solid #cfe3df;vertical-align:middle;background:#e8f4f2;color:#0d5044;font-weight:700;font-size:9pt"));
+      cells.forEach(c => c.setAttribute("style", "padding:3.5pt 6pt;border:1px solid #cfe3df;vertical-align:middle;background:#e8f4f2;color:#0d5044;font-weight:700;font-size:9.5pt"));
     });
     root.querySelectorAll("tr").forEach(r => { r.removeAttribute("height"); r.style.height = ""; r.style.pageBreakInside = "avoid"; });
     root.querySelectorAll("td,th").forEach(c => c.removeAttribute("height"));
@@ -1613,9 +1615,11 @@
         *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         html,body{margin:0;padding:0}
         body{font-family:'Nunito Sans',system-ui,Segoe UI,Arial,sans-serif;color:#22303a;line-height:1.55;font-size:11.5pt}
-        .sheet{padding:16mm 15mm}
+        .sheet{padding:0 15mm}
+        table.pg{width:100%;border-collapse:collapse}table.pg>thead>tr>td{height:14mm;padding:0}table.pg>tfoot>tr>td{height:13mm;padding:0}table.pg>tbody>tr>td{padding:0}
+        tr{page-break-inside:avoid;break-inside:avoid}table.pg>tbody>tr{page-break-inside:auto!important;break-inside:auto!important}thead{display:table-header-group}
         img{max-width:100%}
-      </style></head><body><div class="sheet">${body}</div></body></html>`);
+      </style></head><body><table class="pg"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td><div class="sheet">${body}</div></td></tr></tbody></table></body></html>`);
     w.document.close();
     const go = () => { try { w.focus(); w.print(); } catch (e) {} };
     if (w.document.fonts && w.document.fonts.ready) { w.document.fonts.ready.then(() => setTimeout(go, 150)); setTimeout(go, 1200); }
