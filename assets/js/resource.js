@@ -238,7 +238,7 @@
     D.charts.forEach(ch => {
       if (ch === "mes" && D.date) panels.push({ w: 2, t: "📈 Evolución mensual", s: D.dateLabel ? "Según " + D.dateLabel + " · últimos 12 meses" : "Últimos 12 meses", h: mesesHTML(all, D, grupo, perSel) });
       if (ch === "avance") panels.push({ w: 1, t: "🎯 " + (D.avanceTitle || "Avance"), s: (D.labels && D.labels.fin ? D.labels.fin : "Realizados") + " / total (sin " + ((D.labels && D.labels.out) || "suspendidos").toLowerCase() + ")", h: avanceHTML(list, D, grupo) });
-      if (ch === "estado" && D.estado) panels.push({ w: 1, t: "🏷️ Por estado", s: list.length + " registro(s)", h: hbarsHTML(contar(list, D.estado).map(x => Object.assign(x, { c: G_COL[grupoDefault(x.l)] })), list.length) });
+      if (ch === "estado" && D.estado) panels.push({ w: 1, t: "🏷️ Por estado", s: list.length + " registro(s)", h: hbarsHTML(contar(list, D.estado).map(x => Object.assign(x, { c: ({ "borrador": "#8a94a6", "en revisión": "#e0912f", "vigente": "#1f9d57", "enviado a calidad": "#1e6fd0", "obsoleto": "#c62f3b" })[String(x.l).toLowerCase()] || G_COL[grupoDefault(x.l)] })), list.length) });
       if (ch === "unidad" && D.unidad) { const multi = typeof D.unidad === "string" && MULTI_KEYS.includes(D.unidad);
         panels.push({ w: 1, t: "🏥 Por unidad", s: multi ? "Participación de cada unidad" : "Principales unidades",
           hf: w => w >= 2 ? unidadTilesHTML(contar(list, D.unidad, w >= 4 ? 11 : 7), list.length) : hbarsHTML(contar(list, D.unidad, 6), list.length) }); }

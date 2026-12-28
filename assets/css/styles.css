@@ -3606,3 +3606,22 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .doc-anu-ban{display:flex;align-items:center;gap:.6rem;margin-top:.5rem;background:#fdeced;border:1px solid #f3c2c7;border-left:5px solid #c62f3b;border-radius:10px;padding:.55rem .75rem;color:#7a1d26;font-size:13px}
 .doc-anu-ban>div{flex:1}.doc-anu-ban__ic{font-size:1.3rem}
 .doc-card__anu{margin-top:.35rem;font-size:12px;color:#9b2330;background:#fdeced;border-radius:8px;padding:.3rem .5rem;line-height:1.35}
+/* Documentos: estados diferenciados por color + última versión en azul */
+.doc-ult{color:#fff !important;background:#1e6fd0 !important}
+.doc-card{position:relative;overflow:hidden}
+.doc-card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--ec)}
+.doc-card--borrador{background:linear-gradient(180deg,#f6f7f9,#fff 40%)}
+.doc-card--aprobado{background:linear-gradient(180deg,#fff5e8,#fff 40%)}
+.doc-card--finalizado{background:linear-gradient(180deg,#eef8f2,#fff 40%)}
+.doc-card--anulado{background:linear-gradient(180deg,#fdeced,#fff 45%)}
+.doc-card--anulado .doc-card__title{color:#8a3a42;text-decoration:line-through;text-decoration-color:rgba(198,47,59,.45)}
+.doc-card .doc-estado--sm{background:var(--ec) !important;color:#fff !important;border-color:var(--ec) !important;font-weight:800}
+.doc-chip__dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.doc-chip--borrador .doc-chip__dot{background:#8a94a6}.doc-chip--aprobado .doc-chip__dot{background:#e0912f}
+.doc-chip--finalizado .doc-chip__dot{background:#1f9d57}.doc-chip--anulado .doc-chip__dot{background:#c62f3b}
+.doc-chip--borrador.is-on{background:#8a94a6 !important;border-color:#8a94a6 !important}.doc-chip--aprobado.is-on{background:#e0912f !important;border-color:#e0912f !important}
+.doc-chip--finalizado.is-on{background:#1f9d57 !important;border-color:#1f9d57 !important}.doc-chip--anulado.is-on{background:#c62f3b !important;border-color:#c62f3b !important}
+.doc-chip.is-on .doc-chip__dot{background:#fff}
+/* Reportes: fila del informe completo del pilar */
+.rep-row--full{background:var(--gc) !important;border-color:var(--gc) !important}
+.rep-row--full .rep-row__b b,.rep-row--full .rep-row__b small,.rep-row--full .rep-row__go{color:#fff !important}

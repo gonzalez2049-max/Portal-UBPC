@@ -1411,7 +1411,45 @@
     return { titulo: "Informe consolidado de Rondas Clínicas UBPC", periodo: perLabel(per), filtros: filtrosTxt, body, bind, excel };
   }
 
+  /* ---------- Informe completo por pilar ----------
+     Reúne, en un solo documento, todos los reportes del pilar (completos, no resumidos).
+     Cada sección usa el período y filtros elegidos en su propio reporte. */
+  const PILAR_SECC = {
+    1: { t: "Apoyo y Mejora Continua en Gestión del Cuidado", s: [["nt234", "Norma Técnica 234 · Prevención de LPP"], ["lpp", "Vigilancia epidemiológica de LPP"], ["rondas", "Rondas Clínicas UBPC"], ["indCuidado", "Indicadores de cuidado (UBPC)"]] },
+    2: { t: "Gestión Documental", s: [["documental", "Gestión Documental"], ["reuniones", "Reuniones institucionales"]] },
+    3: { t: "Programa RNAO / BPSO", s: [["rnao", "Implementación de Guías de Buenas Prácticas"], ["champion", "Red Champion HUAP"], ["indRNAO", "Indicadores del programa RNAO / BPSO"]] },
+    4: { t: "Fortalecimiento de Buenas Prácticas", s: [["capacitacion", "Capacitación y cobertura"], ["evidencia", "Evidencia entregada"]] }
+  };
+  function repPilar(n) {
+    const P = PILAR_SECC[n];
+    const esRN = i => /rnao|bpso/i.test((i.programa || "") + " " + (i.nombre || ""));
+    const build = k => {
+      if (k === "indCuidado") return S().all("indicadores").some(i => !esRN(i)) ? repIndicadores(i => !esRN(i)) : null;
+      if (k === "indRNAO") return S().all("indicadores").some(esRN) ? repIndicadores(esRN) : null;
+      if (k === "nt234") return repNT234();
+      const d = REPORTS.find(r => r.key === k); return d ? d.build() : null;
+    };
+    let idx = 0; const toc = [], periodos = [];
+    const secciones = P.s.map(([k, tit]) => {
+      let r; try { r = build(k); } catch (e) { r = null; }
+      if (!r) return "";
+      const num = n + "." + (++idx); toc.push([num, tit, r.periodo || ""]); if (r.periodo) periodos.push(r.periodo);
+      const d = document.createElement("div"); d.innerHTML = r.body || "";
+      d.querySelectorAll(".no-print, .rcg-sel, .rich-bar, [data-concl], script").forEach(x => x.remove());
+      [...d.querySelectorAll("h3")].forEach(h => { if (/conclusi|observaci/i.test(h.textContent) && !(h.nextElementSibling && !/^H[23]$/.test(h.nextElementSibling.tagName))) h.remove(); });
+      let j = 0; d.querySelectorAll("h3").forEach(h => { const t = h.textContent.replace(/^\s*\d+(\.\d+)*\.?\s*/, "").trim(); const nh = document.createElement("h4"); nh.className = "sdg-h4"; nh.textContent = `${num}.${++j} ${t}`; h.replaceWith(nh); });
+      return `<h3 class="rcg-h sdg-h3" style="page-break-before:${idx > 1 ? "always" : "auto"}">${num} ${esc(tit)}${r.periodo ? ` <span style="font-weight:500;font-size:10pt;color:#5b6b7c">· ${esc(r.periodo)}</span>` : ""}</h3>${d.innerHTML || '<p class="muted">Sin datos para el período.</p>'}`;
+    }).join("");
+    const indice = `<h3 class="rcg-h">Contenido del informe</h3>` + table(["N°", "Sección", "Período"], toc.map(([a, b, c]) => [`<b>${a}</b>`, esc(b), esc(c || "—")]), ["c", "l", "c"])
+      + `<p class="muted no-print" style="font-size:12px">Cada sección toma el período y los filtros elegidos en su propio reporte. Para cambiarlos, abre ese reporte, ajústalo y vuelve a generar este informe.</p>`;
+    return { titulo: `Informe completo · Pilar ${n} · ${P.t}`, periodo: [...new Set(periodos)].join(" · ") || "—", body: indice + secciones, obsTitulo: "Análisis y conclusiones del pilar" };
+  }
+
   const REPORTS = [
+    { key: "pilar1", title: "Informe completo del Pilar 1", icon: "📘", desc: "Todo el pilar en un documento: NT 234, vigilancia de LPP, Rondas Clínicas e indicadores de cuidado.", build: () => repPilar(1) },
+    { key: "pilar2", title: "Informe completo del Pilar 2", icon: "📘", desc: "Todo el pilar en un documento: gestión documental y reuniones.", build: () => repPilar(2) },
+    { key: "pilar3", title: "Informe completo del Pilar 3", icon: "📘", desc: "Todo el pilar en un documento: guías BPSO, Red Champion e indicadores del programa.", build: () => repPilar(3) },
+    { key: "pilar4", title: "Informe completo del Pilar 4", icon: "📘", desc: "Todo el pilar en un documento: capacitación y evidencia entregada.", build: () => repPilar(4) },
     { key: "sdgc", oculto: true, title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
     { key: "consolidado", title: "Reporte Consolidado de Gestión UBPC", icon: "🏛️", desc: "Resumen ejecutivo por cartera de servicios, con período seleccionable y comparación con el período anterior.", build: repConsolidado },
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
@@ -1437,10 +1475,10 @@
 
   // Reportes ordenados por pilar de la cartera de servicios UBPC
   const REP_GRUPOS = [
-    { n: "1", t: "Pilar 1 · Apoyo y Mejora Continua", d: "NT 234, vigilancia de LPP y Rondas Clínicas.", c: "#0f8f83", keys: ["nt234a4", "lpp", "rondas"] },
-    { n: "2", t: "Pilar 2 · Gestión Documental", d: "Documentos, protocolos y reuniones.", c: "#176ac0", keys: ["documental", "reuniones"] },
-    { n: "3", t: "Pilar 3 · Programa RNAO / BPSO", d: "Implementación de guías y Red Champion.", c: "#7a5cd0", keys: ["rnao", "champion"] },
-    { n: "4", t: "Pilar 4 · Fortalecimiento de Buenas Prácticas", d: "Capacitación y evidencia entregada.", c: "#e0912f", keys: ["capacitacion", "evidencia"] },
+    { n: "1", t: "Pilar 1 · Apoyo y Mejora Continua", d: "NT 234, vigilancia de LPP y Rondas Clínicas.", c: "#0f8f83", keys: ["pilar1", "nt234a4", "lpp", "rondas"] },
+    { n: "2", t: "Pilar 2 · Gestión Documental", d: "Documentos, protocolos y reuniones.", c: "#176ac0", keys: ["pilar2", "documental", "reuniones"] },
+    { n: "3", t: "Pilar 3 · Programa RNAO / BPSO", d: "Implementación de guías y Red Champion.", c: "#7a5cd0", keys: ["pilar3", "rnao", "champion"] },
+    { n: "4", t: "Pilar 4 · Fortalecimiento de Buenas Prácticas", d: "Capacitación y evidencia entregada.", c: "#e0912f", keys: ["pilar4", "capacitacion", "evidencia"] },
     { n: "★", t: "Gestión global de la UBPC", d: "Reportes que reúnen todos los pilares.", c: "#1554b8", keys: ["consolidado", "indicadores", "capacidad"] }
   ];
   /* ---------- Vista ---------- */
@@ -1455,7 +1493,7 @@
       <div class="no-print rep-pils" id="rep-cards">
         ${REP_GRUPOS.map(g => { const l = g.keys.map(k => REPORTS.find(r => r.key === k && !r.oculto)).filter(Boolean); if (!l.length) return "";
           return `<section class="rep-pil${g.n === "★" ? " rep-pil--wide" : ""}" style="--gc:${g.c}"><div class="rep-pil__h"><span class="rep-pil__n">${g.n}</span><div><h2>${esc(g.t)}</h2><p>${esc(g.d)}</p></div></div>
-          <div class="rep-pil__l">${l.map(r => `<button class="rep-row" data-gen="${r.key}" title="${esc(r.desc)}">
+          <div class="rep-pil__l">${l.map(r => `<button class="rep-row${/^pilar\d$/.test(r.key) ? " rep-row--full" : ""}" data-gen="${r.key}" title="${esc(r.desc)}">
             <span class="rep-row__ic">${r.icon}</span>
             <span class="rep-row__b"><b>${esc(r.title)}</b><small>${esc(r.desc)}</small></span>
             <span class="rep-row__go">Generar →</span></button>`).join("")}</div></section>`; }).join("")}

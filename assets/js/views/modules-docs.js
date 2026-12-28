@@ -540,13 +540,13 @@
     const filtro = (params && params.estado) || "todos";
     const cuenta = e => e === "todos" ? docs.length : docs.filter(d => (d.estado || "borrador") === e).length;
     const chips = [["todos", "Todos"], ["borrador", "Borradores"], ["aprobado", "Aprobados"], ["finalizado", "Finalizados"], ["anulado", "Anulados"]]
-      .map(([e, lab]) => `<button class="doc-chip${filtro === e ? " is-on" : ""}" data-filtro="${e}" type="button">${lab} <span class="doc-chip__n">${cuenta(e)}</span></button>`).join("");
+      .map(([e, lab]) => `<button class="doc-chip doc-chip--${e}${filtro === e ? " is-on" : ""}" data-filtro="${e}" type="button">${e !== "todos" ? `<i class="doc-chip__dot"></i>` : ""}${lab} <span class="doc-chip__n">${cuenta(e)}</span></button>`).join("");
     const visibles = filtro === "todos" ? docs : docs.filter(d => (d.estado || "borrador") === filtro);
 
     const cardHTML = d => {
       const p = plMeta(d.plantilla);
       const dst = estadoDe(d);
-      return `<div class="doc-card" data-estado="${u.esc(d.estado || "borrador")}" style="--tc:${p.color}">
+      return `<div class="doc-card doc-card--${u.esc(d.estado || "borrador")}" data-estado="${u.esc(d.estado || "borrador")}" style="--tc:${p.color};--ec:${dst.color}">
         <div class="doc-card__top"><span class="doc-card__ic">${p.ic}</span>
           <span class="doc-card__tag">${u.esc(p.label)}</span>
           <span class="doc-estado doc-estado--sm" style="--ec:${dst.color}">${dst.ic} ${u.esc(dst.label)}</span></div>

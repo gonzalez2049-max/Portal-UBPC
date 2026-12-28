@@ -77,8 +77,11 @@
     // solicitudes
     "enviada": "info", "completada por referente": "info", "cerrada por coordinación": "ok"
   };
+  // Estados del control documental: cada uno con su propio color (no se repiten)
+  const DOC_EST = { "borrador": "#8a94a6", "en revisión": "#e0912f", "en revision": "#e0912f", "vigente": "#1f9d57", "enviado a calidad": "#1e6fd0", "obsoleto": "#c62f3b" };
   function estadoBadge(estado) {
     const key = String(estado || "").toLowerCase().trim();
+    if (DOC_EST[key]) return `<span class="badge badge--doc" style="background:${DOC_EST[key]};color:#fff;border-color:${DOC_EST[key]}">${esc(estado)}</span>`;
     let kind = ESTADO_MAP[key];
     if (!kind) { // respaldo por palabra clave
       if (/cerrad|complet|finaliz|vigente|aprobad|dentro de meta/.test(key)) kind = "ok";
