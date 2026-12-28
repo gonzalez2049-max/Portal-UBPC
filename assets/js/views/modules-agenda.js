@@ -19,6 +19,8 @@
     medicion: { ic: "📏", c: "#0891b2", lab: "Medición de indicador" },
     protocolo: { ic: "📋", c: "#be185d", lab: "Revisión de protocolo" },
     champion: { ic: "⭐", c: "#ca8a04", lab: "Convocatoria Champions" },
+    ronda: { ic: "🩺", c: "#12b5a5", lab: "Ronda clínica" },
+    seguimientoRonda: { ic: "🔁", c: "#e0912f", lab: "Seguimiento de ronda" },
     propio: { ic: "📌", c: "#e0526f", lab: "Evento propio" }
   };
   /* Categorías (configurables) y estados de las actividades.
@@ -57,7 +59,8 @@
     if (tipo === "evalRNAO" || tipo === "medicion") return "auditoria";
     if (tipo === "protocolo") return "documental";
     if (tipo === "colaboracion") return /visita/.test(t) ? "visita" : /capacit|curso|taller/.test(t) ? "capacitacion" : /difus|exposic/.test(t) ? "difusion" : "reunion";
-    if (tipo === "planNT" || tipo === "accionRNAO" || tipo === "tarea") return "plazo";
+    if (tipo === "ronda") return "visita";
+    if (tipo === "planNT" || tipo === "accionRNAO" || tipo === "tarea" || tipo === "seguimientoRonda") return "plazo";
     return "";
   }
 
@@ -88,6 +91,13 @@
       ev.push(Object.assign({ iso, d: dateFromIso(iso), titulo, tipo, ruta }, opt || {}));
     };
     s.all("reuniones").forEach(r => push(r.fecha, r.tema || r.tipo || "Reunión", "reunion", "#/coord/m2?tab=reuniones"));
+    // Rondas clínicas (NT 234 y BPSO) y sus compromisos de seguimiento
+    s.all("rondasClinicas").forEach(r => {
+      const bp = r.programa === "BPSO", ruta = bp ? "#/coord/m3?tab=rondas" : "#/coord/m1?tab=nt234&sub=rondas";
+      const pr = bp ? "BPSO" + (r.guia ? " · " + r.guia : "") : "NT 234";
+      push(r.fecha, "Ronda clínica " + pr + " · " + (r.unidad || ""), "ronda", ruta, { done: true });
+      (r.compromisos || []).forEach(c => push(c.fechaSeg, "Seguimiento ronda " + pr + " · " + (r.unidad || "") + (c.accion ? " · " + c.accion : ""), "seguimientoRonda", ruta, { deadline: true, done: c.estado === "Cerrado" }));
+    });
     s.all("planesNT234").forEach(r => push(r.plazo, "Plan de mejora NT 234 · " + (r.unidad || ""), "planNT", "#/coord/m1?tab=nt234&sub=planes", { deadline: true, done: /entreg|complet|cerr/i.test((r.estado || "") + " " + (r.subestado || "")), col: "planesNT234", rid: r.id, dateField: "plazo" }));
     s.all("accionesRNAO").forEach(r => push(r.fechaComprometida, "Acción de mejora · " + (r.guia || r.indicadorOrigen || ""), "accionRNAO", "#/coord/m3", { deadline: true, done: /complet/i.test(r.estado || ""), col: "accionesRNAO", rid: r.id, dateField: "fechaComprometida" }));
     s.all("evaluacionesRNAO").forEach(r => push(r.proximaMedicion, "Próxima evaluación · " + (r.guia || "") + (r.unidad ? " (" + r.unidad + ")" : ""), "evalRNAO", "#/coord/m3?tab=evaluaciones"));

@@ -13,12 +13,13 @@
 
   const TABS = [
     { key: "dashboard", label: "Dashboard" },
-    { key: "seguimiento", label: "Seguimiento de guías" },
+    { key: "seguimiento", label: "Seguimiento" },
     { key: "evaluaciones", label: "Evaluación de la guía" },
-    { key: "planes", label: "Plan de Intervención RNAO/BPSO" },
+    { key: "planes", label: "Plan de intervención" },
     { key: "guias", label: "Guías BPSO" },
     { key: "champion", label: "Red Champion" },
-    { key: "indice", label: "Índice de implementación" }
+    { key: "rondas", label: "Rondas Clínicas" },
+    { key: "indice", label: "Índice" }
   ];
   // Unidad seleccionada en el filtro del seguimiento por guía (se conserva en sesión).
   let segFiltroUnidad = "Todas las unidades";
@@ -33,7 +34,8 @@
   function m3Bind(main, params) {
     const tab = (params && params.tab) || "dashboard";
     const box = document.getElementById("m3-body");
-    const fns = { seguimiento: seguimientoGuias, dashboard, evaluaciones, planes: b => planesTab(b, params), guias: guiasTab, champion: championTab, indice: indiceTab };
+    const fns = { seguimiento: seguimientoGuias, dashboard, evaluaciones, planes: b => planesTab(b, params), guias: guiasTab, champion: championTab, indice: indiceTab,
+      rondas: b => U.rondas ? U.rondas.render(b, Object.assign({}, params, { prog: "BPSO" })) : (b.innerHTML = "") };
     (fns[tab] || dashboard)(box);
   }
 

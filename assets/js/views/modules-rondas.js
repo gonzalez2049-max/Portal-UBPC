@@ -14,6 +14,12 @@
   const esc = s => ui().esc(s);
   const COL = "rondasClinicas";
 
+  // Programa al que pertenece la ronda: NT 234 (LPP) o Programa BPSO (una guía RNAO).
+  const PROGRAMAS = ["NT 234", "BPSO"];
+  const PROG_LBL = { "NT 234": "NT 234 · LPP", "BPSO": "Programa BPSO" };
+  const progDe = r => r && r.programa === "BPSO" ? "BPSO" : "NT 234";   // registros antiguos = NT 234
+  const guiasBPSO = () => { const g = (U.data.CAT.guiasArea || []).slice(); S().all("guiasBPSO").forEach(x => { const n = x.area || x.nombre; if (n && !g.includes(n)) g.push(n); }); return g; };
+  const TEMAS_BPSO = ["Recomendaciones de la guía", "Valoración según la guía", "Intervenciones de la guía", "Registro e indicadores de la guía", "Educación al paciente y familia", "Rol de los Champions", "Barreras de implementación", "Otros"];
   const MOTIVOS = ["Acompañamiento programado", "Brecha identificada en auditoría", "Solicitud de la unidad", "Seguimiento de intervención", "Refuerzo de buenas prácticas", "Otro"];
   const TEMAS = ["Valoración y reevaluación del riesgo", "Plan preventivo", "Cambios de posición", "Superficies de apoyo", "Protección de prominencias óseas", "Manejo de humedad y DAI", "Prevención de LPP asociadas a dispositivos médicos", "Evaluación nutricional", "Registros clínicos", "Otros"];
   const BARRERAS = ["Brecha de conocimiento", "Dificultades en la aplicación clínica", "Falta de insumos", "Sobrecarga asistencial", "Organización del trabajo", "Dificultades en los registros", "Comunicación del equipo", "Resistencia al cambio", "Condición clínica del paciente", "Sin barreras identificadas", "Otra"];
@@ -37,7 +43,7 @@
     { k: "historial", l: "Historial de rondas", c: "#7a5cd0" },
     { k: "seguimiento", l: "Seguimiento de intervenciones", c: "#e0912f" }
   ];
-  const st = { tab: "resumen", editId: null, anio: String(new Date().getFullYear()), uni: "Todas",
+  const st = { prog: "Todos", tab: "resumen", editId: null, anio: String(new Date().getFullYear()), uni: "Todas",
     f: { desde: "", hasta: "", unidad: "", prof: "", tema: "", barrera: "", estado: "" },
     sf: { estado: "abiertos", unidad: "" }, rep: { tipo: "mes", mes: "", anio: "" } };
 
@@ -54,7 +60,9 @@
   const pcs = v => v == null ? "—" : v.toLocaleString("es-CL", { maximumFractionDigits: 1 }) + "%";
   const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
   const metaAnual = () => Math.max(1, Number(S().getConfig("rondas.metaAnual", 24)) || 24);
-  const rondas = () => S().all(COL).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  // Todas las rondas del programa activo (st.prog: "Todos" | "NT 234" | "BPSO")
+  const rondasAll = () => S().all(COL).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const rondas = () => rondasAll().filter(r => st.prog === "Todos" || progDe(r) === st.prog);
   const unidades = () => U.data.CAT.unidades.filter(x => !/^todas/i.test(x));
   const personas = () => [...new Set(S().all("usuarios").map(u => u.nombre).concat(S().all("redChampion").map(c => c.nombre)).filter(Boolean).map(s => String(s).trim()))].sort((a, b) => a.localeCompare(b, "es"));
   const yo = () => { const u = U.auth && U.auth.current && U.auth.current(); return u ? u.nombre : ""; };
@@ -127,11 +135,14 @@
   /* ---------- Render principal ---------- */
   function render(box, params) {
     if (params && params.rt && TABS.some(t => t.k === params.rt)) { st.tab = params.rt; params.rt = null; }
+    if (params && params.prog) { st.prog = params.prog; st.fijo = params.prog; }
     box.innerHTML = `<div class="rcx">
-      <div class="rcx-hero"><div><span class="rcx-hero__k">Acompañamiento clínico · Ciencia de implementación RNAO</span><h2>Rondas Clínicas UBPC</h2>
-        <p>Identificar → Intervenir → Comprometer → Dar seguimiento → Evaluar. Registro independiente de los indicadores oficiales de la NT 234: no es una auditoría.</p></div></div>
+      <div class="rcx-hero"><div><span class="rcx-hero__k">Acompañamiento clínico · Ciencia de implementación RNAO</span><h2>Rondas Clínicas UBPC${st.prog !== "Todos" ? " · " + esc(PROG_LBL[st.prog]) : ""}</h2>
+        <p>Identificar → Intervenir → Comprometer → Dar seguimiento → Evaluar. Un solo registro para NT 234 y Programa BPSO; no es una auditoría ni modifica los indicadores oficiales.</p></div>
+        <div class="rcx-prog no-print" role="group" aria-label="Programa">${["Todos"].concat(PROGRAMAS).map(p => `<button class="rcx-prog__b${st.prog === p ? " is-on" : ""}" data-prog="${p}">${p === "Todos" ? "Ambos programas" : esc(PROG_LBL[p])} <b>${p === "Todos" ? rondasAll().length : rondasAll().filter(r => progDe(r) === p).length}</b></button>`).join("")}</div></div>
       <div class="rcx-tabs no-print" role="tablist">${TABS.map(t => `<button class="rcx-tab${st.tab === t.k ? " is-on" : ""}" style="--tc:${t.c}" data-rt="${t.k}">${esc(t.l)}${t.k === "seguimiento" ? badgeVenc() : ""}</button>`).join("")}</div>
       <div id="rcx-body"></div></div>`;
+    box.querySelectorAll("[data-prog]").forEach(b => b.onclick = () => { st.prog = b.dataset.prog; render(box); });
     box.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { if (b.dataset.rt !== "nueva") st.editId = null; st.tab = b.dataset.rt; render(box); });
     const body = box.querySelector("#rcx-body");
     ({ resumen, nueva: formulario, historial, seguimiento })[st.tab](body, box);
@@ -213,11 +224,13 @@
   }
   function formulario(body, box) {
     const r = st.editId ? S().get(COL, st.editId) : null;
-    const v = r || { fecha: ahoraLocal(), profesional: yo(), funcionarios: "", temas: [], barreras: [], facilitadores: [], intervenciones: [], compromisos: [] };
+    const v = r || { programa: st.prog === "BPSO" ? "BPSO" : "NT 234", fecha: ahoraLocal(), profesional: yo(), funcionarios: "", temas: [], barreras: [], facilitadores: [], intervenciones: [], compromisos: [] };
     const reqSeg = r ? !!r.requiereSeguimiento : false;
     body.innerHTML = `<form class="card rcx-form" id="rcx-form" autocomplete="off" novalidate>
       <div class="rcx-form__h"><h3>${r ? `Editar ronda <span class="lpx-note">${esc(r.codigo || "")}</span>` : "Registrar ronda clínica"}</h3><span class="lpx-note">Campos con * obligatorios · selección rápida con botones</span></div>
       <datalist id="rcx-pers">${personas().map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+      <div class="rcx-sec rcx-sec--prog"><label class="rcx-lbl">Programa de la ronda *</label>${chips("programa", PROGRAMAS, [progDe(v)], false)}
+        <span class="rcx-guia"${progDe(v) === "BPSO" ? "" : " hidden"}><select class="select" name="guia" aria-label="Guía BPSO"><option value="">Guía BPSO…</option>${guiasBPSO().map(g => `<option${g === v.guia ? " selected" : ""}>${esc(g)}</option>`).join("")}</select></span></div>
       <div class="rcx-g4">
         <div class="field"><label>Fecha y hora *</label><input class="input" type="datetime-local" name="fecha" value="${esc(v.fecha)}" required></div>
         <div class="field"><label>Unidad clínica *</label><select class="select" name="unidad" required><option value="">Seleccionar…</option>${unidades().concat(v.unidad && !unidades().includes(v.unidad) ? [v.unidad] : []).map(u => `<option${u === v.unidad ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></div>
@@ -225,7 +238,7 @@
         <div class="field"><label>N° de funcionarios abordados *</label><div class="rcx-num"><button type="button" class="btn btn--ghost" data-step="-1">−</button><input class="input" type="number" min="0" max="500" name="funcionarios" value="${esc(v.funcionarios)}" inputmode="numeric" required><button type="button" class="btn btn--ghost" data-step="1">＋</button></div></div>
       </div>
       <div class="rcx-sec"><label class="rcx-lbl">1 · Motivo de la ronda *</label>${chips("motivo", MOTIVOS, v.motivo ? [v.motivo] : [], false)}${otroInp("motivo", v.motivoOtro, v.motivo === "Otro")}</div>
-      <div class="rcx-sec"><label class="rcx-lbl">2 · Temas abordados * <small>selección múltiple</small></label>${chips("temas", TEMAS, v.temas, true)}${otroInp("temas", v.temasOtro, arr(v.temas).includes("Otros"))}</div>
+      <div class="rcx-sec"><label class="rcx-lbl">2 · Temas abordados * <small>selección múltiple</small></label><span id="rcx-temas">${chips("temas", progDe(v) === "BPSO" ? TEMAS_BPSO : TEMAS, v.temas, true)}</span>${otroInp("temas", v.temasOtro, arr(v.temas).includes("Otros"))}</div>
       <div class="rcx-sec rcx-sec--id"><label class="rcx-lbl">3 · Identificar · Barreras * </label>${chips("barreras", BARRERAS, v.barreras, true)}${otroInp("barreras", v.barrerasOtro, arr(v.barreras).includes("Otra"))}</div>
       <div class="rcx-sec"><label class="rcx-lbl">4 · Facilitadores identificados</label>${chips("facilitadores", FACILITADORES, v.facilitadores, true)}${otroInp("facilitadores", v.facilitadoresOtro, arr(v.facilitadores).includes("Otros"))}</div>
       <div class="rcx-sec"><label class="rcx-lbl">5 · Intervenir · Intervención realizada *</label>${chips("intervenciones", INTERV, v.intervenciones, true)}${otroInp("intervenciones", v.intervencionesOtro, arr(v.intervenciones).includes("Otra"))}</div>
@@ -246,6 +259,10 @@
       if (!multi) g.querySelectorAll(".rcx-chip").forEach(x => { if (x !== b) { x.classList.remove("is-on"); x.setAttribute("aria-pressed", "false"); } });
       b.classList.toggle("is-on"); b.setAttribute("aria-pressed", b.classList.contains("is-on"));
       // «Sin barreras identificadas» es excluyente
+      if (name === "programa") {
+        const pb = sel("programa")[0] === "BPSO"; f.querySelector(".rcx-guia").hidden = !pb;
+        const tb = f.querySelector("#rcx-temas"), cur = sel("temas"); tb.innerHTML = chips("temas", pb ? TEMAS_BPSO : TEMAS, cur, true);
+      }
       if (name === "barreras") {
         if (b.dataset.v === SIN_BAR && b.classList.contains("is-on")) g.querySelectorAll(".rcx-chip").forEach(x => { if (x !== b) x.classList.remove("is-on"); });
         else if (b.classList.contains("is-on")) g.querySelector(`[data-v="${SIN_BAR}"]`).classList.remove("is-on");
@@ -275,6 +292,7 @@
       e.preventDefault();
       const otro = n => { const i = f.querySelector(`[data-otro="${n}"]`); return i && !i.hidden ? i.value.trim() : ""; };
       const d = {
+        programa: sel("programa")[0] || "NT 234", guia: (sel("programa")[0] === "BPSO" ? f.elements.guia.value : ""),
         fecha: f.elements.fecha.value, unidad: f.elements.unidad.value, profesional: f.elements.profesional.value.trim(),
         funcionarios: f.elements.funcionarios.value === "" ? "" : Math.max(0, Math.round(Number(f.elements.funcionarios.value))),
         motivo: sel("motivo")[0] || "", motivoOtro: otro("motivo"), temas: sel("temas"), temasOtro: otro("temas"),
@@ -283,6 +301,7 @@
         requiereSeguimiento: !compBox.hidden
       };
       const falta = [];
+      if (d.programa === "BPSO" && !d.guia) falta.push("guía BPSO");
       if (!d.fecha) falta.push("fecha y hora"); if (!d.unidad) falta.push("unidad clínica"); if (!d.profesional) falta.push("profesional responsable");
       if (d.funcionarios === "") falta.push("N° de funcionarios"); if (!d.motivo) falta.push("motivo"); if (!d.temas.length) falta.push("temas abordados");
       if (!d.barreras.length) falta.push("barreras (o «Sin barreras identificadas»)"); if (!d.intervenciones.length) falta.push("intervención realizada");
@@ -352,7 +371,7 @@
       ${alertaVencidos(box, list)}
       <div class="rcx-hh"><h3>${nf(list.length)} ronda(s)${list.length !== all.length ? ` <span class="lpx-note">de ${nf(all.length)}</span>` : ""}</h3><button class="btn btn--primary btn--sm no-print" data-go-new>＋ Nueva ronda</button></div>
       ${list.length ? `<div class="table-wrap"><table class="tbl rcx-tbl"><thead><tr><th>Fecha</th><th>Unidad</th><th>Profesional</th><th>Func.</th><th>Motivo</th><th>Temas</th><th>Barreras</th><th>Intervención</th><th>Seguimiento</th><th>Acciones</th></tr></thead><tbody>
-        ${list.map(r => { const e = EST_R[estadoRonda(r)]; return `<tr><td class="mono">${fh(r.fecha)}<br><span class="lpx-note">${esc(r.codigo || "")}</span></td><td><b>${esc(r.unidad)}</b></td><td>${esc(r.profesional)}</td><td class="num">${nf(r.funcionarios)}</td><td>${esc(conOtro([r.motivo], r.motivoOtro)[0] || "—")}</td>
+        ${list.map(r => { const e = EST_R[estadoRonda(r)]; return `<tr><td class="mono">${fh(r.fecha)}<br><span class="lpx-note">${esc(r.codigo || "")}</span></td><td><b>${esc(r.unidad)}</b><br><span class="rcx-ptag rcx-ptag--${progDe(r) === "BPSO" ? "b" : "n"}">${progDe(r) === "BPSO" ? "BPSO" + (r.guia ? " · " + esc(r.guia) : "") : "NT 234"}</span></td><td>${esc(r.profesional)}</td><td class="num">${nf(r.funcionarios)}</td><td>${esc(conOtro([r.motivo], r.motivoOtro)[0] || "—")}</td>
           <td>${tagList(r.temas, r.temasOtro)}</td><td>${tagList(r.barreras, r.barrerasOtro)}</td><td>${tagList(r.intervenciones, r.intervencionesOtro)}</td>
           <td><span class="badge badge--${e[1]}">${e[0]}</span>${arr(r.compromisos).length ? `<br><span class="lpx-note">${arr(r.compromisos).length} compromiso(s)</span>` : ""}</td>
           <td class="acciones"><button class="btn-icon" data-ver="${r.id}" title="Ver">👁️</button><button class="btn-icon" data-edit="${r.id}" title="Editar">✏️</button><button class="btn-icon" data-del="${r.id}" title="Eliminar">🗑️</button></td></tr>`; }).join("")}
@@ -582,5 +601,5 @@
     @media (max-width:600px){.rcx-kpis{grid-template-columns:1fr 1fr}.rcx-g4,.rcx-g3{grid-template-columns:1fr}.rcx-span2{grid-column:auto}.rcx-chip{font-size:14px;padding:.5rem .8rem;min-height:40px}.rcx-form__f{flex-direction:column;align-items:stretch}.rcx-form__f .btn{flex:1}.rcx-mes{gap:.15rem}.rcx-tl__i{grid-template-columns:1fr}}`;
   if (!document.getElementById("rcx-css")) { const s = document.createElement("style"); s.id = "rcx-css"; s.textContent = CSS; document.head.appendChild(s); }
 
-  U.rondas = { render, stats, recurrentes, compromisos, COL };
+  U.rondas = { render, stats, recurrentes, compromisos: list => compromisos(list || rondasAll()), progDe, COL };
 })();

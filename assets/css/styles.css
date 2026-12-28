@@ -3540,3 +3540,19 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .pil-card__go--ok{color:#1f7a45;background:#f2faf5}
 [data-theme="dark"] .pil-card__t,[data-theme="dark"] .pil-card__l b,[data-theme="dark"] .pil-prio a{color:#e8eef5}
 [data-theme="dark"] .pil-prio a{background:var(--surface)}
+
+/* Rondas clínicas · NT 234 y BPSO */
+.rcx-hero{display:flex;gap:1rem;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+.rcx-prog{display:flex;gap:.3rem;flex-wrap:wrap;background:rgba(255,255,255,.12);padding:.25rem;border-radius:999px}
+.rcx-prog__b{border:none;background:transparent;color:#fff;font:inherit;font-size:12.5px;font-weight:700;padding:.35rem .8rem;border-radius:999px;cursor:pointer}
+.rcx-prog__b b{background:rgba(255,255,255,.22);border-radius:999px;padding:0 .4rem;margin-left:.2rem;font-size:11px}
+.rcx-prog__b.is-on{background:#fff;color:#0e3b33}.rcx-prog__b.is-on b{background:#e8f4f2}
+.rcx-sec--prog{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.rcx-sec--prog .rcx-lbl{margin:0}
+.rcx-guia .select{min-width:260px}
+.rcx-ptag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-top:2px}
+.rcx-ptag--n{background:#e6f4f1;color:#0f6f65}.rcx-ptag--b{background:#efe9fb;color:#5b3fb0}
+.tk-fold{margin-top:.4rem;border:1px solid var(--border);border-radius:14px;background:var(--surface,#fff)}
+.tk-fold>summary{cursor:pointer;padding:.75rem 1rem;font-weight:800;color:#0d5044;list-style:none}
+.tk-fold>summary::-webkit-details-marker{display:none}
+.tk-fold>summary span{font-weight:500;color:var(--text-muted);font-size:12.5px;margin-left:.4rem}
+.tk-fold[open]>summary{border-bottom:1px solid var(--border)}.tk-fold>.tk-box{margin:1rem}

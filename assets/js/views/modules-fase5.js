@@ -95,7 +95,7 @@
   function m6Bind(main, params) {
     const tab = (params && params.tab) || "alertas";
     const box = document.getElementById("m6-body");
-    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), rondas: b => (U.rondas ? U.rondas.render(b, params) : null), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[tab] || alertasPlanes234)(box);
+    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), rondas: b => (U.rondas ? U.rondas.render(b, Object.assign({}, params, { prog: "NT 234" })) : null), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[tab] || alertasPlanes234)(box);
   }
 
   // Versión embebida dentro de «Apoyo y Mejora Continua» (m1?tab=nt234). Usa
@@ -107,7 +107,7 @@
     box.innerHTML = `<div class="tabs no-print" style="margin-bottom:1rem">${M6_TABS.map((t, i) =>
       `<a class="tab ${t.key === (sub === "planes" ? "alertas" : sub) ? "active" : ""}" style="--tab-c:${NT_SUB_COLORS[i % NT_SUB_COLORS.length]}" href="#/coord/m1?tab=nt234&sub=${t.key}"><span class="tab__dot"></span>${u.esc(t.label)}</a>`).join("")}</div>${sub === "rondas" ? "" : u.printBar("#m6-body", ntPrintTitle(sub === "planes" ? "alertas" : sub))}<div id="m6-body"></div>`;
     const inner = box.querySelector("#m6-body");
-    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), rondas: b => (U.rondas ? U.rondas.render(b, params) : null), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[sub] || alertasPlanes234)(inner);
+    ({ seguimiento: seguimiento234, epi: b => (U.lppEpi ? U.lppEpi.render(b) : epidemiologia234(b)), rondas: b => (U.rondas ? U.rondas.render(b, Object.assign({}, params, { prog: "NT 234" })) : null), alertas: alertasPlanes234, planes: alertasPlanes234, informe: b => { location.hash = "#/coord/reportes?rep=nt234a4"; } }[sub] || alertasPlanes234)(inner);
   }
 
   /* ---------- Tab: Epidemiología LPP (incidencia / prevalencia / % libres) ---------- */

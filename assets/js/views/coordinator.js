@@ -271,13 +271,15 @@
     const planesNTv = planesNT.filter(p => vence(p.plazo));
     const compR = U.rondas && U.rondas.compromisos ? U.rondas.compromisos() : [];
     const hoyS = hoy.toISOString().slice(0, 10);
-    const compV = compR.filter(c => c.estado !== "Cerrado" && c.fechaSeg && c.fechaSeg < hoyS);
+    const progC = c => U.rondas && U.rondas.progDe ? U.rondas.progDe(c.ronda) : "NT 234";
+    const compVAll = compR.filter(c => c.estado !== "Cerrado" && c.fechaSeg && c.fechaSeg < hoyS);
+    const compV = compVAll.filter(c => progC(c) === "NT 234"), compVB = compVAll.filter(c => progC(c) === "BPSO");
     const ym = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
     mk(1, "🤝", "Apoyo y Mejora Continua", "#/coord/m1?tab=nt234", "#0f8f83", [
       { l: "NT 234 institucional", v: nt.pct != null ? nt.pct + "%" : "—", k: nt.pct == null ? "info" : nt.pct >= 85 ? "ok" : nt.pct >= 75 ? "warn" : "danger", a: "Revisar el Mapa de Alertas NT 234", r: "#/coord/m1?tab=nt234" },
       { l: "Unidades en intervención (<75%)", v: bajo.length, k: bajo.length ? "danger" : "ok", a: "Apoyar a " + bajo.map(x => x.un).slice(0, 2).join(", "), r: "#/coord/m1?tab=nt234" },
       { l: "Planes de mejora NT 234 vencidos", v: planesNTv.length + " / " + planesNT.length, k: planesNTv.length ? "danger" : "ok", a: "Actualizar planes de mejora vencidos", r: "#/coord/m1?tab=nt234" },
-      { l: "Compromisos de rondas vencidos", v: compV.length, k: compV.length ? "warn" : "ok", a: "Dar seguimiento a compromisos de rondas", r: "#/coord/m1?tab=nt234&sub=rondas" },
+      { l: "Compromisos de rondas NT 234 vencidos", v: compV.length, k: compV.length ? "warn" : "ok", a: "Dar seguimiento a compromisos de rondas", r: "#/coord/m1?tab=nt234&sub=rondas" },
       meds.length && !meds.some(m => m.periodo === ym) ? { l: "Medición NT 234 del mes", v: "Pendiente", k: "warn", a: "Registrar la medición NT 234 del mes", r: "#/coord/m1?tab=nt234&sub=seguimiento" } : null
     ]);
     // Pilar 2 · Gestión Documental
@@ -300,7 +302,8 @@
       { l: "Cumplimiento global por guía", v: st.global != null ? st.global + "%" : "—", k: st.global == null ? "info" : st.global >= st.metaInst ? "ok" : "warn", a: "Reforzar las guías bajo la meta", r: "#/coord/m3?tab=evaluaciones" },
       { l: "Guías bajo la meta (" + st.metaInst + "%)", v: gBajo.length + " / " + guias.length, k: gBajo.length ? "warn" : "ok", a: "Reforzar " + gBajo.map(g => g.label).slice(0, 1).join(""), r: "#/coord/m3?tab=evaluaciones" },
       { l: "Evaluaciones de guía vencidas", v: evVenc, k: evVenc ? "danger" : "ok", a: "Realizar las evaluaciones de guía vencidas", r: "#/coord/m3?tab=evaluaciones" },
-      { l: "Acciones de mejora vencidas", v: accV + " / " + acc.length, k: accV ? "danger" : "ok", a: "Actualizar acciones de mejora RNAO", r: "#/coord/m3?tab=planes" }
+      { l: "Acciones de mejora vencidas", v: accV + " / " + acc.length, k: accV ? "danger" : "ok", a: "Actualizar acciones de mejora RNAO", r: "#/coord/m3?tab=planes" },
+      { l: "Compromisos de rondas BPSO vencidos", v: compVB.length, k: compVB.length ? "warn" : "ok", a: "Dar seguimiento a compromisos de rondas BPSO", r: "#/coord/m3?tab=rondas" }
     ]);
     // Pilar 4 · Fortalecimiento BP (capacitación, EVI, reconocimientos)
     const y = hoy.getFullYear();

@@ -409,7 +409,7 @@
 
   /* ---------- Agenda Coordinador: agenda + tarjetas de orientación ---------- */
   function guiaTarjetas() {
-    return `<div class="section tk-box">
+    return `<details class="tk-fold"><summary>🧰 Caja de herramientas del Coordinador <span>Guías prácticas RNAO / BPSO y NT 234 · toca para abrir</span></summary><div class="section tk-box">
         <div class="tk-box__eyebrow">Caja de herramientas del Coordinador</div>
         <h2 class="tk-box__title">Cómo implementar, movilizar y sostener el Programa RNAO / BPSO</h2>
         <p class="tk-box__sub">Ruta práctica del programa RNAO traducida al contexto operativo de un hospital público. Toca cada guía para ver un ejemplo.</p>
@@ -420,7 +420,7 @@
         <h2 class="tk-box__title">Cómo implementar y monitorear la Norma Técnica 234</h2>
         <p class="tk-box__sub">Ruta práctica para la prevención de lesiones por presión y el cumplimiento de la NT 234. Toca cada guía para ver un ejemplo.</p>
         ${tkGrid(NT_TOOLKIT, "nt")}
-      </div>`;
+      </div></details>`;
   }
   function guiaTarjetasBind() {
     document.querySelectorAll("[data-tkset]").forEach(b => b.onclick = () => {
