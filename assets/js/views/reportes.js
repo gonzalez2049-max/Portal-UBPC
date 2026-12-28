@@ -1417,7 +1417,7 @@
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
     { key: "champion", title: "Estado Red Champion HUAP", icon: "⭐", desc: "Champions por unidad, participación, transferencia a los equipos y quiénes requieren seguimiento.", build: repChampion },
     { key: "nt234", oculto: true, title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
-    { key: "rondas", title: "Rondas Clínicas UBPC", icon: "🩺", desc: "Pilar 1 · Informe consolidado (por unidad, buena práctica y período) o individual de cada ronda: hallazgos, comprensión, compromisos y evolución.", build: repRondas },
+    { key: "rondas", title: "Rondas Clínicas UBPC", icon: "🩺", desc: "Informe consolidado (por unidad, buena práctica y período) o individual de cada ronda: hallazgos, comprensión, compromisos y evolución.", build: repRondas },
     { key: "nt234a4", title: "Informe institucional NT 234 (A4)", icon: "🏛️", desc: "Mensual, comparativo trimestral y anual de cumplimiento, con epidemiología de LPP, análisis y firmas.", build: repNT234A4 },
     { key: "lpp", title: "Vigilancia epidemiológica de LPP", icon: "🩹", desc: "Incidencia, tendencia mensual, unidades, categorías, dispositivos, planes de mejora y conclusiones.", build: repLPP },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
@@ -1435,6 +1435,14 @@
     { key: "reuniones", title: "Reuniones", icon: "📅", desc: "Reuniones de la UBPC: participantes, unidades y actas.", build: repReuniones }
   ];
 
+  // Reportes ordenados por pilar de la cartera de servicios UBPC
+  const REP_GRUPOS = [
+    { n: "1", t: "Pilar 1 · Apoyo y Mejora Continua", d: "NT 234, vigilancia de LPP y Rondas Clínicas.", c: "#0f8f83", keys: ["nt234a4", "lpp", "rondas"] },
+    { n: "2", t: "Pilar 2 · Gestión Documental", d: "Documentos, protocolos y reuniones.", c: "#176ac0", keys: ["documental", "reuniones"] },
+    { n: "3", t: "Pilar 3 · Programa RNAO / BPSO", d: "Implementación de guías y Red Champion.", c: "#7a5cd0", keys: ["rnao", "champion"] },
+    { n: "4", t: "Pilar 4 · Fortalecimiento de Buenas Prácticas", d: "Capacitación y evidencia entregada.", c: "#e0912f", keys: ["capacitacion", "evidencia"] },
+    { n: "★", t: "Gestión global de la UBPC", d: "Reportes que reúnen todos los pilares.", c: "#1554b8", keys: ["consolidado", "indicadores", "capacidad"] }
+  ];
   /* ---------- Vista ---------- */
   function reportes() {
     return `<div class="page-head"><h1>Reportes institucionales</h1>
@@ -1444,13 +1452,15 @@
         <div class="rep-ia__t"><h3 class="card__title">Informe Anual de Gestión</h3>
           <p class="card__hint">Informe institucional completo del año para la SDGC y la Dirección: portada, índice, cuatro pilares, hitos, balance, proyecciones y anexos. Se alimenta solo desde los módulos y se exporta a PDF y Word.</p></div>
         <span class="btn btn--primary btn--sm">Abrir informe anual →</span></a>
-      <div class="grid grid--3 no-print" id="rep-cards">
-        ${REPORTS.filter(r => !r.oculto).map(r => `<div class="card rep-card" data-rep="${r.key}">
-          <div class="rep-card__ico">${r.icon}</div>
-          <h3 class="card__title">${esc(r.title)}</h3>
-          <p class="card__hint" style="margin:.2rem 0 .7rem">${esc(r.desc)}</p>
-          <button class="btn btn--primary btn--sm" data-gen="${r.key}">Generar</button>
-        </div>`).join("")}
+      <div class="no-print" id="rep-cards">
+        ${REP_GRUPOS.map(g => { const l = g.keys.map(k => REPORTS.find(r => r.key === k && !r.oculto)).filter(Boolean); if (!l.length) return "";
+          return `<section class="rep-grp" style="--gc:${g.c}"><div class="rep-grp__h"><span class="rep-grp__n">${g.n}</span><div><h2>${esc(g.t)}</h2><p>${esc(g.d)}</p></div></div>
+          <div class="rep-grp__g">${l.map(r => `<div class="card rep-card rep-card--sm" data-rep="${r.key}">
+            <div class="rep-card__ico">${r.icon}</div>
+            <div class="rep-card__b"><h3 class="card__title">${esc(r.title)}</h3>
+            <p class="card__hint">${esc(r.desc)}</p></div>
+            <button class="btn btn--primary btn--sm" data-gen="${r.key}">Generar</button>
+          </div>`).join("")}</div></section>`; }).join("")}
       </div>
       <div id="rep-view"></div>`;
   }
