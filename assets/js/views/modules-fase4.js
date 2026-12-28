@@ -524,24 +524,56 @@
   /* ---------- EVI Clínico · boletines breves para la práctica ---------- */
   function eviClinico(box) {
     const u = ui();
-    const list = S().all("edicionesEVIClinico").sort((a, b) => (b.numeroEdicion || 0) - (a.numeroEdicion || 0));
+    const list = S().all("edicionesEVIClinico").sort((a, b) => verNumC(b) - verNumC(a) || (Number(b.numeroEdicion) || 0) - (Number(a.numeroEdicion) || 0));
+    const vers = [...new Set(list.map(verNumC))];
     box.innerHTML = `<div class="section__head" style="align-items:flex-start">
         <div>
           <div class="card__title" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap"><span>🩺</span>EVI Clínico <span style="color:var(--text-muted);font-weight:500">| De la evidencia al cuidado</span></div>
-          <p class="section__hint" style="margin-top:.25rem">Boletines breves que transforman evidencia reciente en acciones concretas para la práctica clínica. Código UBPC-EVIC-AAAA-000.</p>
+          <p class="section__hint" style="margin-top:.25rem">Boletines breves que transforman evidencia reciente en acciones concretas para la práctica clínica. Código UBPC-EVIC-AAAA-000. Desde el 04-01-2027 rige la <b>Versión 2</b> (numeración desde el Boletín N.º 01); los boletines 2026 conservan su diseño y numeración.</p>
         </div>
         <button class="btn btn--primary btn--sm" id="newEvic">+ Nuevo boletín</button></div>
-      ${list.length ? `<div class="grid grid--2" id="evic-list">${list.map(evicCard).join("")}</div>`
+      ${list.length ? vers.map(v => { const T = EVIC_TEMAS[v === 2 ? 2 : 1], l = list.filter(e => verNumC(e) === v);
+          return `<div class="evi-grp" style="--evi1:${T.c1};--evi2:${T.c2}"><div class="evi-grp__h"><span class="evi-grp__sw" style="background:linear-gradient(90deg,${T.c1},${T.c2},${T.acento})"></span>${u.esc(T.nombre)} <span class="muted">· ${l.length} boletín(es)</span></div>
+            <div class="grid grid--2">${l.map(evicCard).join("")}</div></div>`; }).join("")
         : u.empty("Aún no hay boletines EVI Clínico.", "Crea el primer boletín para difundir evidencia a la práctica.", "🩺")}`;
     document.getElementById("newEvic").onclick = () => evicForm(null, () => eviClinico(box));
+    box.querySelectorAll("[data-cbol]").forEach(b => b.onclick = () => { const e = S().get("edicionesEVIClinico", b.dataset.cbol); mostrarBoletin("Boletín EVI Clínico · N.º " + pad2(e.numeroEdicion) + " · v" + verNumC(e), boletinClinicoHTML(e), "EVI Clínico N.º " + pad2(e.numeroEdicion) + " v" + verNumC(e)); });
     box.querySelectorAll("[data-cedit]").forEach(b => b.onclick = () => evicForm(S().get("edicionesEVIClinico", b.dataset.cedit), () => eviClinico(box)));
     box.querySelectorAll("[data-cdel]").forEach(b => b.onclick = () => u.confirmDelete("¿Eliminar este boletín EVI Clínico?", () => { S().remove("edicionesEVIClinico", b.dataset.cdel); eviClinico(box); }));
   }
+  /* EVI Clínico: la v1 (2026) conserva su turquesa original; la v2 (2027) usa verde petróleo + verde BPSO. */
+  const EVIC_TEMAS = {
+    1: { nombre: "Versión 1 · 2026", c1: "#12b5a5", c2: "#0f8f83", osc: "#0d5044", suave: "#e9f8f6", borde: "#cdeee8", acento: "#7a5cd0", tx: "#22303a" },
+    2: { nombre: "Versión 2 · 2027", c1: "#0a6c74", c2: "#1f9e89", osc: "#0b3a40", suave: "#e8f4f3", borde: "#cde5e3", acento: "#8cc63f", tx: "#1d2b2c" }
+  };
+  // Los boletines guardados sin versión toman la que corresponde a su fecha (2026 → v1).
+  const verNumC = e => (e && e.version ? verNum(e) : (typeof versionPara === "function" ? versionPara(e && e.fecha) : 1));
+  const temaEVIC = e => EVIC_TEMAS[verNumC(e) === 2 ? 2 : 1];
+  function boletinClinicoHTML(e) {
+    const u = ui(), T = temaEVIC(e), F = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
+    const anio = e.fecha ? new Date(e.fecha).getFullYear() : "";
+    const bloque = (t, v) => v ? `<tr><td style="padding:4px 24px"><div style="${F}font-size:11px;font-weight:700;color:${T.c1};text-transform:uppercase;letter-spacing:.8px">${t}</div><div style="${F}font-size:13px;color:${T.tx};line-height:1.5;margin-top:2px">${u.esc(v)}</div></td></tr>` : "";
+    return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="${F}background:${T.suave};padding:18px 0;border-collapse:collapse"><tr><td align="center">
+      <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:100%;background:#ffffff;border:1px solid ${T.borde};border-collapse:collapse">
+        <tr><td style="height:6px;background:${T.c1};background:linear-gradient(90deg,${T.c1},${T.c2} 70%,${T.acento});font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td style="padding:18px 24px 12px;background:${T.c1};background:linear-gradient(135deg,${T.osc},${T.c1});color:#ffffff">
+          <div style="${F}font-size:11px;letter-spacing:1.6px;text-transform:uppercase;opacity:.85;font-weight:700">Unidad de Buenas Prácticas Clínicas · HUAP</div>
+          <div style="${F}font-size:26px;font-weight:800;margin:4px 0 2px">EVI Clínico <span style="font-weight:400;opacity:.9">| De la evidencia al cuidado</span></div>
+          <div style="${F}font-size:13px;opacity:.95">Boletín N.º ${u.esc(pad2(e.numeroEdicion))} · Versión ${verNumC(e)}${anio ? " · " + anio : ""} · ${u.fechaCL(e.fecha)}</div>
+        </td></tr>
+        <tr><td style="padding:16px 24px 6px">
+          ${e.tema ? `<span style="${F}display:inline-block;font-size:11px;font-weight:700;color:${T.c1};background:${T.suave};border:1px solid ${T.borde};border-radius:999px;padding:2px 10px">${u.esc(e.tema)}</span>` : ""}
+          <div style="${F}font-size:19px;font-weight:800;color:${T.osc};margin:8px 0 2px;line-height:1.3">${u.esc(e.titulo || "")}</div></td></tr>
+        ${e.mensajeClave ? `<tr><td style="padding:6px 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border-left:4px solid ${T.c1};background:${T.suave}"><tr><td style="padding:10px 14px;${F}font-size:14px;color:${T.tx};line-height:1.5"><b style="color:${T.c1}">Mensaje clave:</b> ${u.esc(e.mensajeClave)}</td></tr></table></td></tr>` : ""}
+        ${bloque("Evidencia científica de origen", e.evidenciaOrigen)}${bloque("Público objetivo", e.publico)}${bloque("Responsable del envío", e.responsable)}
+        <tr><td style="padding:14px 24px 16px"><div style="border-top:1px solid ${T.borde};padding-top:10px;${F}font-size:11px;color:#6b7b79">EVI Clínico · De la evidencia al cuidado — Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado · Hospital de Urgencia Asistencia Pública${e.codigo ? ` · <b style="color:${T.c1}">${u.esc(e.codigo)}</b>` : ""}</div></td></tr>
+      </table></td></tr></table>`;
+  }
   function evicCard(e) {
-    const u = ui();
-    return `<div class="card" style="border-left:4px solid #12b5a5">
+    const u = ui(), T = temaEVIC(e);
+    return `<div class="card evi-ed" style="border-left:4px solid ${T.c1};--evi1:${T.c1};--evi2:${T.c2};--evis:${T.suave}">
       <div class="card__head"><div><span class="mono">${u.esc(e.codigo || "")}</span>
-        <div class="card__title">Boletín N.º ${u.esc(e.numeroEdicion || "—")}</div></div>
+        <div class="card__title">Boletín N.º ${u.esc(pad2(e.numeroEdicion) || "—")} · v${verNumC(e)} <span class="evi-ver" style="background:${T.suave};color:${T.c1};border-color:${T.borde}">${u.esc(T.nombre)}</span></div></div>
         <span class="kpi__sub">${u.fechaCL(e.fecha)}</span></div>
       ${e.tema ? `<span class="tag">${u.esc(e.tema)}</span>` : ""}
       <div style="font-size:14px;font-weight:700;margin:.45rem 0 .3rem">${u.esc(e.titulo || "Sin título")}</div>
@@ -550,6 +582,7 @@
       ${e.publico ? `<div class="kpi__sub" style="margin-bottom:.2rem"><strong>Público objetivo:</strong> ${u.esc(e.publico)}</div>` : ""}
       ${e.responsable ? `<div class="kpi__sub" style="margin-bottom:.2rem"><strong>Responsable del envío:</strong> ${u.esc(e.responsable)}</div>` : ""}
       <div class="btn-row" style="margin-top:.5rem">
+        <button class="btn btn--primary btn--sm" data-cbol="${e.id}" style="background:${T.c1};border-color:${T.c1}">📰 Ver boletín</button>
         <button class="btn btn--ghost btn--sm" data-cedit="${e.id}">✏️ Editar</button>
         <button class="btn-icon" data-cdel="${e.id}" title="Eliminar">🗑️</button>
       </div></div>`;
@@ -560,7 +593,8 @@
     const isNew = !rec.id;
     const codigo = rec.codigo || S().peekCode("edicionesEVIClinico");
     const cabecera = u.formHTML([
-      { name: "numeroEdicion", label: "N.º de edición", type: "number", value: rec.numeroEdicion || nextEdicionClinico() },
+      { name: "numeroEdicion", label: "N.º de edición", type: "number", value: rec.numeroEdicion || nextEdicionClinico(versionPara(u.hoyISO())) },
+      { name: "version", label: "Versión", value: rec.version || String(rec.id ? verNumC(rec) : versionPara(u.hoyISO())) },
       { name: "fecha", label: "Fecha", type: "date", value: rec.fecha ? u.isoDay(rec.fecha) : u.hoyISO() },
       { name: "tema", label: "Tema / área clínica", value: rec.tema || "", full: true },
       { name: "titulo", label: "Título del boletín", value: rec.titulo || "", required: true, full: true },
@@ -574,18 +608,21 @@
       body: `<p class="card__hint">Código automático: <span class="mono">${u.esc(codigo || "UBPC-EVIC-…")}</span></p>${cabecera}`,
       footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" data-save>Guardar boletín</button>`,
       onMount(m) {
+        if (isNew) { const fe = m.querySelector('[name="fecha"]'), ve = m.querySelector('[name="version"]'), ne = m.querySelector('[name="numeroEdicion"]');
+          if (fe) fe.addEventListener("change", () => { const v = versionPara(fe.value); ve.value = String(v); ne.value = nextEdicionClinico(v); });
+          if (ve) ve.addEventListener("change", () => { ne.value = nextEdicionClinico(verNum({ version: ve.value })); }); }
         m.querySelector("[data-save]").onclick = () => {
           const d = u.readForm(m);
           if (!d.titulo) { u.toast("Ingresa el título del boletín", "danger"); return; }
           if (d.fecha) d.fecha = new Date(String(d.fecha).slice(0, 10) + "T12:00:00").toISOString();
-          if (rec.id) S().update("edicionesEVIClinico", rec.id, d); else S().insert("edicionesEVIClinico", d, { withCode: true });
+          if (rec.id) S().update("edicionesEVIClinico", rec.id, d); else S().insert("edicionesEVIClinico", d, { withCode: true, year: d.fecha ? new Date(d.fecha).getFullYear() : undefined });
           u.closeModal(); u.toast("Boletín EVI Clínico guardado", "ok"); if (onDone) onDone();
         };
       }
     });
   }
-  function nextEdicionClinico() {
-    const list = S().all("edicionesEVIClinico");
+  function nextEdicionClinico(version) {
+    const list = S().all("edicionesEVIClinico").filter(e => !version || verNumC(e) === Number(version));
     return list.length ? Math.max(...list.map(e => Number(e.numeroEdicion) || 0)) + 1 : 1;
   }
   /* Paleta por versión del boletín EVI. La v1 (2026) conserva su diseño original;
@@ -625,9 +662,10 @@
         <tr><td style="padding:14px 24px 16px"><div style="border-top:1px solid ${T.borde};padding-top:10px;${F}font-size:11px;color:#6b7b79">EVI · Evidencia que Transforma — Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado · Hospital de Urgencia Asistencia Pública${e.codigo ? ` · <b style="color:${T.c1}">${u.esc(e.codigo)}</b>` : ""}</div></td></tr>
       </table></td></tr></table>`;
   }
-  function verBoletin(e) {
-    const u = ui(), html = boletinHTML(e);
-    u.modal({ title: "Boletín EVI · Edición N.º " + pad2(e.numeroEdicion) + " · v" + verNum(e), wide: true,
+  function verBoletin(e) { mostrarBoletin("Boletín EVI · Edición N.º " + pad2(e.numeroEdicion) + " · v" + verNum(e), boletinHTML(e), "EVI Edición " + pad2(e.numeroEdicion) + " v" + verNum(e)); }
+  function mostrarBoletin(titulo, html, tituloDoc) {
+    const u = ui();
+    u.modal({ title: titulo, wide: true,
       body: `<div style="max-height:68vh;overflow:auto;border-radius:10px">${html}</div>`,
       footer: `<button class="btn btn--ghost" data-copy-b>📋 Copiar para correo</button><button class="btn btn--ghost" data-print-b>🖨️ Imprimir / PDF</button><button class="btn btn--primary" data-close>Cerrar</button>`,
       onMount(m) {
@@ -636,7 +674,7 @@
           catch (er) { const d = document.createElement("div"); d.contentEditable = "true"; d.innerHTML = html; document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy"); d.remove(); u.toast("Boletín copiado: pégalo en el correo", "ok"); }
         };
         m.querySelector("[data-print-b]").onclick = () => { const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes", "danger"); return; }
-          w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>EVI Edición ${pad2(e.numeroEdicion)} v${verNum(e)}</title><style>@page{size:A4;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}</style></head><body>${html}</body></html>`);
+          w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${u.esc(tituloDoc)}</title><style>@page{size:A4;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}</style></head><body>${html}</body></html>`);
           w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (x) {} }, 400); };
       } });
   }
