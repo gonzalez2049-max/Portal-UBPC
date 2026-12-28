@@ -448,105 +448,105 @@
     </div>`;
   }
 
-  /* ---------- Tendencia ---------- */
-  // Color por guía (consistente con las etiquetas de las tarjetas). El morado
-  // queda reservado para la línea de Meta, por eso no se usa aquí.
-  const guiaCol = k => U.data.guiaColor((k || "").split(" · ")[0]);
-  let _tendSel = "__all__"; // guía seleccionada en el gráfico ("__all__" = todas)
-
-  function tendenciaGroups() {
-    const groups = {};
-    S().all("evaluacionesRNAO").forEach(e => {
-      const key = (e.guia || "Guía") + " · " + (e.unidad || "Unidad");
-      (groups[key] = groups[key] || []).push(e);
-    });
-    return groups;
-  }
-
-  function tendenciaHTML() {
-    const u = ui();
-    const evals = S().all("evaluacionesRNAO");
-    if (!evals.length) return u.empty("Sin datos de tendencia todavía.", "Registra evaluaciones RNAO para visualizar la evolución del cumplimiento.", "📈");
-    const groups = tendenciaGroups();
-    const keys = Object.keys(groups);
-    if (!keys.includes(_tendSel) && _tendSel !== "__all__") _tendSel = "__all__";
-
-    // Selector de guía (Todas o una específica)
-    const selector = `<div class="flex" style="justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0 0 .6rem">
-        <div style="display:flex;align-items:center;gap:.45rem">
-          <label for="tendSel" class="kpi__sub" style="margin:0">Ver:</label>
-          <select id="tendSel" class="doc-tb__sel" style="min-width:220px">
-            <option value="__all__" ${_tendSel === "__all__" ? "selected" : ""}>Todas las guías</option>
-            ${keys.map(k => `<option value="${u.esc(k)}" ${_tendSel === k ? "selected" : ""}>${u.esc(k)}</option>`).join("")}
-          </select>
-        </div>
-      </div>`;
-
-    const meta = Number((groups[keys[0]][0] || {}).meta) || 90;
-
-    // ----- Modo "Todas": una línea por guía sobre un eje común de períodos -----
-    if (_tendSel === "__all__") {
-      // Eje común: unión de períodos ordenados por fecha
-      const periodMap = {}; // label -> fecha representativa
-      evals.forEach(e => { const lab = e.periodo || u.fechaCL(e.fecha); if (!(lab in periodMap)) periodMap[lab] = new Date(e.fecha); });
-      const labels = Object.keys(periodMap).sort((a, b) => periodMap[a] - periodMap[b]);
-      const series = keys.map((k) => {
-        const byLabel = {};
-        groups[k].forEach(e => { byLabel[e.periodo || u.fechaCL(e.fecha)] = globalCumplimiento(e); });
-        return { name: k, color: guiaCol(k),
-          values: labels.map(l => (l in byLabel && byLabel[l] != null) ? byLabel[l] : null) };
-      });
-      // Barras agrupadas por período: una barra por guía·unidad, con el COLOR DE LA UNIDAD.
-      const uniOf = k => (k.split(" · ")[1] || k);
-      const colOf = k => U.data.unidadColor(uniOf(k));
-      const W = 1100, H = 260, pl = 40, pr = 16, pt = 18, pb = 34;
-      const iw = W - pl - pr, ih = H - pt - pb, gw = iw / Math.max(1, labels.length);
-      const y = v => pt + ih - ih * Math.max(0, Math.min(100, v)) / 100;
-      let svg = [0, 25, 50, 75, 100].map(v => `<line x1="${pl}" y1="${y(v)}" x2="${W - pr}" y2="${y(v)}" stroke="var(--chart-grid,#eef2f8)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-muted)">${v}</text>`).join("");
-      labels.forEach((lab, li) => {
-        const items = series.map(sr => ({ k: sr.name, v: sr.values[li] })).filter(x => x.v != null);
-        const n = items.length, bw = Math.min(46, (gw * .8) / Math.max(1, n)), x0 = pl + li * gw + (gw - bw * n) / 2;
-        items.forEach((it, i) => {
-          const x = x0 + i * bw, h = ih * Math.max(0, Math.min(100, it.v)) / 100, c = colOf(it.k);
-          svg += `<rect x="${x + 2}" y="${y(it.v)}" width="${bw - 4}" height="${h}" rx="4" fill="${c}"><title>${u.esc(it.k)} · ${lab}: ${it.v}%</title></rect>
-            <text x="${x + bw / 2}" y="${y(it.v) - 5}" text-anchor="middle" font-size="11" font-weight="800" fill="${it.v >= meta ? "#1f7d48" : "#b02a3a"}">${it.v}%</text>`;
-        });
-        svg += `<text x="${pl + li * gw + gw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text-2)">${u.esc(lab)}</text>`;
-      });
-      svg += `<line x1="${pl}" y1="${y(meta)}" x2="${W - pr}" y2="${y(meta)}" stroke="var(--morado,#7a5cd0)" stroke-width="2" stroke-dasharray="6 4"/>
-        <text x="${W - pr}" y="${y(meta) - 6}" text-anchor="end" font-size="11" font-weight="700" fill="var(--morado,#7a5cd0)" paint-order="stroke" stroke="#fff" stroke-width="3.5">Meta ${meta}%</text>`;
-      const bajo = series.map(sr => ({ k: sr.name, v: sr.values.filter(v => v != null).slice(-1)[0] })).filter(x => x.v != null && x.v < meta);
-      return `${selector}
-        <div class="card__hint" style="margin-top:0"><strong>Todas las guías</strong> · cada unidad con su color · Meta institucional ${meta}%</div>
-        <svg viewBox="0 0 ${W} ${H}" width="100%" style="height:auto;display:block;max-height:300px" role="img" aria-label="Cumplimiento por unidad y período">${svg}</svg>
-        <div class="tend-leg">${keys.map(k => `<span><i style="background:${colOf(k)}"></i>${u.esc(k)}</span>`).join("")}<span><i style="background:var(--morado,#7a5cd0);height:3px"></i>Meta ${meta}%</span></div>
-        <p class="narrativo" style="margin:.6rem 0 0"><strong>Interpretación:</strong> Cumplimiento global por unidad en cada período frente a la meta ${meta}%. ${bajo.length ? `Bajo la meta en su última medición: ${bajo.map(x => u.esc(uniOf(x.k)) + " (" + x.v + "%)").join(", ")}.` : "Todas las unidades están en la meta en su última medición."} Elige una guía·unidad en el selector para ver su tendencia en detalle.</p>`;
+  /* ---------- Tendencia de cumplimiento: TODAS las mediciones ----------
+     Fuentes: Programa RNAO/BPSO (guía · unidad), NT 234 (unidad) e Institucional (ambos programas).
+     Vistas: líneas, barras, mapa de calor y tabla. Eje común mensual (YYYY-MM). */
+  const _tend = { fuente: "rnao", vista: "lineas", sel: "__all__" };
+  const MES_C = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+  const ymDe = v => { const m = /^(\d{4})-(\d{2})/.exec(String(v || "")); if (m) return m[1] + "-" + m[2]; const d = new Date(v); return isNaN(d) ? null : d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const ymLab = ym => MES_C[Number(ym.slice(5)) - 1] + " " + ym.slice(2, 4);
+  const avgR = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null;
+  const PALT = ["#0f8f83", "#1e6fd0", "#e0912f", "#c2185b", "#12b5a5", "#5b6b7c", "#ca8a04", "#0891b2", "#be185d", "#2f9e5b", "#8a5a1a", "#1554b8"];
+  function tendDatos() {
+    const s = S(), NT = U.ntUtil || {};
+    const metaR = metaInstitucional(), metaN = NT.meta234 ? NT.meta234() : 85;
+    const rnaoSeries = () => { const g = {};
+      s.all("evaluacionesRNAO").forEach(e => { const ym = ymDe(e.periodo && /^\d{4}-\d{2}/.test(e.periodo) ? e.periodo : e.fecha); const v = globalCumplimiento(e); if (!ym || v == null) return;
+        const k = (e.guia || "Guía") + " · " + (e.unidad || "Institucional"); (g[k] = g[k] || {})[ym] = Number(v); });
+      return Object.keys(g).sort().map((k, i) => ({ name: k, color: U.data.unidadColor ? U.data.unidadColor(k.split(" · ")[1]) : PALT[i % PALT.length], pts: g[k] })); };
+    const ntSeries = () => { const g = {};
+      s.all("nt234").forEach(m => { const ym = ymDe(m.periodo || m.fecha); const v = NT.globalNT ? NT.globalNT(m) : null; if (!ym || v == null || !m.unidad) return; (g[m.unidad] = g[m.unidad] || {})[ym] = Number(v); });
+      return Object.keys(g).sort().map((k, i) => ({ name: k, color: U.data.unidadColor ? U.data.unidadColor(k) : PALT[i % PALT.length], pts: g[k] })); };
+    if (_tend.fuente === "nt") return { series: ntSeries(), meta: metaN, lab: "NT 234 · Indicador Global por unidad", vacio: "Registra mediciones NT 234 para ver su evolución." };
+    if (_tend.fuente === "inst") {
+      const inst = list => { const by = {}; list.forEach(sr => Object.keys(sr.pts).forEach(ym => (by[ym] = by[ym] || []).push(sr.pts[ym]))); const o = {}; Object.keys(by).forEach(ym => o[ym] = avgR(by[ym])); return o; };
+      const r = rnaoSeries(), n = ntSeries(), out = [];
+      if (r.length) out.push({ name: "Programa RNAO / BPSO (promedio)", color: "#0f8f83", pts: inst(r), meta: metaR });
+      if (n.length) out.push({ name: "NT 234 institucional (promedio)", color: "#1e6fd0", pts: inst(n), meta: metaN });
+      return { series: out, meta: metaR, metas: [[metaR, "Meta RNAO"], [metaN, "Meta NT 234"]].filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i), lab: "Institucional · ambos programas", vacio: "Aún no hay mediciones." };
     }
-
-    // ----- Modo una guía: su serie temporal -----
-    const key = _tendSel;
-    const serieEvals = groups[key].slice().sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
-    const labels = serieEvals.map(e => e.periodo || u.fechaCL(e.fecha));
-    const values = serieEvals.map(e => globalCumplimiento(e) || 0);
-    const metaG = Number(serieEvals[0].meta) || 90;
-    const last = values[values.length - 1], base = values[0];
-    const interp = values.length < 2 ? "Se requiere al menos un seguimiento para interpretar la tendencia de esta guía."
-      : (last >= base ? `Tendencia al alza: de ${base}% (línea base) a ${last}% en el último seguimiento.`
-        : `Tendencia a la baja: de ${base}% a ${last}%. Se recomienda reforzar acciones de mejora.`);
-    return `${selector}
-      <div class="card__hint" style="margin-top:0"><strong>${u.esc(key)}</strong> · Meta institucional ${metaG}%</div>
-      ${U.charts.lineChart({ labels, series: [{ name: key, color: "var(--c-celeste)", values }], meta: metaG })}
-      <p class="narrativo" style="margin:.6rem 0 0"><strong>Interpretación:</strong> ${u.esc(interp)}</p>`;
+    return { series: rnaoSeries(), meta: metaR, lab: "Programa RNAO / BPSO · guía · unidad", vacio: "Registra evaluaciones RNAO para visualizar la evolución del cumplimiento." };
+  }
+  function tendenciaHTML() {
+    const u = ui(), D = tendDatos();
+    let series = D.series;
+    if (_tend.sel !== "__all__" && !series.some(x => x.name === _tend.sel)) _tend.sel = "__all__";
+    if (_tend.sel !== "__all__") series = series.filter(x => x.name === _tend.sel);
+    const metas = D.metas || [[D.meta, "Meta " + D.meta + "%"]];
+    const opt = (v, l, cur) => `<option value="${u.esc(v)}"${v === cur ? " selected" : ""}>${u.esc(l)}</option>`;
+    const VISTAS = [["lineas", "📈 Líneas"], ["barras", "📊 Barras"], ["calor", "🟩 Mapa de calor"], ["tabla", "📋 Tabla"]];
+    const ctrls = `<div class="tend-ctrl">
+      <label>Fuente <select class="doc-tb__sel" data-tend="fuente">${opt("rnao", "Programa RNAO / BPSO", _tend.fuente)}${opt("nt", "NT 234 por unidad", _tend.fuente)}${opt("inst", "Institucional (ambos)", _tend.fuente)}</select></label>
+      <label>Ver <select class="doc-tb__sel" data-tend="sel" style="min-width:200px">${opt("__all__", "Todas las series", _tend.sel)}${D.series.map(x => opt(x.name, x.name, _tend.sel)).join("")}</select></label>
+      <div class="tend-vis">${VISTAS.map(([k, l]) => `<button type="button" class="tend-vis__b${_tend.vista === k ? " is-on" : ""}" data-tvis="${k}">${l}</button>`).join("")}</div></div>`;
+    if (!series.length) return ctrls + u.empty("Sin datos de tendencia todavía.", D.vacio, "📈");
+    const yms = [...new Set(series.flatMap(x => Object.keys(x.pts)))].sort();
+    const metaDe = sr => sr.meta || D.meta;
+    const colV = (v, m) => v == null ? "#eef2f6" : v >= m ? "#1f9d57" : v >= m - 10 ? "#e0912f" : "#c62f3b";
+    let graf = "";
+    const W = 1100, H = 280, pl = 40, pr = 44, pt = 22, pb = 34, iw = W - pl - pr, ih = H - pt - pb;
+    // Escala dinámica: parte cerca del menor valor para que se note la tendencia
+    const todosV = series.flatMap(x => Object.values(x.pts)).concat(metas.map(m => m[0]));
+    const ymin = _tend.vista === "barras" ? 0 : Math.max(0, Math.floor((Math.min(...todosV) - 8) / 10) * 10);
+    const y = v => pt + ih - ih * (Math.max(ymin, Math.min(100, v)) - ymin) / (100 - ymin);
+    const ticks = []; for (let t = ymin; t <= 100; t += (100 - ymin) <= 40 ? 5 : (100 - ymin) <= 60 ? 10 : 25) ticks.push(t);
+    const grid = () => ticks.map(v => `<line x1="${pl}" y1="${y(v)}" x2="${W - pr}" y2="${y(v)}" stroke="var(--chart-grid,#eef2f8)"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-muted)">${v}</text>`).join("");
+    const metaLines = () => metas.map(([m, l], i) => `<line x1="${pl}" y1="${y(m)}" x2="${W - pr}" y2="${y(m)}" stroke="${i ? "#1e6fd0" : "var(--morado,#7a5cd0)"}" stroke-width="2" stroke-dasharray="6 4"/><text x="${i ? W - pr : W - pr}" y="${i ? y(m) + 14 : y(m) - 6}" text-anchor="end" font-size="11" font-weight="700" fill="${i ? "#1e6fd0" : "var(--morado,#7a5cd0)"}" paint-order="stroke" stroke="#fff" stroke-width="3.5">${u.esc(l.includes("%") ? l : l + " " + m + "%")}</text>`).join("");
+    const xl = () => yms.map((ym, i) => `<text x="${xs(i)}" y="${H - 10}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-2)">${ymLab(ym)}</text>`).join("");
+    const xs = i => yms.length === 1 ? pl + iw / 2 : pl + 30 + i * (iw - 60) / (yms.length - 1);
+    if (_tend.vista === "lineas") {
+      let g = grid();
+      series.forEach(sr => {
+        const pts = yms.map((ym, i) => sr.pts[ym] != null ? [xs(i), y(sr.pts[ym]), sr.pts[ym], ym] : null);
+        // Se une a través de los meses sin medición (la línea sigue la evolución real)
+        let d = ""; pts.filter(Boolean).forEach((p, j) => { d += (j ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1) + " "; });
+        g += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+        pts.forEach(p => { if (p) g += `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#fff" stroke="${sr.color}" stroke-width="2.5"><title>${u.esc(sr.name)} · ${ymLab(p[3])}: ${p[2]}%</title></circle>`; });
+        const ult = pts.filter(Boolean).slice(-1)[0];
+        if (series.length <= 2) pts.forEach(p => { if (p) g += `<text x="${p[0]}" y="${p[1] - 9}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${sr.color}" paint-order="stroke" stroke="#fff" stroke-width="3">${p[2]}%</text>`; });
+        else if (ult) g += `<text x="${ult[0] + 8}" y="${ult[1] + 4}" font-size="10.5" font-weight="800" fill="${sr.color}" paint-order="stroke" stroke="#fff" stroke-width="3">${Math.round(ult[2])}%</text>`;
+      });
+      graf = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="height:auto;display:block;max-height:320px">${g}${metaLines()}${xl()}</svg>`;
+    } else if (_tend.vista === "barras") {
+      let g = grid(); const gw = iw / Math.max(1, yms.length);
+      yms.forEach((ym, li) => { const it = series.map(sr => ({ sr, v: sr.pts[ym] })).filter(x => x.v != null); const n = it.length, bw = Math.min(40, gw * .82 / Math.max(1, n)), x0 = pl + li * gw + (gw - bw * n) / 2;
+        it.forEach((x, i) => { g += `<rect x="${x0 + i * bw + 1.5}" y="${y(x.v)}" width="${bw - 3}" height="${ih * Math.min(100, x.v) / 100}" rx="3" fill="${x.sr.color}"><title>${u.esc(x.sr.name)} · ${ymLab(ym)}: ${x.v}%</title></rect>`;
+          if (bw > 22) g += `<text x="${x0 + i * bw + bw / 2}" y="${y(x.v) - 4}" text-anchor="middle" font-size="10" font-weight="800" fill="${x.v >= metaDe(x.sr) ? "#1f7d48" : "#b02a3a"}">${Math.round(x.v)}</text>`; });
+        g += `<text x="${pl + li * gw + gw / 2}" y="${H - 10}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-2)">${ymLab(ym)}</text>`; });
+      graf = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="height:auto;display:block;max-height:320px">${g}${metaLines()}</svg>`;
+    } else {
+      const heat = _tend.vista === "calor";
+      graf = `<div class="table-wrap"><table class="tbl tend-tbl"><thead><tr><th style="text-align:left">Serie</th>${yms.map(ym => `<th>${ymLab(ym)}</th>`).join("")}<th>Variación</th></tr></thead><tbody>${series.map(sr => {
+        const v = yms.map(ym => sr.pts[ym]).filter(x => x != null), dlt = v.length > 1 ? Math.round((v[v.length - 1] - v[0]) * 10) / 10 : null;
+        return `<tr><td style="text-align:left"><i class="tend-dot" style="background:${sr.color}"></i><b>${u.esc(sr.name)}</b></td>${yms.map(ym => { const x = sr.pts[ym]; const c = colV(x, metaDe(sr));
+          return heat ? `<td class="tend-heat" style="background:${x == null ? "#f4f6f9" : c};color:${x == null ? "#a0a8b4" : "#fff"}">${x == null ? "·" : Math.round(x) + "%"}</td>` : `<td style="color:${x == null ? "#a0a8b4" : c};font-weight:700">${x == null ? "—" : x + "%"}</td>`; }).join("")}
+          <td style="font-weight:800;color:${dlt == null ? "#8a94a6" : dlt >= 0 ? "#1f9d57" : "#c62f3b"}">${dlt == null ? "—" : (dlt > 0 ? "▲ +" : dlt < 0 ? "▼ " : "= ") + dlt + " pts"}</td></tr>`; }).join("")}</tbody></table></div>
+        ${heat ? `<div class="tend-leg"><span><i style="background:#1f9d57"></i>En meta</span><span><i style="background:#e0912f"></i>Hasta 10 pts bajo la meta</span><span><i style="background:#c62f3b"></i>Más de 10 pts bajo la meta</span></div>` : ""}`;
+    }
+    // Interpretación automática
+    const tr = series.map(sr => { const v = yms.map(ym => sr.pts[ym]).filter(x => x != null); return { n: sr.name, last: v[v.length - 1], d: v.length > 1 ? v[v.length - 1] - v[0] : null, m: metaDe(sr) }; });
+    const sube = tr.filter(x => x.d > 0).length, baja = tr.filter(x => x.d < 0), bajo = tr.filter(x => x.last < x.m);
+    const interp = `${yms.length} período(s) y ${series.length} serie(s) con mediciones. ${sube ? sube + " mejoran respecto de su primera medición. " : ""}${baja.length ? "Bajan: " + baja.map(x => u.esc(x.n)).slice(0, 4).join(", ") + ". " : ""}${bajo.length ? "Bajo la meta en su última medición: " + bajo.map(x => `${u.esc(x.n)} (${x.last}%)`).slice(0, 4).join(", ") + "." : "Todas las series están en la meta en su última medición."}`;
+    const leg = (_tend.vista === "lineas" || _tend.vista === "barras") ? `<div class="tend-leg">${series.map(x => `<span><i style="background:${x.color}"></i>${u.esc(x.name)}</span>`).join("")}${metas.map(([m, l], i) => `<span><i style="background:${i ? "#1e6fd0" : "var(--morado,#7a5cd0)"};height:3px"></i>${u.esc(l.includes("%") ? l : l + " " + m + "%")}</span>`).join("")}</div>` : "";
+    return `${ctrls}<div class="card__hint" style="margin:.1rem 0 .3rem"><strong>${u.esc(D.lab)}</strong> · todas las mediciones registradas, por mes</div>${graf}${leg}
+      <p class="narrativo" style="margin:.6rem 0 0"><strong>Interpretación:</strong> ${interp}</p>`;
   }
 
   function bindTendencia() {
-    const sel = document.getElementById("tendSel");
-    if (!sel) return;
-    sel.onchange = () => {
-      _tendSel = sel.value;
-      const box = document.getElementById("tendencia");
-      if (box) { box.innerHTML = tendenciaHTML(); bindTendencia(); }
-    };
+    const box = document.getElementById("tendencia"); if (!box) return;
+    const re = () => { box.innerHTML = tendenciaHTML(); bindTendencia(); };
+    box.querySelectorAll("[data-tend]").forEach(el => el.onchange = () => { _tend[el.dataset.tend] = el.value; if (el.dataset.tend === "fuente") _tend.sel = "__all__"; re(); });
+    box.querySelectorAll("[data-tvis]").forEach(b => b.onclick = () => { _tend.vista = b.dataset.tvis; re(); });
   }
 
   /* ---------- Actividad reciente ---------- */

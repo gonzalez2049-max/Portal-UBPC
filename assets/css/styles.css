@@ -3641,3 +3641,13 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .pil-prio--ok{display:flex !important;align-items:center}
 @media (max-width:900px){.pil-board__h{grid-template-columns:1fr}.pil-prio{grid-template-columns:1fr}}
 .pil-board__h{margin-bottom:.9rem !important}
+/* Tendencia de cumplimiento: controles y vistas */
+.tend-ctrl{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin-bottom:.5rem}
+.tend-ctrl label{display:flex;align-items:center;gap:.4rem;font-size:12.5px;color:var(--text-muted)}
+.tend-vis{margin-left:auto;display:inline-flex;background:#eef3f6;border-radius:999px;padding:3px;gap:2px}
+.tend-vis__b{border:none;background:transparent;font:inherit;font-size:12.5px;font-weight:700;padding:.3rem .75rem;border-radius:999px;cursor:pointer;color:#4a5b6e}
+.tend-vis__b.is-on{background:#fff;color:#0d5044;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.tend-tbl th,.tend-tbl td{text-align:center;white-space:nowrap}
+.tend-heat{font-weight:800;font-size:12px;border:2px solid #fff;border-radius:6px}
+.tend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+@media (max-width:760px){.tend-vis{margin-left:0}}
