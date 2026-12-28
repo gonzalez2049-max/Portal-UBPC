@@ -854,6 +854,8 @@
     if (!regs.length) { u.toast("Primero confirma los lugares", "warn"); return; }
     const logo = new URL("assets/img/huap-logo.png", location.href).href;
     const C = ["#c9a227", "#8a9aa8", "#b8733a"];
+    const yo = (U.auth.current && U.auth.current()) || {};
+    const firmaNom = yo.nombre || "Coordinador/a UBPC", firmaCargo = "Coordinador/a · Unidad de Buenas Prácticas Clínicas";
     const pag = r => { const c = C[(r.lugar || 1) - 1];
       return `<section class="cert"><div class="cert__in" style="--cc:${c}">
         <img class="cert__logo" src="${logo}" alt="HUAP">
@@ -865,7 +867,7 @@
         <hr class="cert__hr">
         <p class="cert__t">${u.esc(r.motivo || textoReco())}</p>
         ${r.observacion ? `<p class="cert__o">${u.esc(r.observacion)}</p>` : ""}
-        <div class="cert__f"><div><span></span>Coordinación UBPC</div><div><span></span>Subdirección de Gestión del Cuidado</div></div>
+        <div class="cert__f"><div><span></span>${u.esc(firmaNom)}<br><small>${u.esc(firmaCargo)}</small></div></div>
       </div></section>`; };
     const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Certificados NT 234 · ${u.esc(periodoLabel(p))}</title><style>
@@ -877,7 +879,7 @@
       .cert__u{font-size:28pt;font-weight:700;color:#17263d;margin:6px 0}.cert__l{font-family:'Segoe UI',Arial,sans-serif;font-size:13pt;font-weight:700;color:var(--cc)}
       .cert__hr{width:70%;border:none;border-top:1px solid #9aa6b2;margin:16px auto}.cert__t{font-size:14pt;line-height:1.5;max-width:200mm;margin:0}
       .cert__o{font-size:12pt;font-style:italic;margin:10px 0 0;max-width:200mm}
-      .cert__f{display:flex;gap:40mm;margin-top:24mm;font-family:'Segoe UI',Arial,sans-serif;font-size:10pt}.cert__f span{display:block;width:60mm;border-top:1px solid #34465a;margin:0 auto 4px}
+      .cert__f{display:flex;justify-content:center;margin-top:24mm;text-align:center;font-family:'Segoe UI',Arial,sans-serif;font-size:10pt}.cert__f small{font-size:9pt;color:#5b6b7c}.cert__f span{display:block;width:70mm;border-top:1px solid #34465a;margin:0 auto 4px}
     </style></head><body>${regs.map(pag).join("")}</body></html>`);
     w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 700);
   }
