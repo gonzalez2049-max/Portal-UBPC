@@ -12,23 +12,26 @@
   /* ---------- Bloques comunes de marca ---------- */
   // Maquetación con TABLAS (no flex): se ve igual en pantalla, PDF e impresión,
   // y también en la exportación a Word (Word no soporta flexbox).
+  // Encabezado institucional ordenado: identidad · título · ficha de datos (período, emisión, responsable)
   function hdrHTML(titulo, periodo, filtros) {
     const me = U.auth.current();
-    return `<table class="rep-hd"><tbody><tr>
-      <td class="rep-hd__brand">
-        <table class="rep-brand-t"><tbody><tr>
-          <td class="rep-logo-cell"><div class="rep-logo"><img src="${LOGO}" alt="HUAP"></div></td>
-          <td class="rep-brand-txt"><strong>Unidad de Buenas Prácticas Clínicas</strong>
-            <div class="muted">Hospital de Urgencia Asistencia Pública</div></td>
-        </tr></tbody></table>
-      </td>
-      <td class="rep-hd__meta">
-        <div class="rep-hd__title">${esc(titulo)}</div>
-        <div>Periodo: <strong>${esc(periodo || "—")}</strong></div>
-        <div>Emisión: ${ui().fechaCL(new Date())}</div>
-        ${filtros ? `<div>Filtros: ${esc(filtros)}</div>` : ""}
-        <div>Responsable: ${esc(me ? me.nombre : "—")}</div>
-      </td></tr></tbody></table>`;
+    const cel = (l, v) => `<td style="border:1px solid #d7e3ec;padding:5pt 8pt;vertical-align:top;background:#fff;text-align:left"><div style="font-size:8pt;letter-spacing:.06em;text-transform:uppercase;color:#6b7a90;font-weight:700">${l}</div><div style="font-size:10.5pt;color:#17263d;font-weight:600;margin-top:1pt">${v}</div></td>`;
+    // Separa el período (fechas) del alcance (unidad, institucional…) para que cada dato vaya en su casilla
+    const parts = String(periodo || "").split("·").map(x => x.trim()).filter(x => x && x !== "—");
+    const perP = parts.filter(x => /\d{4}|según sección/i.test(x)), alc = parts.filter(x => !/\d{4}|según sección/i.test(x));
+    filtros = [alc.join(" · "), filtros || ""].filter(Boolean).join(" · ");
+    periodo = perP.join(" · ") || "Sin registros en el período";
+    const datos = [["Período", esc(periodo)], ["Fecha de emisión", ui().fechaCL(new Date())], ["Responsable", esc(me ? me.nombre : "—")]].concat(filtros ? [["Alcance", esc(filtros)]] : []);
+    return `<div class="rep-hd2" style="margin:.2rem 0 1rem">
+      <table style="width:100%;border-collapse:collapse;border:0"><tbody><tr>
+        <td style="width:62px;border:0;padding:0 10pt 0 0;vertical-align:middle"><img src="${LOGO}" alt="HUAP" width="54" height="54" style="display:block"></td>
+        <td style="border:0;padding:0;vertical-align:middle;text-align:left"><div style="font-size:11.5pt;font-weight:700;color:#0d5044">Unidad de Buenas Prácticas Clínicas · UBPC</div>
+          <div style="font-size:9.5pt;color:#5b6b7c">Hospital de Urgencia Asistencia Pública · Subdirección de Gestión del Cuidado</div></td>
+      </tr></tbody></table>
+      <div style="height:2px;background:#0f8f83;margin:8pt 0 9pt"></div>
+      <div class="rep-hd2__t" style="text-align:left;font-family:Georgia,'Times New Roman',serif;font-size:16pt;font-weight:700;color:#0d5044;line-height:1.25;margin:0 0 8pt">${esc(titulo)}</div>
+      <table style="width:100%;border-collapse:collapse;table-layout:fixed"><tbody><tr>${datos.map(([l, v]) => cel(l, v)).join("")}</tr></tbody></table>
+    </div>`;
   }
   function firmaHTML() {
     const me = U.auth.current();
@@ -1434,6 +1437,12 @@
     3: { t: "Programa RNAO / BPSO", s: [["rnao", "Implementación de Guías de Buenas Prácticas"], ["champion", "Red Champion HUAP"], ["indRNAO", "Indicadores del programa RNAO / BPSO"]] },
     4: { t: "Fortalecimiento de Buenas Prácticas", s: [["capacitacion", "Capacitación y cobertura"], ["evidencia", "Evidencia entregada"]] }
   };
+  // Deja solo el período (formato legible), sin textos de alcance ni claves internas
+  function limpiaPer(v) {
+    const parts = String(v || "").split("·").map(x => x.trim()).filter(Boolean).map(x => /^\d{4}(-(S[12]|T[1-4]|\d{2}))?$/.test(x) ? U.calc.periodo(x).label : x)
+      .filter(x => x !== "—" && /\d{4}/.test(x));
+    return [...new Set(parts)].join(" · ");
+  }
   function repPilar(n) {
     const P = PILAR_SECC[n];
     const esRN = i => /rnao|bpso/i.test((i.programa || "") + " " + (i.nombre || ""));
@@ -1447,7 +1456,7 @@
     const secciones = P.s.map(([k, tit]) => {
       let r; try { r = build(k); } catch (e) { r = null; }
       if (!r) return "";
-      const num = n + "." + (++idx); toc.push([num, tit, String(r.periodo || "").split("·").map(x => x.trim()).filter(x => x && x !== "—" && !/^institucional$/i.test(x)).join(" · ")]); if (r.periodo) periodos.push(r.periodo);
+      const num = n + "." + (++idx); toc.push([num, tit, limpiaPer(r.periodo)]); if (r.periodo) periodos.push(r.periodo);
       const d = document.createElement("div"); d.innerHTML = r.body || "";
       d.querySelectorAll(".no-print, .rcg-sel, .rich-bar, [data-concl], script").forEach(x => x.remove());
       [...d.querySelectorAll("h3")].forEach(h => { if (/conclusi|observaci/i.test(h.textContent) && !(h.nextElementSibling && !/^H[23]$/.test(h.nextElementSibling.tagName))) h.remove(); });
@@ -1456,8 +1465,8 @@
     }).join("");
     const indice = `<h3 class="rcg-h">Índice</h3>` + table(["N°", "Sección", "Período"], toc.map(([a, b, c]) => [`<b>${a}</b>`, esc(b), esc(c || "—")]), ["c", "l", "c"])
       + `<p class="muted no-print" style="font-size:12px">Cada sección toma el período y los filtros elegidos en su propio reporte. Para cambiarlos, abre ese reporte, ajústalo y vuelve a generar este informe.</p>`;
-    const pers = [...new Set(periodos.flatMap(x => String(x).split("·")).map(x => x.trim()).filter(x => x && x !== "—" && !/^institucional$/i.test(x)))];
-    return { titulo: `Informe de Gestión · Pilar ${n}: ${P.t}`, periodo: pers.join(" · ") || "—", body: indice + secciones, obsTitulo: "Análisis y conclusiones del pilar" };
+    const pers = [...new Set(periodos.map(limpiaPer).filter(Boolean))];
+    return { titulo: `Informe de Gestión · Pilar ${n}: ${P.t}`, periodo: pers.length === 1 ? pers[0] : pers.length ? "Según sección (detalle en el índice)" : "—", body: indice + secciones, obsTitulo: "Análisis y conclusiones del pilar" };
   }
 
   const REPORTS = [
