@@ -247,6 +247,95 @@
     return `<section class="focus-panel card">${head}${body}${ntChip}</section>`;
   }
 
+  /* ---------- TABLERO POR PILARES: qué hacer primero en cada pilar ----------
+     Cada tarjeta resume su pilar con datos reales del portal, se pinta según su
+     estado (rojo = actuar ya, ámbar = atender, verde = al día) y propone la
+     primera acción con enlace directo. Las tarjetas se ordenan por prioridad. */
+  function pilaresBoard() {
+    const u = ui(), s = S(), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const dmy = d => d ? new Date(d) : null, vence = d => d && dmy(d) < hoy;
+    const sev = { danger: 3, warn: 2, info: 1, ok: 0 };
+    const pil = [];
+    const mk = (n, ic, t, ruta, c, items) => {
+      const its = items.filter(Boolean);
+      const peor = its.reduce((m, i) => Math.max(m, sev[i.k] || 0), 0);
+      const k = peor >= 3 ? "danger" : peor >= 2 ? "warn" : "ok";
+      const accion = its.filter(i => i.a && (sev[i.k] || 0) >= 2).sort((a, b) => (sev[b.k] || 0) - (sev[a.k] || 0))[0];
+      pil.push({ n, ic, t, ruta, c, its, k, peor, accion });
+    };
+    // Pilar 1 · Apoyo y Mejora Continua (NT 234, LPP, Rondas, procesos)
+    const NT = U.ntUtil || {}, nt = NT.institNT ? NT.institNT() : { pct: null };
+    const meds = s.all("nt234"), uns = [...new Set(meds.map(m => m.unidad).filter(Boolean))];
+    const bajo = uns.map(un => { const r = meds.filter(m => m.unidad === un).sort((a, b) => (a.periodo || "").localeCompare(b.periodo || "")).pop(); const g = NT.globalNT ? NT.globalNT(r) : null; return { un, g }; }).filter(x => x.g != null && x.g < 75);
+    const planesNT = s.all("planesNT234").filter(p => !/entreg|complet|cerr/i.test(p.estado || ""));
+    const planesNTv = planesNT.filter(p => vence(p.plazo));
+    const compR = U.rondas && U.rondas.compromisos ? U.rondas.compromisos() : [];
+    const hoyS = hoy.toISOString().slice(0, 10);
+    const compV = compR.filter(c => c.estado !== "Cerrado" && c.fechaSeg && c.fechaSeg < hoyS);
+    const ym = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
+    mk(1, "🤝", "Apoyo y Mejora Continua", "#/coord/m1?tab=nt234", "#0f8f83", [
+      { l: "NT 234 institucional", v: nt.pct != null ? nt.pct + "%" : "—", k: nt.pct == null ? "info" : nt.pct >= 85 ? "ok" : nt.pct >= 75 ? "warn" : "danger", a: "Revisar el Mapa de Alertas NT 234", r: "#/coord/m1?tab=nt234" },
+      { l: "Unidades en intervención (<75%)", v: bajo.length, k: bajo.length ? "danger" : "ok", a: "Apoyar a " + bajo.map(x => x.un).slice(0, 2).join(", "), r: "#/coord/m1?tab=nt234" },
+      { l: "Planes de mejora NT 234 vencidos", v: planesNTv.length + " / " + planesNT.length, k: planesNTv.length ? "danger" : "ok", a: "Actualizar planes de mejora vencidos", r: "#/coord/m1?tab=nt234" },
+      { l: "Compromisos de rondas vencidos", v: compV.length, k: compV.length ? "warn" : "ok", a: "Dar seguimiento a compromisos de rondas", r: "#/coord/m1?tab=nt234&sub=rondas" },
+      meds.length && !meds.some(m => m.periodo === ym) ? { l: "Medición NT 234 del mes", v: "Pendiente", k: "warn", a: "Registrar la medición NT 234 del mes", r: "#/coord/m1?tab=nt234&sub=seguimiento" } : null
+    ]);
+    // Pilar 2 · Gestión Documental
+    const docs = s.all("docsTrabajo"), borr = docs.filter(d => !d.estado || d.estado === "borrador").length, apr = docs.filter(d => d.estado === "aprobado").length;
+    const prot = s.all("protocolosEnf").map(r => U.protocolos && U.protocolos.revisionInfo ? U.protocolos.revisionInfo(r) : null).filter(Boolean);
+    const protV = prot.filter(x => x.vencido).length, protP = prot.filter(x => x.porVencer).length;
+    const acu = s.all("acuerdos").filter(a => !/cumpl|cerr|complet/i.test(a.estado || ""));
+    const acuV = acu.filter(a => vence(a.plazo)).length;
+    mk(2, "📄", "Gestión Documental", "#/coord/m2", "#176ac0", [
+      { l: "Protocolos vencidos", v: protV, k: protV ? "danger" : "ok", a: "Actualizar protocolos vencidos", r: "#/coord/m2?tab=protocolos" },
+      { l: "Protocolos por vencer (90 días)", v: protP, k: protP ? "warn" : "ok", a: "Programar revisión de protocolos", r: "#/coord/m2?tab=protocolos" },
+      { l: "Documentos en borrador / por finalizar", v: borr + " / " + apr, k: apr ? "warn" : borr ? "info" : "ok", a: "Finalizar y codificar documentos aprobados", r: "#/coord/m2?tab=docs" },
+      { l: "Acuerdos vencidos", v: acuV + " / " + acu.length, k: acuV ? "warn" : "ok", a: "Cerrar acuerdos de reuniones vencidos", r: "#/coord/m2?tab=reuniones" }
+    ]);
+    // Pilar 3 · Programa RNAO / BPSO
+    const st = stats(), guias = cumplPorGuia().filter(g => g.hasData), gBajo = guias.filter(g => g.pct < st.metaInst);
+    const evVenc = proximasEvaluaciones().filter(x => x.venc && x.org === "Programa RNAO").length;
+    const acc = s.all("accionesRNAO").filter(a => a.estado !== "Completado"), accV = acc.filter(a => vence(a.fechaComprometida)).length;
+    mk(3, "🧭", "Programa RNAO / BPSO", "#/coord/m3", "#7a5cd0", [
+      { l: "Cumplimiento global por guía", v: st.global != null ? st.global + "%" : "—", k: st.global == null ? "info" : st.global >= st.metaInst ? "ok" : "warn", a: "Reforzar las guías bajo la meta", r: "#/coord/m3?tab=evaluaciones" },
+      { l: "Guías bajo la meta (" + st.metaInst + "%)", v: gBajo.length + " / " + guias.length, k: gBajo.length ? "warn" : "ok", a: "Reforzar " + gBajo.map(g => g.label).slice(0, 1).join(""), r: "#/coord/m3?tab=evaluaciones" },
+      { l: "Evaluaciones de guía vencidas", v: evVenc, k: evVenc ? "danger" : "ok", a: "Realizar las evaluaciones de guía vencidas", r: "#/coord/m3?tab=evaluaciones" },
+      { l: "Acciones de mejora vencidas", v: accV + " / " + acc.length, k: accV ? "danger" : "ok", a: "Actualizar acciones de mejora RNAO", r: "#/coord/m3?tab=planes" }
+    ]);
+    // Pilar 4 · Fortalecimiento BP (capacitación, EVI, reconocimientos)
+    const y = hoy.getFullYear();
+    const actY = s.all("actividades").filter(a => String(a.fecha || a.fechaInicio || "").slice(0, 4) === String(y));
+    const pers = actY.reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0);
+    const evis = s.all("edicionesEVI").map(e => dmy(e.fechaEnvio)).filter(Boolean).sort((a, b) => b - a);
+    const diasEVI = evis.length ? Math.round((hoy - evis[0]) / 86400000) : null;
+    const mesAnt = (() => { const d = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); })();
+    const hayNTant = meds.some(m => m.periodo === mesAnt);
+    const lugaresOk = s.all("reconocimientos").some(r => r.periodoNT === mesAnt && /lugar/i.test(r.tipo || ""));
+    mk(4, "💪", "Fortalecimiento BP", "#/coord/m4", "#e0912f", [
+      { l: "Capacitaciones " + y, v: actY.length + " · " + pers + " personas", k: actY.length ? "ok" : "info", a: "Registrar capacitaciones del año", r: "#/coord/m4?tab=capacitacion" },
+      { l: "Última edición EVI", v: diasEVI == null ? "—" : "hace " + diasEVI + " días", k: diasEVI == null ? "info" : diasEVI > 21 ? "warn" : "ok", a: "Preparar la próxima edición EVI", r: "#/coord/m4?tab=evi" },
+      hayNTant ? { l: "Lugares NT 234 de " + ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][Number(mesAnt.slice(5)) - 1], v: lugaresOk ? "Confirmados" : "Por confirmar", k: lugaresOk ? "ok" : "warn", a: "Confirmar los 3 lugares del mes en Reconocimientos", r: "#/coord/m4?tab=reconocimientos" } : null
+    ]);
+    // Enlace con el Referente
+    mk(5, "🔗", "Enlace con el Referente", "#/coord/enlace", "#1554b8", [
+      { l: "Solicitudes del Referente por responder", v: st.solDelRef, k: st.solDelRef ? "danger" : "ok", a: "Responder solicitudes del Referente", r: "#/coord/enlace?tab=solicitudes" },
+      { l: "Tareas o acciones vencidas", v: st.vencidas, k: st.vencidas ? "danger" : "ok", a: "Revisar tareas vencidas", r: "#/coord/guia?tab=agenda&focus=vencidos" },
+      { l: "Solicitudes técnicas en gestión", v: st.solPend, k: st.solPend ? "info" : "ok" }
+    ]);
+    const orden = pil.slice().sort((a, b) => b.peor - a.peor || a.n - b.n);
+    const prio = orden.filter(p => p.accion);
+    const EST = { danger: "Actuar ya", warn: "Atender", ok: "Al día" };
+    return `<section class="pil-board">
+      <div class="pil-board__h"><div><span class="focus-panel__eb">Tablero por pilares</span><h2 class="focus-panel__title">¿Qué hago primero?</h2></div>
+        ${prio.length ? `<ol class="pil-prio">${prio.slice(0, 3).map((p, i) => `<li><a href="${p.accion.r}"><b>${i + 1}</b>${u.esc(p.accion.a)}<span>${u.esc(p.t)}</span></a></li>`).join("")}</ol>`
+          : `<div class="pil-prio pil-prio--ok">✨ Todos los pilares están al día.</div>`}</div>
+      <div class="pil-grid">${pil.map(p => `<div class="pil-card pil-card--${p.k}" style="--pc:${p.c}">
+          <a class="pil-card__h" href="${p.ruta}"><span class="pil-card__ic">${p.ic}</span><span class="pil-card__t">${p.n <= 4 ? "Pilar " + p.n + " · " : ""}${u.esc(p.t)}</span><span class="pil-card__st">${EST[p.k]}</span></a>
+          <ul class="pil-card__l">${p.its.map(i => `<li class="is-${i.k}">${i.r ? `<a href="${i.r}">` : "<span>"}<span class="d"></span><span class="l">${u.esc(i.l)}</span><b>${u.esc(String(i.v))}</b>${i.r ? "</a>" : "</span>"}</li>`).join("")}</ul>
+          ${p.accion ? `<a class="pil-card__go" href="${p.accion.r}">👉 Primero: ${u.esc(p.accion.a)} →</a>` : `<div class="pil-card__go pil-card__go--ok">✔ Sin pendientes urgentes</div>`}
+        </div>`).join("")}</div></section>`;
+  }
+
   /* ---------- HOME ---------- */
   function home() {
     const u = ui();
@@ -332,6 +421,8 @@
 
     return `
     ${hero}
+
+    ${pilaresBoard()}
 
     ${focusPanel()}
 
