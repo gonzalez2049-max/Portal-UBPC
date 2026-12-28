@@ -331,7 +331,8 @@
     const prio = orden.filter(p => p.accion);
     const EST = { danger: "Actuar ya", warn: "Atender", ok: "Al día" };
     return `<section class="pil-board">
-      <div class="pil-board__h"><div><span class="focus-panel__eb">Tablero por pilares</span><h2 class="focus-panel__title">¿Qué hago primero?</h2></div>
+      <div class="pil-board__h"><div class="pil-board__tt"><span class="focus-panel__eb">Tablero por pilares</span><h2 class="focus-panel__title">¿Qué hago primero?</h2>
+          <div class="pil-sum">${[["danger", "Actuar ya"], ["warn", "Atender"], ["ok", "Al día"]].map(([k, l]) => { const c = pil.filter(p => p.k === k).length; return c ? `<span class="pil-sum__i pil-sum__i--${k}"><b>${c}</b> ${l}</span>` : ""; }).join("")}</div></div>
         ${prio.length ? `<ol class="pil-prio">${prio.slice(0, 3).map((p, i) => `<li><a href="${p.accion.r}"><b>${i + 1}</b>${u.esc(p.accion.a)}<span>${u.esc(p.t)}</span></a></li>`).join("")}</ol>`
           : `<div class="pil-prio pil-prio--ok">✨ Todos los pilares están al día.</div>`}</div>
       <div class="pil-grid">${pil.map(p => `<div class="pil-card pil-card--${p.k}" style="--pc:${p.c}">
