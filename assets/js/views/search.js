@@ -18,7 +18,7 @@
     { col: "indicadores", ic: "📏", mod: "Indicadores UBPC", route: "#/coord/indicadores" },
     { col: "actividades", ic: "🎓", mod: "Fortalecimiento", route: "#/coord/m4" },
     { col: "reconocimientos", ic: "🏆", mod: "Reconocimientos", route: "#/coord/m4?tab=reconocimientos" },
-    { col: "reuniones", ic: "📅", mod: "Reuniones", route: "#/coord/m5?tab=reuniones" },
+    { col: "reuniones", ic: "📅", mod: "Reuniones", route: "#/coord/m2?tab=reuniones" },
     { col: "nt234", ic: "📊", mod: "Norma Técnica 234", route: "#/coord/m1?tab=nt234&sub=seguimiento" },
     { col: "planesNT234", ic: "🛠️", mod: "Planes de mejora NT 234", route: "#/coord/m1?tab=nt234&sub=planes" },
     { col: "entrenamientoBPSO", ic: "🎯", mod: "Entrenamiento BPSO", route: "#/coord/m4?tab=capbpso" },

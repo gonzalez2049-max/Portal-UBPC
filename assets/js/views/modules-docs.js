@@ -529,7 +529,7 @@
       planFortalecimiento: "Plan de Fortalecimiento", memo: "Manual / Guía",
       informeBPSO: "Informe Anual BPSO"
     };
-    const gallery = Object.keys(PLANTILLAS).map(k => {
+    const gallery = Object.keys(PLANTILLAS).filter(k => k !== "informeAnual").map(k => {
       const p = PLANTILLAS[k];
       return `<button class="doc-tpl" data-tpl="${k}" style="--tc:${p.color}" title="Crear: ${u.esc(p.label)}">
         <span class="doc-tpl__ic">${p.ic}</span>

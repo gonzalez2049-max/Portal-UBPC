@@ -84,14 +84,16 @@
   /* ===================== MÓDULO 2 — GESTIÓN DOCUMENTAL ===================== */
   const M2_TABS = [
     { key: "documentos", label: "Documentos institucionales" },
-    { key: "protocolos", label: "Control de protocolos de enfermería" },
+    { key: "protocolos", label: "Control de protocolos" },
     { key: "docs", label: "Documentos de trabajo" },
-    { key: "generador", label: "Generador de código" }
+    { key: "generador", label: "Generador de código" },
+    { key: "reuniones", label: "Reuniones" },
+    { key: "respaldos", label: "Respaldos" }
   ];
   function m2(params) {
     const tab = (params && params.tab) || "documentos";
     return `<div class="page-head"><h1>Gestión Documental</h1>
-      <p>Protocolos, normas, procedimientos, manuales y documentos institucionales. Códigos automáticos y permanentes.</p></div>
+      <p>Protocolos, normas, procedimientos, manuales, documentos institucionales, reuniones y respaldos. Códigos automáticos y permanentes.</p></div>
       ${R().tabsBar("coord", "m2", M2_TABS, tab)}
       <div id="m2-body"></div>`;
   }
@@ -101,6 +103,8 @@
     if (tab === "docs") { U.docsEditor.mount(box, params); return; }
     if (tab === "protocolos") protocolosTab(box);
     else if (tab === "generador") generadorTab(box);
+    else if (tab === "reuniones") m5Reuniones(box);
+    else if (tab === "respaldos") m5Respaldos(box);
     else documentosTab(box);
   }
 
@@ -288,7 +292,7 @@
     return r.titulo || r.nombre || r.actividad || r.tema || r.asunto || r.compromiso || r.problema || r.institucion || r.unidad || "";
   }
   const RUTA_COL = { documentos: "#/coord/m2?tab=documentos", docsTrabajo: "#/coord/m2?tab=docs", protocolosEnf: "#/coord/m2?tab=protocolos",
-    reuniones: "#/coord/m5?tab=reuniones", acuerdos: "#/coord/m5?tab=reuniones", colaboraciones: "#/coord/m5?tab=respaldos",
+    reuniones: "#/coord/m2?tab=reuniones", acuerdos: "#/coord/m2?tab=reuniones", colaboraciones: "#/coord/m2?tab=respaldos",
     edicionesEVI: "#/coord/m4?tab=evi", edicionesEVIClinico: "#/coord/m4?tab=evi", entrenamientoBPSO: "#/coord/m4?tab=capbpso", actividades: "#/coord/m4?tab=capbpso",
     planesIntervencion: "#/coord/m3?tab=planes", accionesRNAO: "#/coord/m3", solicitudes: "#/coord/enlace", rondasClinicas: "#/coord/m1?tab=nt234&sub=rondas" };
   const CAMPOS_OCULTOS = /^(id|codigo|_.*|creado.*|actualizado.*|modificado.*|fechaCreacion|fechaModificacion|esquemaVersion|updatedAt|createdAt|year|evidencias|historial|owner.*|sync.*)$/i;
@@ -629,6 +633,8 @@
   }
   function m5Bind(main, params) {
     const tab = (params && params.tab) || "reuniones";
+    // Gestión Institucional se integró en Gestión Documental: los enlaces antiguos redirigen.
+    U.router.go("#/coord/m2?tab=" + (tab === "respaldos" ? "respaldos" : "reuniones")); return;
     const box = document.getElementById("m5-body");
     // Entrenamiento BPSO ahora vive en Fortalecimiento BP (mismos registros).
     if (tab === "entrenamiento") { location.hash = "#/coord/m4?tab=capbpso"; return; }

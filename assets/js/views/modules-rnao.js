@@ -1171,7 +1171,11 @@
     return { convocado: conv.length, asistio: asis, tasa: conv.length ? Math.round(asis / conv.length * 100) : null };
   }
 
-  function championTab(box) { renderChampion(box); }
+  function championTab(box) {
+    renderChampion(box);
+    // Acceso directo al reporte institucional de la Red Champion (Reportes)
+    if (!box.querySelector(".ch-rep-link")) box.insertAdjacentHTML("afterbegin", `<div class="ch-rep-link no-print" style="display:flex;justify-content:flex-end;margin:-.2rem 0 .5rem"><a class="btn btn--ghost btn--sm" href="#/coord/reportes?rep=champion">📑 Reporte Estado Red Champion</a></div>`);
+  }
 
   function renderChampion(box) {
     const u = ui();

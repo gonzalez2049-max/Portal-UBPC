@@ -8,8 +8,7 @@
   const S = () => U.store, ui = () => U.ui, CAT = () => U.data.CAT, R = () => U.components.resource;
 
   const TABS = [
-    { key: "capbpso", label: "Capacitación y entrenamiento BPSO" },
-    { key: "capnt234", label: "Capacitación NT 234" },
+    { key: "capacitacion", label: "Capacitación (BPSO · NT 234)" },
     { key: "masacritica", label: "Meta de Masa Crítica" },
     { key: "evi", label: "EVI · Evidencia que transforma" },
     { key: "reconocimientos", label: "Reconocimientos" }
@@ -17,19 +16,31 @@
   const TIPO_EVIDENCIA = ["Revisión sistemática", "Metaanálisis", "Ensayo clínico", "Guía de práctica clínica",
     "Estudio observacional", "Consenso de expertos", "Otro"];
 
+  // Capacitación BPSO y NT 234 viven en una sola pestaña con selector (los enlaces antiguos siguen funcionando).
+  const CAP_ALIAS = { capacitacion: 1, capbpso: 1, capnt234: 1, actividades: 1, entrenamiento: 1 };
+  let capSub = "bpso";
   function m4(params) {
-    const tab = (params && params.tab) || "actividades";
+    let tab = (params && params.tab) || "capacitacion";
+    if (CAP_ALIAS[tab]) tab = "capacitacion";
     return `<div class="page-head"><h1>Programa de Fortalecimiento BP</h1>
       <p>Capacitación y entrenamiento BPSO, capacitación NT 234, masa crítica, evidencia que transforma (EVI) y reconocimientos.</p></div>
       ${R().tabsBar("coord", "m4", TABS, tab)}<div id="m4-body"></div>`;
   }
   function m4Bind(main, params) {
-    let tab = (params && params.tab) || "capbpso";
-    if (tab === "actividades") tab = "capbpso"; // compatibilidad con enlaces antiguos
+    const tab = (params && params.tab) || "capacitacion";
     const box = document.getElementById("m4-body");
-    if (tab === "capbpso" || tab === "entrenamiento") return capEntBPSO(box);
-    if (tab === "capnt234") return actividades(box, "NT 234");
-    ({ masacritica: masaCritica, evi, reconocimientos }[tab] || capEntBPSO)(box);
+    if (tab === "capnt234") capSub = "nt234"; else if (tab === "capbpso" || tab === "entrenamiento") capSub = "bpso";
+    if (CAP_ALIAS[tab] || !{ masacritica: 1, evi: 1, reconocimientos: 1 }[tab]) return capacitacionTab(box);
+    ({ masacritica: masaCritica, evi, reconocimientos }[tab])(box);
+  }
+  function capacitacionTab(box) {
+    box.innerHTML = `<div class="tabs no-print" style="margin-bottom:1rem">
+        <a class="tab ${capSub === "bpso" ? "active" : ""}" style="--tab-c:#0f8f83" href="#" data-capsub="bpso"><span class="tab__dot"></span>Capacitación y entrenamiento BPSO</a>
+        <a class="tab ${capSub === "nt234" ? "active" : ""}" style="--tab-c:#e0912f" href="#" data-capsub="nt234"><span class="tab__dot"></span>Capacitación NT 234</a>
+      </div><div id="cap-sub-body"></div>`;
+    box.querySelectorAll("[data-capsub]").forEach(a => a.onclick = ev => { ev.preventDefault(); capSub = a.dataset.capsub; capacitacionTab(box); });
+    const inner = box.querySelector("#cap-sub-body");
+    if (capSub === "nt234") actividades(inner, "NT 234"); else capEntBPSO(inner);
   }
 
   /* ---------- Meta de Masa Crítica (dotación por estamento → a capacitar por año) ---------- */

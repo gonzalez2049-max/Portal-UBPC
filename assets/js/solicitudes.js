@@ -36,7 +36,7 @@
     }).join("")}</div>`;
   }
   function refLink(rol, dir) {
-    if (rol === "coordinador") return "#/coord/solicitudes";
+    if (rol === "coordinador") return "#/coord/enlace";
     return dir === "ref-a-coord" ? "#/ref/apoyo" : "#/ref/solicitudesRecibidas";
   }
 

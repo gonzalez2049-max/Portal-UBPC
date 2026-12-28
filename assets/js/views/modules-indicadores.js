@@ -861,7 +861,7 @@
         ${icoRecomendacionHTML()}`;
       const b = document.getElementById("ico-add"); if (b) b.onclick = () => icoForm(null);
       const pb = document.getElementById("ico-params"); if (pb) pb.onclick = () => icoParams();
-      const prb = document.getElementById("ico-print"); if (prb) prb.onclick = () => { location.hash = "#/coord/reportes?rep=ico"; };
+      const prb = document.getElementById("ico-print"); if (prb) prb.onclick = () => { location.hash = "#/coord/reportes?rep=capacidad"; };
       bindObs();
       return;
     }
@@ -928,7 +928,7 @@
 
     document.getElementById("ico-add").onclick = () => icoForm(null);
     document.getElementById("ico-params").onclick = () => icoParams();
-    document.getElementById("ico-print").onclick = () => { location.hash = "#/coord/reportes?rep=ico"; };
+    document.getElementById("ico-print").onclick = () => { location.hash = "#/coord/reportes?rep=capacidad"; };
     const cpy = document.getElementById("ico-copy");
     if (cpy) cpy.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation();
       const t = (document.getElementById("ico-just-txt") || {}).innerText || "";

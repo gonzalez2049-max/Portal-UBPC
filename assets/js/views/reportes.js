@@ -1283,11 +1283,11 @@
   }
 
   const REPORTS = [
-    { key: "sdgc", title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
+    { key: "sdgc", oculto: true, title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
     { key: "consolidado", title: "Reporte Consolidado de Gestión UBPC", icon: "🏛️", desc: "Resumen ejecutivo por cartera de servicios, con período seleccionable y comparación con el período anterior.", build: repConsolidado },
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
     { key: "champion", title: "Estado Red Champion HUAP", icon: "⭐", desc: "Champions por unidad, participación, transferencia a los equipos y quiénes requieren seguimiento.", build: repChampion },
-    { key: "nt234", title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
+    { key: "nt234", oculto: true, title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
     { key: "nt234a4", title: "Informe institucional NT 234 (A4)", icon: "🏛️", desc: "Mensual, comparativo trimestral y anual de cumplimiento, con epidemiología de LPP, análisis y firmas.", build: repNT234A4 },
     { key: "lpp", title: "Vigilancia epidemiológica de LPP", icon: "🩹", desc: "Incidencia, tendencia mensual, unidades, categorías, dispositivos, planes de mejora y conclusiones.", build: repLPP },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
@@ -1298,7 +1298,7 @@
         r.bind = box => { const b = box.querySelector("[data-ind-pers]"); if (b) b.onclick = () => api.informePersonalizado(); };
       }
       return r; } },
-    { key: "ico", title: "Índice de Capacidad Operativa", icon: "⏱️", desc: "Tu tiempo técnico vs. el trabajo del mes, evolución y justificación de Referente Técnico.", build: repICO },
+    { key: "ico", oculto: true, title: "Índice de Capacidad Operativa", icon: "⏱️", desc: "Tu tiempo técnico vs. el trabajo del mes, evolución y justificación de Referente Técnico.", build: repICO },
     { key: "capacidad", title: "Capacidad Operativa y Producción", icon: "🧮", desc: "Índice de capacidad (¿se necesita otra enfermera?), evolución y producción de la UBPC del mes, para la SDGC.", build: repCapacidadProduccion },
     { key: "evidencia", title: "Evidencia entregada", icon: "🔬", desc: "Cantidad y tipo de evidencia difundida: EVI Científica y EVI Clínico.", build: repEvidencia },
     { key: "documental", title: "Gestión Documental", icon: "🗂️", desc: "Inventario de documentos, versiones, estado y V°B° UBPC.", build: repDocumental },
@@ -1315,7 +1315,7 @@
           <p class="card__hint">Informe institucional completo del año para la SDGC y la Dirección: portada, índice, cuatro pilares, hitos, balance, proyecciones y anexos. Se alimenta solo desde los módulos y se exporta a PDF y Word.</p></div>
         <span class="btn btn--primary btn--sm">Abrir informe anual →</span></a>
       <div class="grid grid--3 no-print" id="rep-cards">
-        ${REPORTS.map(r => `<div class="card rep-card" data-rep="${r.key}">
+        ${REPORTS.filter(r => !r.oculto).map(r => `<div class="card rep-card" data-rep="${r.key}">
           <div class="rep-card__ico">${r.icon}</div>
           <h3 class="card__title">${esc(r.title)}</h3>
           <p class="card__hint" style="margin:.2rem 0 .7rem">${esc(r.desc)}</p>
@@ -1325,6 +1325,11 @@
       <div id="rep-view"></div>`;
   }
 
+  // Cada reporte enlaza al módulo donde se registran sus datos.
+  const MOD_LINK = { champion: ["#/coord/m3?tab=champion", "Ir a Red Champion"], rnao: ["#/coord/m3", "Ir a Programa RNAO"], nt234a4: ["#/coord/m1?tab=nt234", "Ir a NT 234"], nt234: ["#/coord/m1?tab=nt234", "Ir a NT 234"],
+    lpp: ["#/coord/m1?tab=nt234&sub=epi", "Ir a Epidemiología LPP"], capacitacion: ["#/coord/m4?tab=capacitacion", "Ir a Capacitación"], indicadores: ["#/coord/indicadores", "Ir a Indicadores"],
+    capacidad: ["#/coord/indicadores?tab=capacidad", "Ir a Capacidad Operativa"], ico: ["#/coord/indicadores?tab=capacidad", "Ir a Capacidad Operativa"], evidencia: ["#/coord/m4?tab=evi", "Ir a EVI"],
+    documental: ["#/coord/m2", "Ir a Gestión Documental"], reuniones: ["#/coord/m2?tab=reuniones", "Ir a Reuniones"] };
   function renderReport(key, opts) {
     const def = REPORTS.find(r => r.key === key); if (!def) return;
     const rep = def.build();
@@ -1340,6 +1345,7 @@
       <div class="rep-actions no-print">
         <strong>${esc(rep.titulo)} <span class="rep-ver" title="Versión del portal cargada">v53</span></strong>
         <div class="btn-row">
+          ${MOD_LINK[key] ? `<a class="btn btn--ghost btn--sm" href="${MOD_LINK[key][0]}">↩ ${MOD_LINK[key][1]}</a>` : ""}
           <button class="btn btn--primary btn--sm" data-pdf title="Descarga el archivo PDF con el mismo formato de la impresión">⬇️ Descargar PDF</button>
           <button class="btn btn--ghost btn--sm" data-print>🖨️ Imprimir</button>
           <button class="btn btn--ghost btn--sm" data-word>📄 Word</button>
