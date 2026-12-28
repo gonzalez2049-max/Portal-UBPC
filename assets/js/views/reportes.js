@@ -1452,15 +1452,13 @@
         <div class="rep-ia__t"><h3 class="card__title">Informe Anual de Gestión</h3>
           <p class="card__hint">Informe institucional completo del año para la SDGC y la Dirección: portada, índice, cuatro pilares, hitos, balance, proyecciones y anexos. Se alimenta solo desde los módulos y se exporta a PDF y Word.</p></div>
         <span class="btn btn--primary btn--sm">Abrir informe anual →</span></a>
-      <div class="no-print" id="rep-cards">
+      <div class="no-print rep-pils" id="rep-cards">
         ${REP_GRUPOS.map(g => { const l = g.keys.map(k => REPORTS.find(r => r.key === k && !r.oculto)).filter(Boolean); if (!l.length) return "";
-          return `<section class="rep-grp" style="--gc:${g.c}"><div class="rep-grp__h"><span class="rep-grp__n">${g.n}</span><div><h2>${esc(g.t)}</h2><p>${esc(g.d)}</p></div></div>
-          <div class="rep-grp__g">${l.map(r => `<div class="card rep-card rep-card--sm" data-rep="${r.key}">
-            <div class="rep-card__ico">${r.icon}</div>
-            <div class="rep-card__b"><h3 class="card__title">${esc(r.title)}</h3>
-            <p class="card__hint">${esc(r.desc)}</p></div>
-            <button class="btn btn--primary btn--sm" data-gen="${r.key}">Generar</button>
-          </div>`).join("")}</div></section>`; }).join("")}
+          return `<section class="rep-pil${g.n === "★" ? " rep-pil--wide" : ""}" style="--gc:${g.c}"><div class="rep-pil__h"><span class="rep-pil__n">${g.n}</span><div><h2>${esc(g.t)}</h2><p>${esc(g.d)}</p></div></div>
+          <div class="rep-pil__l">${l.map(r => `<button class="rep-row" data-gen="${r.key}" title="${esc(r.desc)}">
+            <span class="rep-row__ic">${r.icon}</span>
+            <span class="rep-row__b"><b>${esc(r.title)}</b><small>${esc(r.desc)}</small></span>
+            <span class="rep-row__go">Generar →</span></button>`).join("")}</div></section>`; }).join("")}
       </div>
       <div id="rep-view"></div>`;
   }
