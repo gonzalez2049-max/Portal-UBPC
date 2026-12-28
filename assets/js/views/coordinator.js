@@ -317,10 +317,12 @@
       hayNTant ? { l: "Lugares NT 234 de " + ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][Number(mesAnt.slice(5)) - 1], v: lugaresOk ? "Confirmados" : "Por confirmar", k: lugaresOk ? "ok" : "warn", a: "Confirmar los 3 lugares del mes en Reconocimientos", r: "#/coord/m4?tab=reconocimientos" } : null
     ]);
     // Enlace con el Referente
-    mk(5, "🔗", "Enlace con el Referente", "#/coord/enlace", "#1554b8", [
+    mk(5, "🔗", "Enlace y Agenda", "#/coord/enlace", "#1554b8", [
       { l: "Solicitudes del Referente por responder", v: st.solDelRef, k: st.solDelRef ? "danger" : "ok", a: "Responder solicitudes del Referente", r: "#/coord/enlace?tab=solicitudes" },
       { l: "Tareas o acciones vencidas", v: st.vencidas, k: st.vencidas ? "danger" : "ok", a: "Revisar tareas vencidas", r: "#/coord/guia?tab=agenda&focus=vencidos" },
-      { l: "Solicitudes técnicas en gestión", v: st.solPend, k: st.solPend ? "info" : "ok" }
+      { l: "Solicitudes técnicas en gestión", v: st.solPend, k: st.solPend ? "info" : "ok", r: "#/coord/enlace?tab=solicitudes" },
+      (() => { let n7 = 0; if (U.agenda && U.agenda.buildEvents) { const lim = new Date(hoy); lim.setDate(lim.getDate() + 7); n7 = U.agenda.buildEvents().filter(e => !e.done && e.d >= hoy && e.d <= lim).length; }
+        return { l: "Eventos de agenda (próximos 7 días)", v: n7, k: n7 ? "info" : "ok", r: "#/coord/guia?tab=agenda" }; })()
     ]);
     const orden = pil.slice().sort((a, b) => b.peor - a.peor || a.n - b.n);
     const prio = orden.filter(p => p.accion);
@@ -424,26 +426,12 @@
 
     ${pilaresBoard()}
 
-    ${focusPanel()}
-
-    ${guiaBars ? `<div class="section">
-      <div class="section__head"><div><h2 class="section__title">Cumplimiento por guía · dónde reforzar primero</h2>
-        <p class="section__hint">Ordenado de menor a mayor cumplimiento. La línea punteada marca la meta institucional (${st.metaInst}%).</p></div></div>
-      ${guiaBars}
-    </div>` : ""}
-
     <div class="section">
       <div class="section__head">
         <div><h2 class="section__title">Tendencia de cumplimiento</h2>
         <p class="section__hint">Evolución de los resultados durante los últimos períodos.</p></div>
       </div>
       <div class="card" id="tendencia">${tendenciaHTML()}</div>
-    </div>
-
-    <div class="section">
-      <div class="section__head"><div><h2 class="section__title">Estado por área · toca para ir al módulo</h2>
-        <p class="section__hint">Cada tarjeta te lleva a donde se actúa.</p></div></div>
-      ${n2}
     </div>
 
     <div class="section">
