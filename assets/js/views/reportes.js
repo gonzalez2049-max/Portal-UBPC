@@ -1367,8 +1367,8 @@
         <h3 class="rcg-h">4. Comprensión del personal</h3><p>${semaf(A.comprDe(r))}</p>
         <h3 class="rcg-h">5. Intervenciones y retroalimentación realizadas</h3><p>${lst(r.intervenciones, r.intervencionesOtro)}</p>
         <h3 class="rcg-h">6. Compromisos de mejora, responsables y plazos</h3>
-        ${table(["Barrera", "Acción comprometida", "Responsable", "Plazo", "Estado", "Resultado"], cs.map(c => [esc(c.barrera), esc(c.accion), esc(c.responsable), esc(A.fd(c.fechaSeg)),
-          `<span style="color:${A.vencido(c) ? "#c62f3b" : c.estado === "Cerrado" ? "#1f9d57" : "#b86e12"};font-weight:700">${esc(A.vencido(c) ? "Vencido" : c.estado || "Pendiente")}</span>`, esc(c.resultado || "Pendiente de evaluación")]), ["l", "l", "l", "c", "c", "c"])}
+        ${cs.length ? table(["Barrera", "Acción comprometida", "Responsable", "Plazo", "Estado", "Resultado"], cs.map(c => [esc(c.barrera), esc(c.accion), esc(c.responsable), esc(A.fd(c.fechaSeg)),
+          `<span style="color:${A.vencido(c) ? "#c62f3b" : c.estado === "Cerrado" ? "#1f9d57" : "#b86e12"};font-weight:700">${esc(A.vencido(c) ? "Vencido" : c.estado || "Pendiente")}</span>`, esc(c.resultado || "Pendiente de evaluación")]), ["l", "l", "l", "c", "c", "c"]) : ""}
         ${cs.length ? "" : '<p class="muted">La ronda no requirió compromisos de seguimiento.</p>'}`;
       return { titulo: "Informe individual de Ronda Clínica", periodo: A.fh(r.fecha), filtros: (r.unidad || "") + " · " + A.practicaDe(r), body, bind, excel };
     }
