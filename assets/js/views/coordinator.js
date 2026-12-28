@@ -77,6 +77,43 @@
     S().all("evaluacionesRNAO").forEach(e => e.unidad && e.unidad !== "Todas las unidades" && set.add(e.unidad));
     return set.size;
   }
+  /* Próximas evaluaciones: reúne lo que hay que medir, indicando de dónde sale cada fecha.
+     - Programa RNAO: "Próxima medición" de cada evaluación de guía (y las ya vencidas).
+     - NT 234: medición mensual pendiente del mes en curso.
+     - Monitoreo del Referente: "Próxima evaluación / auditoría". */
+  function proximasEvaluaciones() {
+    const s = S(), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const out = [];
+    // RNAO: la última evaluación de cada guía+unidad manda
+    const ult = {};
+    s.all("evaluacionesRNAO").forEach(e => { const k = (e.guia || "") + "|" + (e.unidad || ""); const f = new Date(e.fecha || e.fechaCreacion || 0);
+      if (!ult[k] || f > ult[k]._f) ult[k] = Object.assign({ _f: f }, e); });
+    Object.values(ult).forEach(e => { if (!e.proximaMedicion) return; const d = new Date(e.proximaMedicion);
+      out.push({ d, venc: d < hoy, t: "Evaluación RNAO · " + (e.guia || "guía"), sub: e.unidad || "Institucional", org: "Programa RNAO", ruta: "#/coord/m3?tab=evaluaciones" }); });
+    // NT 234: ¿falta la medición del mes?
+    const ym = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
+    const nt = s.all("nt234");
+    if (nt.length && !nt.some(m => m.periodo === ym)) {
+      const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+      out.push({ d: fin, venc: false, t: "Medición mensual NT 234", sub: "Mes en curso sin registros", org: "NT 234", ruta: "#/coord/m1?tab=nt234&sub=seguimiento" });
+    }
+    // Monitoreo del Referente
+    s.all("monitoreoRef").forEach(r => { if (!r.proximaFecha) return; const d = new Date(r.proximaFecha); if (d < hoy) return;
+      out.push({ d, venc: false, t: (r.tipoRegistro || "Evaluación") + (r.guia ? " · " + r.guia : ""), sub: r.unidad || "", org: "Monitoreo Referente", ruta: "#/coord/enlace" }); });
+    // Primero las vencidas, luego las más cercanas
+    return out.sort((a, b) => (b.venc - a.venc) || (a.d - b.d));
+  }
+  function proximasHTML(u) {
+    const l = proximasEvaluaciones(), top = l.slice(0, 3);
+    return `<div class="card hh-prox">
+      <span class="hh-lbl">Próximas evaluaciones${l.length ? " · " + l.length : ""}</span>
+      ${top.length ? `<div class="hh-prox__list">${top.map(x => `<a class="hh-prox__it${x.venc ? " is-venc" : ""}" href="${x.ruta}" title="Abrir ${u.esc(x.org)}">
+          <span class="hh-prox__d">${x.venc ? "⚠️ Vencida " : ""}${u.fechaCL(x.d)}</span>
+          <span class="hh-prox__t">${u.esc(x.t)}${x.sub ? ` <span class="muted">· ${u.esc(x.sub)}</span>` : ""}</span>
+          <span class="hh-prox__o">${u.esc(x.org)}</span></a>`).join("")}</div>`
+        : `<div class="hh-prox__sub">Sin evaluaciones programadas.<br><span style="font-size:11.5px">Se programan con la «Próxima medición» en <a href="#/coord/m3?tab=evaluaciones">Programa RNAO → Evaluación de la guía</a>.</span></div>`}
+    </div>`;
+  }
   function proximaEvaluacion(evals) {
     const fut = evals.filter(e => e.proximaMedicion && new Date(e.proximaMedicion) >= new Date())
       .sort((a, b) => new Date(a.proximaMedicion) - new Date(b.proximaMedicion));
@@ -273,11 +310,7 @@
         <div class="hh-bloom__foot">${st.global == null ? "Aún sin evaluaciones RNAO registradas." : globalSub + "."}</div>
       </div>
       <div class="hh-side">
-        <div class="card hh-prox">
-          <span class="hh-lbl">Próxima evaluación</span>
-          <div class="hh-date">${st.proxEval ? u.fechaCL(st.proxEval.proximaMedicion) : "—"}</div>
-          <div class="hh-prox__sub">${st.proxEval ? (u.esc(st.proxEval.guia || "") + " · " + u.esc(st.proxEval.unidad || "")) : "Sin evaluaciones programadas"}</div>
-        </div>
+        ${proximasHTML(u)}
         <div class="card hh-alerts">
           <span class="hh-lbl">Alertas activas ${st.alertas.length ? "· " + st.alertas.length : ""}</span>
           <div class="hh-al-list">${heroAlertas}</div>
