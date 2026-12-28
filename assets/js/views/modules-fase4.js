@@ -789,7 +789,8 @@
   // Ranking del período desde el Mapa Inteligente NT 234 (cumplimiento global de cada unidad en ese mes).
   function rankingNT(periodo) {
     const NT = U.ntUtil || {}; if (!NT.globalNT) return [];
-    return S().all("nt234").filter(m => m.periodo === periodo && m.unidad).map(m => ({ unidad: m.unidad, pct: NT.globalNT(m) }))
+    // Sin duplicados (misma unidad y mes): motor único
+    return U.calc.nt.dedup(S().all("nt234").filter(m => m.periodo === periodo && m.unidad)).map(m => ({ unidad: m.unidad, pct: NT.globalNT(m) }))
       .filter(x => x.pct != null).sort((a, b) => b.pct - a.pct || a.unidad.localeCompare(b.unidad));
   }
   const periodoLabel = p => { const m = String(p || "").match(/^(\d{4})-(\d{2})/); return m ? ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"][Number(m[2]) - 1] + " " + m[1] : (p || ""); };

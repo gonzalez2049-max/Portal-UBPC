@@ -121,18 +121,9 @@
   }
 
   // Cumplimiento global oficial: si hay resultado oficial informado, se usa; no se promedian %.
-  function globalCumplimiento(e) {
-    if (e.resultadoGlobalOficial != null && e.resultadoGlobalOficial !== "") return Number(e.resultadoGlobalOficial);
-    const inds = (e.indicadores || []).map(pctIndicador).filter(v => v != null);
-    if (!inds.length) return null;
-    return Math.round(inds.reduce((a, b) => a + b, 0) / inds.length);
-  }
-  function pctIndicador(ind) {
-    if (ind.porcentaje != null && ind.porcentaje !== "") return Number(ind.porcentaje);
-    const den = Number(ind.denominador);
-    if (den > 0) return Math.round((Number(ind.cumplen) / den) * 100);
-    return null;
-  }
+  // Motor único (U.calc.rnao): 1 decimal, cumplen / denominador cuando existen.
+  function globalCumplimiento(e) { return U.calc.rnao.global(e); }
+  function pctIndicador(ind) { return U.calc.rnao.indPct(ind); }
   function indicadoresBajoMeta(e) {
     const meta = Number(e.meta) || 90;
     return (e.indicadores || []).map(i => ({ nombre: i.nombre, pct: pctIndicador(i) }))
@@ -266,7 +257,9 @@
     // Pilar 1 · Apoyo y Mejora Continua (NT 234, LPP, Rondas, procesos)
     const NT = U.ntUtil || {}, nt = NT.institNT ? NT.institNT() : { pct: null };
     const meds = s.all("nt234"), uns = [...new Set(meds.map(m => m.unidad).filter(Boolean))];
-    const bajo = uns.map(un => { const r = meds.filter(m => m.unidad === un).sort((a, b) => (a.periodo || "").localeCompare(b.periodo || "")).pop(); const g = NT.globalNT ? NT.globalNT(r) : null; return { un, g }; }).filter(x => x.g != null && x.g < 75);
+    // Motor único: última medición de cada unidad, rojo = bajo meta − 10
+    const ntR = U.calc.nt.resultado({}), ntMeta = U.calc.nt.meta();
+    const bajo = ntR.porUnidad.filter(x => x.ultima && x.ultima.pct < ntMeta - 10).map(x => ({ un: x.unidad, g: x.ultima.pct }));
     const planesNT = s.all("planesNT234").filter(p => !/entreg|complet|cerr/i.test(p.estado || ""));
     const planesNTv = planesNT.filter(p => vence(p.plazo));
     const compR = U.rondas && U.rondas.compromisos ? U.rondas.compromisos() : [];
@@ -276,8 +269,8 @@
     const compV = compVAll.filter(c => progC(c) === "NT 234"), compVB = compVAll.filter(c => progC(c) === "BPSO");
     const ym = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
     mk(1, "🤝", "Apoyo y Mejora Continua", "#/coord/m1?tab=nt234", "#0f8f83", [
-      { l: "NT 234 institucional", v: nt.pct != null ? nt.pct + "%" : "—", k: nt.pct == null ? "info" : nt.pct >= 85 ? "ok" : nt.pct >= 75 ? "warn" : "danger", a: "Revisar el Mapa de Alertas NT 234", r: "#/coord/m1?tab=nt234" },
-      { l: "Unidades en intervención (<75%)", v: bajo.length, k: bajo.length ? "danger" : "ok", a: "Apoyar a " + bajo.map(x => x.un).slice(0, 2).join(", "), r: "#/coord/m1?tab=nt234" },
+      { l: "NT 234 institucional" + (nt.periodoLabel ? " · última medición (" + nt.periodoLabel + ")" : ""), v: nt.pct != null ? String(nt.pct).replace(".", ",") + "%" : "—", k: nt.pct == null ? "info" : ({ verde: "ok", amarillo: "warn", rojo: "danger" })[nt.estado.k] || "info", a: "Revisar el Mapa de Alertas NT 234", r: "#/coord/m1?tab=nt234" },
+      { l: "Unidades en intervención (<" + (ntMeta - 10) + "%)", v: bajo.length, k: bajo.length ? "danger" : "ok", a: "Apoyar a " + bajo.map(x => x.un).slice(0, 2).join(", "), r: "#/coord/m1?tab=nt234" },
       { l: "Planes de mejora NT 234 vencidos", v: planesNTv.length + " / " + planesNT.length, k: planesNTv.length ? "danger" : "ok", a: "Actualizar planes de mejora vencidos", r: "#/coord/m1?tab=nt234" },
       (() => { const v = s.all("planesOperativos").filter(x => x.programa === "NT 234").reduce((n, x) => n + (x.acciones || []).filter(a => a.estado !== "Completado" && a.plazo && a.plazo < hoyS).length, 0);
         return { l: "Acciones de planes operativos NT 234 vencidas", v, k: v ? "warn" : "ok", a: "Actualizar planes operativos NT 234", r: "#/coord/m1?tab=nt234&sub=operativos" }; })(),
@@ -469,14 +462,17 @@
         const k = (e.guia || "Guía") + " · " + (e.unidad || "Institucional"); (g[k] = g[k] || {})[ym] = Number(v); });
       return Object.keys(g).sort().map((k, i) => ({ name: k, color: U.data.unidadColor ? U.data.unidadColor(k.split(" · ")[1]) : PALT[i % PALT.length], pts: g[k] })); };
     const ntSeries = () => { const g = {};
-      s.all("nt234").forEach(m => { const ym = ymDe(m.periodo || m.fecha); const v = NT.globalNT ? NT.globalNT(m) : null; if (!ym || v == null || !m.unidad) return; (g[m.unidad] = g[m.unidad] || {})[ym] = Number(v); });
+      U.calc.nt.dedup(s.all("nt234")).forEach(m => { const ym = ymDe(m.periodo || m.fecha); const v = NT.globalNT ? NT.globalNT(m) : null; if (!ym || v == null || !m.unidad) return; (g[m.unidad] = g[m.unidad] || {})[ym] = Number(v); });
       return Object.keys(g).sort().map((k, i) => ({ name: k, color: U.data.unidadColor ? U.data.unidadColor(k) : PALT[i % PALT.length], pts: g[k] })); };
     if (_tend.fuente === "nt") return { series: ntSeries(), meta: metaN, lab: "NT 234 · Indicador Global por unidad", vacio: "Registra mediciones NT 234 para ver su evolución." };
     if (_tend.fuente === "inst") {
       const inst = list => { const by = {}; list.forEach(sr => Object.keys(sr.pts).forEach(ym => (by[ym] = by[ym] || []).push(sr.pts[ym]))); const o = {}; Object.keys(by).forEach(ym => o[ym] = avgR(by[ym])); return o; };
       const r = rnaoSeries(), n = ntSeries(), out = [];
-      if (r.length) out.push({ name: "Programa RNAO / BPSO (promedio)", color: "#0f8f83", pts: inst(r), meta: metaR });
-      if (n.length) out.push({ name: "NT 234 institucional (promedio)", color: "#1e6fd0", pts: inst(n), meta: metaN });
+      // Mismo cálculo que los reportes: NT 234 mensual = Σ num / Σ den de las unidades; RNAO = promedio de guía·unidad del mes
+      const ntInst = () => { const R = U.calc.nt.resultado({}), o = {}; R.meses.forEach(ym => { if (R.mensual[ym].pct != null) o[ym] = R.mensual[ym].pct; }); return o; };
+      const rnInst = () => { const o = {}; [...new Set(r.flatMap(x => Object.keys(x.pts)))].forEach(ym => { const v = U.calc.rnao.resultado({ meses: [ym] }).pct; if (v != null) o[ym] = v; }); return o; };
+      if (r.length) out.push({ name: "Programa RNAO / BPSO (institucional)", color: "#0f8f83", pts: rnInst(), meta: metaR });
+      if (n.length) out.push({ name: "NT 234 institucional (Σ num / Σ den)", color: "#1e6fd0", pts: ntInst(), meta: metaN });
       return { series: out, meta: metaR, metas: [[metaR, "Meta RNAO"], [metaN, "Meta NT 234"]].filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i), lab: "Institucional · ambos programas", vacio: "Aún no hay mediciones." };
     }
     return { series: rnaoSeries(), meta: metaR, lab: "Programa RNAO / BPSO · guía · unidad", vacio: "Registra evaluaciones RNAO para visualizar la evolución del cumplimiento." };

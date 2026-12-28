@@ -171,14 +171,14 @@
         nombre, slug: slug(nombre), area: g.area || "", estado: g.estado || (ev.length ? "Con evaluaciones" : ""), lider: g.liderGuia || "", liderUnidad: g.liderUnidad || "",
         resolucion: g.resolucion || "", unidades, unidadesDet: (g.unidades || []).map(x => ({ unidad: x.unidad || "", jefatura: x.jefatura || "", lider: x.lider || x.liderBP || "", colider: x.colider || x.coLider || "" })),
         comite: (Array.isArray(g.comite) ? g.comite : []).map(c => ({ nombre: c.nombre || "", cargo: c.cargo || "", unidad: c.unidad || "", funciones: c.funciones || "" })),
-        nEval: ev.length, nLB: lb.length, nSeg: seg.length, global: avg(ev.map(glob)), meta, porUnidad, indicadores, planes: pl,
+        nEval: ev.length, nLB: lb.length, nSeg: seg.length, global: U.calc.rnao.agregarLista(ev), meta, porUnidad, indicadores, planes: pl,
         acciones: { total: acc.length, completadas: acc.filter(a => /complet/i.test(a.estado || "")).length },
         caps: ga.length, capPersonas: ga.reduce((n, a) => n + n0(a.personasCapacitadas), 0), ents: ge.length,
         champs: gc.length, champsAct: gca.length, part: gp.length, horas: r1(gp.reduce((n, p) => n + n0(p.horas), 0)), etapas
       };
     });
     const rnao = {
-      nEval: evals.length, nEvalP: evalsP.length, global: avg(evals.map(glob)), globalP: avg(evalsP.map(glob)), meta: metaRNAO,
+      nEval: evals.length, nEvalP: evalsP.length, global: U.calc.rnao.agregarLista(evals), globalP: U.calc.rnao.agregarLista(evalsP), meta: metaRNAO,
       guiasActivas: guiasAll.filter(g => g.estado === "Activa").length, guiasTotal: guiasAll.length,
       unidades: [...new Set(evals.map(e => e.unidad).filter(x => x && x !== "Todas las unidades"))].length,
       champAct: champAct.length, nLB: evals.filter(e => /l[ií]nea\s*base/i.test(e.tipo || "")).length,
@@ -188,19 +188,21 @@
     };
 
     // ---------- NT 234 ----------
-    const ntAll = all("nt234");
-    const nt = ntAll.filter(m => inR(m.periodo, R));
-    const ntP = ntAll.filter(m => inR(m.periodo, P));
-    const gNT = m => NTU.globalNT ? NTU.globalNT(m) : numOrNull(m.ejecucionMedidas);
-    const metaNT = NTU.meta234 ? NTU.meta234() : 85;
-    const mesInst = {}; meses.forEach(ym => { mesInst[ym] = avg(nt.filter(m => String(m.periodo).slice(0, 7) === ym).map(gNT)); });
-    const ntUn = [...new Set(nt.map(m => m.unidad).filter(Boolean))].sort();
-    const ntPorUnidad = ntUn.map(un => { const l = nt.filter(m => m.unidad === un).sort((a, b) => String(a.periodo).localeCompare(String(b.periodo))); const v = l.map(gNT).filter(x => x != null);
-      const lp = ntP.filter(m => m.unidad === un).map(gNT); return { unidad: un, prom: avg(v), n: l.length, ultimo: v.length ? v[v.length - 1] : null, prev: avg(lp), enMeta: v.filter(x => x >= metaNT).length }; });
-    const ntInd = { val: avg(nt.map(m => numOrNull(m.valoracionRiesgo))), ind: avg(nt.map(m => numOrNull(m.indicacionMedidas))), eje: avg(nt.map(gNT)), a8: avg(nt.map(m => numOrNull(m.auditoria8))) };
+    // Motor único (U.calc.nt): acumulado = Σ numeradores / Σ denominadores; sin duplicados.
+    const NC = U.calc.nt;
+    const mesesP = mesesEntre(P.desde.slice(0, 7), P.hasta.slice(0, 7));
+    const GR = NC.resultado({ meses, k: NC.K.glo }), GP = NC.resultado({ meses: mesesP, k: NC.K.glo });
+    const nt = NC.registros({ meses }).list;
+    const metaNT = NC.meta();
+    const mesInst = {}; meses.forEach(ym => { mesInst[ym] = GR.mensual[ym] ? GR.mensual[ym].pct : null; });
+    const ntPorUnidad = GR.porUnidad.map(x => { const p = GP.porUnidad.find(y => y.unidad === x.unidad);
+      const vals = Object.values(x.mes).filter(v => v.pct != null);
+      return { unidad: x.unidad, prom: x.acumulado.pct, n: Object.keys(x.mes).length, ultimo: x.ultima ? x.ultima.pct : null, prev: p ? p.acumulado.pct : null, enMeta: vals.filter(v => v.pct >= metaNT).length }; });
+    const accK = k => NC.resultado({ meses, k }).acumulado.pct;
+    const ntInd = { val: accK(NC.K.val), ind: accK(NC.K.loc), eje: GR.acumulado.pct, a8: avg(nt.map(m => numOrNull(m.auditoria8))) };
     const plNT = all("planesNT234").filter(p => inR(p.fechaSolicitud || p.fechaCreacion, R));
     const ntd = {
-      n: nt.length, prom: avg(nt.map(gNT)), promP: avg(ntP.map(gNT)), meta: metaNT, mesInst, porUnidad: ntPorUnidad, ind: ntInd,
+      n: nt.length, prom: GR.acumulado.pct, promP: GP.acumulado.pct, metodo: U.calc.metodoTxt(GR.acumulado), ultima: GR.ultima, duplicados: GR.duplicados, meta: metaNT, mesInst, porUnidad: ntPorUnidad, ind: ntInd,
       unidadesEnMeta: ntPorUnidad.filter(x => x.prom != null && x.prom >= metaNT).length, bajoMeta: ntPorUnidad.filter(x => x.prom != null && x.prom < metaNT).map(x => ({ unidad: x.unidad, prom: x.prom })),
       planes: { total: plNT.length, porEstado: countBy(plNT, p => p.subestado ? (p.estado || "—") + " · " + p.subestado : (p.estado || "Sin estado")),
         lista: plNT.map(p => ({ unidad: p.unidad || "—", estado: p.estado || "", sub: p.subestado || "", solicitud: norm(p.fechaSolicitud), plazo: norm(p.plazo), indicadores: p.indicadores || p.indicadoresLista || "", responsable: p.responsable || "" })) }
@@ -613,17 +615,17 @@
     const D = ctx.D, N = D.nt, Ep = D.epi;
     const kp = [
       { v: D.apoyo.n ? String(D.apoyo.n) : SR, l: "Procesos intervenidos" }, { v: D.aud.total ? String(D.aud.total) : SR, l: "Auditorías y mediciones" },
-      { v: fpct(N.prom), l: "Indicador Global NT 234" }, { v: fpct(Ep.inc), l: "Incidencia LPP intrahospitalaria" }];
+      { v: fpct(N.prom), l: "Indicador Global NT 234 · acumulado" }, { v: fpct(Ep.inc), l: "Incidencia LPP intrahospitalaria" }];
     const estApoyo = sortObj(D.apoyo.porEstado);
     const apoyoRows = D.apoyo.lista.map(a => [esc(a.unidad), esc(a.problema), esc(a.intervencion), esc(a.resultado), esc(a.estado)]);
     const ntMes = D.meses.map(ym => ({ l: mesLab(ym), v: N.mesInst[ym] }));
-    const ntRows = N.porUnidad.map(x => [`<b>${esc(x.unidad)}</b>`, String(x.n), fpct(x.prom), fpct(x.ultimo), `${x.enMeta}/${x.n}`, x.prev != null ? fpct(x.prev) : SR, x.prom == null ? "—" : `<span class="ia-chip ia-chip--${x.prom >= N.meta ? "ok" : x.prom >= 75 ? "warn" : "bad"}">${x.prom >= N.meta ? "En meta" : x.prom >= 75 ? "Seguimiento" : "Intervención"}</span>`]);
+    const ntRows = N.porUnidad.map(x => [`<b>${esc(x.unidad)}</b>`, String(x.n), fpct(x.prom), fpct(x.ultimo), `${x.enMeta}/${x.n}`, x.prev != null ? fpct(x.prev) : SR, x.prom == null ? "—" : `<span class="ia-chip ia-chip--${x.prom >= N.meta ? "ok" : x.prom >= N.meta - 10 ? "warn" : "bad"}">${x.prom >= N.meta ? "En meta" : x.prom >= N.meta - 10 ? "Seguimiento" : "Intervención"}</span>`]);
     const unis = [...new Set(N.porUnidad.map(x => x.unidad).concat(Ep.porUnidad.map(x => x.unidad)))].sort();
     const resU = unis.map(un => { const a = N.porUnidad.find(x => x.unidad === un) || {}, b = Ep.porUnidad.find(x => x.unidad === un) || {};
       return [`<b>${esc(un)}</b>`, fpct(a.prom), b.n ? String(b.ev) : SR, b.n ? String(b.intra) : SR, fpct(b.inc), fpct(b.prev)]; });
     const brAuto = [];
-    N.bajoMeta.sort((a, b) => a.prom - b.prom).forEach(x => brAuto.push(`${x.unidad}: Indicador Global NT 234 promedio ${fmtN(x.prom)}% (meta ${N.meta}%).`));
-    [["Valoración de riesgo de LPP", N.ind.val], ["2 medidas de prevención indicadas", N.ind.ind], ["2 medidas de prevención ejecutadas", N.ind.eje]].forEach(([l, v]) => { if (v != null && v < N.meta) brAuto.push(`${l}: ${fmtN(v)}% promedio institucional (bajo la meta de ${N.meta}%).`); });
+    N.bajoMeta.sort((a, b) => a.prom - b.prom).forEach(x => brAuto.push(`${x.unidad}: Indicador Global NT 234 acumulado ${fmtN(x.prom)}% (meta ${N.meta}%).`));
+    [["Valoración de riesgo de LPP", N.ind.val], ["2 medidas de prevención indicadas", N.ind.ind], ["2 medidas de prevención ejecutadas", N.ind.eje]].forEach(([l, v]) => { if (v != null && v < N.meta) brAuto.push(`${l}: ${fmtN(v)}% acumulado institucional (bajo la meta de ${N.meta}%).`); });
     const plRows = N.planes.lista.map(p => [`<b>${esc(p.unidad)}</b>`, esc(p.estado + (p.sub ? " · " + p.sub : "")), fechaCL(p.solicitud), fechaCL(p.plazo), esc(p.indicadores)]);
     _capN = num; _sub = 0;
     return divisor(PILARES[0], kp, num) + `<section class="ia-cap ia-pb" data-sec="p1">${capHead(num, "Pilar 1 · " + PILARES[0].t, "p1")}
@@ -644,9 +646,9 @@
           + (Rd.barreras.length ? bloque("Principales barreras identificadas", `<ul class="ia-ul">${Rd.barreras.slice(0, 5).map(x => `<li>${esc(x.l)} · ${x.v} ronda(s)</li>`).join("")}</ul>`) : "")
           + `<p class="ia-nota">Fuente: módulo Rondas Clínicas UBPC (NT 234 y Programa BPSO). El detalle por ronda está en Reportes → Rondas Clínicas UBPC.</p>`; })()}
       ${h2("Resultados de la Norma Técnica N.º 234")}
-      ${N.n ? `${kpiGrid([{ v: fpct(N.prom), l: "Indicador Global NT 234 (promedio)", s: deltaP(N.prom, N.promP) || "meta " + N.meta + "%", tone: N.prom >= N.meta ? "ok" : "warn" }, { v: String(N.n), l: "Mediciones registradas" }, { v: `${N.unidadesEnMeta}/${N.porUnidad.length}`, l: "Unidades con promedio en meta" }, { v: N.planes.total ? String(N.planes.total) : SR, l: "Planes de mejora NT 234" }])}
+      ${N.n ? `${kpiGrid([{ v: fpct(N.prom), l: "Indicador Global NT 234 (acumulado del período)", s: deltaP(N.prom, N.promP) || "meta " + N.meta + "%", tone: N.prom >= N.meta ? "ok" : "warn" }, { v: String(N.n), l: "Mediciones registradas" }, { v: `${N.unidadesEnMeta}/${N.porUnidad.length}`, l: "Unidades con promedio en meta" }, { v: N.planes.total ? String(N.planes.total) : SR, l: "Planes de mejora NT 234" }])}
         ${bloque("Evolución mensual del Indicador Global institucional (2 medidas de prevención ejecutadas)", chartBarsV(ntMes, { pct: true, max: 100, meta: N.meta, h: 190 }), "ia-avoid")}
-        ${tabla(["Unidad", "Mediciones", "Promedio", "Último mes", "Meses en meta", "Año anterior", "Estado"], ntRows, { al: ["l", "c", "c", "c", "c", "c", "c"] })}` : `<p class="ia-nodata">Sin mediciones de la Norma Técnica N.º 234 registradas en el período.</p>`}
+        ${tabla(["Unidad", "Mediciones", "Acumulado", "Último mes", "Meses en meta", "Período anterior", "Estado"], ntRows, { al: ["l", "c", "c", "c", "c", "c", "c"] })}` : `<p class="ia-nodata">Sin mediciones de la Norma Técnica N.º 234 registradas en el período.</p>`}
       ${h2("Indicadores de prevención de lesiones por presión")}
       ${N.n ? bloque("", chartBarsH([{ l: "Valoración de riesgo de LPP", v: N.ind.val }, { l: "2 medidas indicadas (local)", v: N.ind.ind }, { l: "2 medidas ejecutadas (Global NT 234)", v: N.ind.eje }].concat(N.ind.a8 != null ? [{ l: "Auditoría local · 8 medidas", v: N.ind.a8 }] : []), { pct: true, max: 100, meta: N.meta, lw: 220 }) + `<p class="ia-nota">Promedio de las mediciones mensuales por unidad del período. Cada indicador es independiente: no se suman ni promedian entre sí.</p>`, "ia-avoid") : `<p class="ia-nodata">Sin registros.</p>`}
       ${h2("Epidemiología de lesiones por presión")}

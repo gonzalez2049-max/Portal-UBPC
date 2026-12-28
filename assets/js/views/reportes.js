@@ -6,6 +6,7 @@
   const U = window.UBPC;
   const S = () => U.store, ui = () => U.ui, CS = () => U.coordStats;
   const esc = s => ui().esc(s);
+  const r1 = n => Math.round(n * 10) / 10;
   const LOGO = "data:image/png;base64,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";
 
   /* ---------- Bloques comunes de marca ---------- */
@@ -135,8 +136,7 @@
     const u = ui();
     // Resumen ejecutivo
     const evals = S().all("evaluacionesRNAO");
-    const gl = evals.map(CS().globalCumplimiento).filter(v => v != null);
-    const rnao = gl.length ? Math.round(gl.reduce((a, b) => a + b, 0) / gl.length) : null;
+    const rnao = U.calc.rnao.resultado({}).pct; // motor único: última evaluación de cada guía·unidad
     const NT = U.ntUtil || {};
     const inst = NT.institNT ? NT.institNT() : { pct: null };
     const IC = U.indicadoresCalc || {};
@@ -370,18 +370,13 @@
 
   function consolidadoMetricas() {
     const all = c => S().all(c);
-    const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
     // Conteo de registros con fecha en el período; null si el módulo no tiene ningún registro.
     const contar = (col, fecha, filtro) => p => { const l = all(col); if (!l.length) return null; return l.filter(r => (!filtro || filtro(r)) && enPer((fecha || fechaDe)(r), p)).length; };
     const realizada = r => /realiz|complet|ejecut|hecho|finaliz/i.test(r.estado || "");
-    const rnao = p => avg(all("evaluacionesRNAO").filter(e => enPer(e.fecha || e.periodo || e.fechaCreacion, p)).map(CS().globalCumplimiento).filter(v => v != null));
-    const NT = U.ntUtil || {};
-    const nt = p => {
-      if (!NT.globalNT) return null;
-      const meds = all("nt234").filter(m => enPer(m.periodo || m.fecha || m.fechaCreacion, p));
-      const uds = [...new Set(meds.map(m => m.unidad).filter(Boolean))];
-      return avg(uds.map(un => { const r = meds.filter(m => m.unidad === un).sort((a, b) => String(a.periodo || "").localeCompare(String(b.periodo || ""))); return NT.globalNT(r[r.length - 1]); }).filter(v => v != null));
-    };
+    // Motor único (U.calc): meses del período → mismo cálculo que el reporte NT 234 y el Informe Anual
+    const mesesDe = p => { const out = []; for (let i = p.start; i < p.end; i++) out.push(Math.floor(i / 12) + "-" + String(i % 12 + 1).padStart(2, "0")); return out; };
+    const rnao = p => U.calc.rnao.resultado({ meses: mesesDe(p) }).pct;
+    const nt = p => U.calc.nt.resultado({ meses: mesesDe(p) }).acumulado.pct;
     const capacitados = p => { const l = all("actividades"); if (!l.length) return null; return l.filter(a => enPer(a.fecha || a.fechaCreacion, p)).reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0); };
     const reus = contar("reuniones");
     const planCerradoPIN = x => x.estadoCierre === "Cerrado";
@@ -403,8 +398,8 @@
     const conInicio = f => p => (inicio == null || p.end <= inicio) ? null : f(p);
     const M = {
       destacados: [
-        { k: "rnao", l: "Cumplimiento RNAO/BPSO", f: rnao, pct: true, c: "#0f8f83", src: "Evaluaciones RNAO/BPSO del período" },
-        { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Mediciones NT 234 (última por unidad)" },
+        { k: "rnao", l: "Cumplimiento RNAO/BPSO", f: rnao, pct: true, c: "#0f8f83", src: "Última evaluación de cada guía·unidad del período" },
+        { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Indicador Global (2 medidas ejecutadas) · acumulado del período: Σ num / Σ den" },
         { k: "cap", l: "Funcionarios capacitados", f: capacitados, c: "#7a5cd0", src: "Capacitaciones del período" },
         { k: "col", l: "Reuniones realizadas", f: reus, c: "#e0912f", src: "Reuniones del período" }
       ],
@@ -424,7 +419,7 @@
           { l: "Documentos aprobados", f: p => { const l = docs(); if (!l.length) return null; return l.filter(d => /vigente|aprob/i.test(d.estado || "") && enPer(d.fecha || d.fechaCreacion, p)).length; }, src: "Vigentes / aprobados del período" }
         ] },
         { t: "Programa RNAO/BPSO", ic: "🧭", c: "#5b34b0", items: [
-          { l: "Cumplimiento de buenas prácticas", f: rnao, pct: true, src: "Promedio de evaluaciones del período" },
+          { l: "Cumplimiento de buenas prácticas", f: rnao, pct: true, src: "Promedio de la última evaluación de cada guía·unidad del período" },
           { l: "Guías en implementación", f: p => { const g = all("guiasBPSO"); if (g.length) return g.filter(x => x.estado === "Activa").length;
               const e = all("evaluacionesRNAO"); if (!e.length) return null; return new Set(e.filter(x => hastaFin(fechaDe(x), p)).map(x => x.guia).filter(Boolean)).size; }, snap: true, src: "Guías BPSO activas" },
           { l: "Unidades implementadoras", f: p => { const e = all("evaluacionesRNAO").concat(all("planesIntervencion")); if (!e.length) return null; return new Set(e.filter(x => hastaFin(fechaDe(x), p)).map(x => x.unidad).filter(u => u && u !== "—")).size; }, snap: true, src: "Unidades con evaluación o plan RNAO" },
@@ -439,7 +434,7 @@
             sub: p => { const m = transf().filter(e => enPer(e.fecha, p)).reduce((a, e) => a + e.minutos, 0); return m ? m.toLocaleString("es-CL") + " min" : ""; }, src: "Participaciones de Champions (entrega de turno, microcapacitación…)" }
         ] },
         { t: "Gestión transversal", ic: "🌐", c: "#e0912f", items: [
-          { l: "Cumplimiento NT 234", f: nt, pct: true, src: "Mediciones NT 234 del período" },
+          { l: "Cumplimiento NT 234", f: nt, pct: true, src: "Indicador Global · acumulado del período (Σ num / Σ den)" },
           { l: "Auditorías realizadas", f: p => { const a = all("nt234"), b = all("codigosInternos").filter(c => c.familia === "auditorias"); if (!a.length && !b.length) return null;
               return a.filter(m => enPer(m.periodo || m.fecha || m.fechaCreacion, p)).length + b.filter(c => enPer(c.fecha, p)).length; }, src: "Mediciones NT 234 + informes UBPC-AUD" },
           { l: "Reuniones realizadas", f: reus, src: "Reuniones del período" }
@@ -529,14 +524,12 @@
   function repRNAO() {
     const evals = S().all("evaluacionesRNAO");
     const g = e => CS().globalCumplimiento(e);
-    const gl = evals.map(g).filter(v => v != null);
-    const inst = gl.length ? Math.round(gl.reduce((a, b) => a + b, 0) / gl.length) : null;
+    // Motor único: cada guía·unidad cuenta una vez (su última evaluación)
+    const RN = U.calc.rnao.resultado({});
+    const inst = RN.pct;
     const metaI = CS().metaInstitucional ? CS().metaInstitucional() : 80;
-    const est = v => v == null ? { l: "Sin datos", c: "var(--text-muted)" } : (v >= metaI ? { l: "En meta", c: "var(--verde)" } : (v >= metaI - 15 ? { l: "En seguimiento", c: "var(--naranjo)" } : { l: "Intervención", c: "var(--danger)" }));
-    const groupBy = key => {
-      const m = {}; evals.forEach(e => { const k = e[key] || "—"; const v = g(e); if (v == null) return; (m[k] = m[k] || []).push(v); });
-      return Object.keys(m).map(k => ({ k, avg: Math.round(m[k].reduce((a, b) => a + b, 0) / m[k].length), n: m[k].length })).sort((a, b) => a.avg - b.avg);
-    };
+    const est = v => { const e = U.calc.rnao.estado(v, metaI); return { l: e.label, c: e.color }; };
+    const groupBy = key => (key === "guia" ? RN.porGuia : RN.porUnidad).map(x => ({ k: x.k, avg: x.pct, n: x.n }));
     const guiaRows = groupBy("guia").map(x => { const s = est(x.avg); return [(U.data.guiaChip ? U.data.guiaChip(x.k) : esc(x.k)), `<strong style="color:${s.c}">${x.avg}%</strong>`, metaI + "%", `<strong style="color:${s.c}">${s.l}</strong>`, x.n]; });
     const uniRows = groupBy("unidad").map(x => { const s = est(x.avg); return [(U.data.unidadChip ? U.data.unidadChip(x.k) : esc(x.k)), `<strong style="color:${s.c}">${x.avg}%</strong>`, metaI + "%", `<strong style="color:${s.c}">${s.l}</strong>`, x.n]; });
     // "Dónde intervenir": la recomendación que se está trabajando por unidad
@@ -786,76 +779,78 @@
     };
   }
 
+  // Reporte NT 234 · todo desde el motor único (U.calc.nt). Período seleccionable;
+  // cada cifra declara su tipo: última medición, acumulado o promedio mensual.
   function repNT234() {
-    const meds = S().all("nt234");
-    const NT = U.ntUtil || {};
-    const meta = Number(S().getConfig("nt234.meta", 85)) || 90;
-    const inst = NT.institNT ? NT.institNT() : { pct: null, unidades: 0 };
-    const gl = m => NT.globalNT ? NT.globalNT(m) : null;
-    const estNT = v => NT.estadoNT ? NT.estadoNT(v) : { label: v == null ? "Sin datos" : (v >= meta ? "En cumplimiento" : "Seguimiento"), color: "var(--text)", badge: "neutral" };
-    // Resumen por unidad (una fila por unidad, no por cada período)
-    const byUnidad = {};
-    meds.forEach(m => { const u = m.unidad || "—"; (byUnidad[u] = byUnidad[u] || []).push(m); });
-    const rows = Object.keys(byUnidad).sort().map(u => {
-      const arr = byUnidad[u].slice().sort((a, b) => (a.periodo || "").localeCompare(b.periodo || ""));
-      const vals = arr.map(gl).filter(v => v != null);
-      const ultimo = vals.length ? vals[vals.length - 1] : null;
-      const prom = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10 : null;
-      let tend = "→ —", tcol = "var(--text-muted)";
-      if (vals.length >= 2) { const d = Math.round((vals[vals.length - 1] - vals[vals.length - 2]) * 10) / 10; tend = d > 0 ? "▲ +" + d : (d < 0 ? "▼ " + d : "→ 0"); tcol = d > 0 ? "var(--verde)" : (d < 0 ? "var(--danger)" : "var(--text-muted)"); }
-      const jef = (arr.find(m => m.jefatura) || {}).jefatura || "";
-      const ultPer = arr.length ? (arr[arr.length - 1].periodo || "—") : "—";
-      const st = estNT(ultimo);
-      return [esc(u), esc(jef), esc(ultPer), `<strong style="color:${st.color}">${pctFmt(ultimo)}</strong>`, pctFmt(prom),
-        `<span style="color:${tcol};font-weight:700">${tend}</span>`, `<strong style="color:${st.color}">${esc(st.label)}</strong>`, vals.length];
+    const C = U.calc, NTc = C.nt, K = NTc.K;
+    const meta = NTc.meta();
+    const est = v => NTc.estado(v, meta);
+    const mesesDatos = NTc.meses();
+    const opts = C.opcionesPeriodo(mesesDatos);
+    const cfg = S().getConfig("reporte.nt234.sel", {}) || {};
+    const def = mesesDatos.length ? mesesDatos[mesesDatos.length - 1].slice(0, 4) : "todo";
+    const clave = opts.some(o => o.v === cfg.periodo) ? cfg.periodo : def;
+    const P = C.periodo(clave, mesesDatos);
+    const unidad = cfg.unidad || "Todas";
+    const q = { meses: P.meses, unidad: unidad === "Todas" ? null : unidad };
+    const G = NTc.resultado(Object.assign({ k: K.glo }, q));
+    const IND = [K.val, K.loc, K.glo].map(k => ({ k, R: NTc.resultado(Object.assign({ k }, q)) }));
+    const unisAll = [...new Set(S().all("nt234").map(m => m.unidad).filter(Boolean))].sort();
+    const fp = v => v == null ? "—" : String(v).replace(".", ",") + "%";
+    const col = v => `<strong style="color:${est(v).color}">${fp(v)}</strong>`;
+    const ult = G.ultima;
+    const selector = `<div class="rcg-sel no-print" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem">
+      <label>Período <select class="select" data-ntr="periodo">${opts.map(o => `<option value="${esc(o.v)}"${o.v === clave ? " selected" : ""}>${esc(o.l)}</option>`).join("")}</select></label>
+      <label>Unidad <select class="select" data-ntr="unidad"><option value="Todas">Todas</option>${unisAll.map(x => `<option${x === unidad ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label></div>`;
+    const kpis = kpiRow([
+      { v: fp(G.acumulado.pct), l: `Indicador Global NT 234 · acumulado ${P.label}` },
+      { v: fp(ult ? ult.pct : null), l: `Última medición · ${ult ? ult.label : "—"}` },
+      { v: fp(G.promedio), l: `Promedio mensual · ${G.meses.filter(m => G.mensual[m].pct != null).length} mes(es)` },
+      { v: G.porUnidad.filter(x => x.acumulado.pct != null).length, l: "Unidades medidas en el período" }
+    ]);
+    const nota = `<p class="muted" style="margin:.3rem 0;font-size:12.5px"><strong>Indicador Global NT 234</strong> = solo las <strong>2 medidas de prevención EJECUTADAS</strong> (no se promedia con valoración de riesgo ni con medidas indicadas). <strong>Acumulado</strong> = Σ numeradores / Σ denominadores (N° aplicables) del período: ${esc(C.metodoTxt(G.acumulado))}. <strong>Última medición</strong> = mes más reciente del período. <strong>Promedio mensual</strong> = promedio de los resultados institucionales de cada mes. Meta ${meta}% · semáforo: verde ≥ ${meta}%, amarillo ${meta - 10}–${String(meta - 0.1).replace(".", ",")}%, rojo &lt; ${meta - 10}%.</p>`;
+    const avisos = [];
+    if (G.duplicados.length) avisos.push(`${G.duplicados.length} unidad·mes con registros duplicados (se usa el más reciente): ${G.duplicados.map(d => esc(d.unidad + " " + C.ymLabel(d.periodo))).join(", ")}.`);
+    if (G.acumulado.sinDato) avisos.push(`${G.acumulado.sinDato} registro(s) sin el dato de 2 medidas ejecutadas (pendientes): ${G.acumulado.sinDatoUnidades.map(esc).join(", ")}.`);
+    if (G.acumulado.noAplica) avisos.push(`${G.acumulado.noAplica} registro(s) con 0 casos aplicables (no aplica, fuera del cálculo).`);
+    if (G.acumulado.metodo === "simple") avisos.push(`Hay registros sin N° aplicables: el acumulado se calculó como promedio simple de los %.`);
+    const aviso = avisos.length ? `<div style="margin:.4rem 0;padding:.45rem .7rem;border:1px solid #f0dcb4;background:#fbf1de;border-radius:8px;font-size:12px;color:#5b4210">⚠️ ${avisos.join("<br>⚠️ ")}</div>` : "";
+    const indRows = IND.map(({ k, R }) => [esc(NTc.LAB[k]) + (k === K.glo ? " <b>(Indicador Global)</b>" : k === K.loc ? " <span class=\"muted\">(local)</span>" : ""),
+      R.acumulado.den != null ? R.acumulado.num + " / " + R.acumulado.den : "—", col(R.acumulado.pct), col(R.ultima ? R.ultima.pct : null) + (R.ultima ? `<br><small class="muted">${esc(R.ultima.label)}</small>` : ""),
+      meta + "%", `<strong style="color:${est(R.acumulado.pct).color}">${esc(est(R.acumulado.pct).label)}</strong>`, R.acumulado.n]);
+    const mesesCon = G.meses.filter(m => G.mensual[m].n || G.mensual[m].sinDato);
+    const mesRows = mesesCon.map(m => { const a = G.mensual[m]; return [esc(C.ymLabel(m)), a.den != null ? a.num + " / " + a.den : "—", col(a.pct), a.n, `<strong style="color:${est(a.pct).color}">${esc(est(a.pct).label)}</strong>`]; });
+    const rows = G.porUnidad.map(x => {
+      const t = x.ultima && x.anterior ? r1(x.ultima.pct - x.anterior.pct) : null;
+      const tf = v => String(v).replace(".", ","); const tend = t == null ? "→ —" : t > 0 ? "▲ +" + tf(t) + " pts" : t < 0 ? "▼ " + tf(t) + " pts" : "→ 0";
+      return [esc(x.unidad), esc(x.jefatura), x.ultima ? esc(C.ymLabel(x.ultima.ym)) : "—", col(x.ultima ? x.ultima.pct : null),
+        x.acumulado.den != null ? x.acumulado.num + " / " + x.acumulado.den : "—", col(x.acumulado.pct),
+        `<span style="font-weight:700;color:${t == null || t === 0 ? "var(--text-muted)" : t > 0 ? "var(--verde)" : "var(--danger)"}">${tend}</span>`,
+        `<strong style="color:${est(x.acumulado.pct).color}">${esc(est(x.acumulado.pct).label)}</strong>`, x.mesesConDato];
     });
-    // Cumplimiento por INDICADOR de la pauta NT 234 (OO.TT) — institucional.
-    // Para cada indicador se promedia el cumplimiento de todas las mediciones,
-    // ponderado por N° de casos aplicables cuando existe. Se ordena del más
-    // débil al más fuerte para decidir dónde intervenir.
-    const NT_IND = NT.NT_IND || [];
-    const indData = NT_IND.map(ind => {
-      let sumC = 0, sumN = 0, anyN = false; const vals = [];
-      meds.forEach(m => {
-        const pct = m[ind.k], n = m[ind.k + "_n"];
-        const pv = (pct !== "" && pct != null && !isNaN(Number(pct))) ? Number(pct) : null;
-        const nv = (n !== "" && n != null && !isNaN(Number(n))) ? Number(n) : null;
-        if (pv != null) { vals.push(pv); if (nv != null && nv > 0) { sumC += pv / 100 * nv; sumN += nv; anyN = true; } }
-      });
-      let avg = null;
-      if (anyN && sumN > 0) avg = Math.round(sumC / sumN * 1000) / 10;
-      else if (vals.length) avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10;
-      return { l: ind.s || ind.l, full: ind.l, avg, n: vals.length };
-    }).filter(x => x.n > 0).sort((a, b) => (a.avg == null ? 999 : a.avg) - (b.avg == null ? 999 : b.avg));
-    const indRows = indData.map(x => { const st = estNT(x.avg); return [`<span title="${esc(x.full)}">${esc(x.l)}</span>`,
-      `<strong style="color:${st.color}">${pctFmt(x.avg)}</strong>`, meta + "%",
-      `<strong style="color:${st.color}">${esc(st.label)}</strong>`, x.n]; });
-    const bajoMeta = indData.filter(x => x.avg != null && x.avg < meta);
-    const peor = indData.find(x => x.avg != null);
-
-    const planes = S().all("planesNT234");
-    const planPend = planes.filter(p => !/entreg|complet|cerr/i.test((p.estado || "") + " " + (p.subestado || "")));
+    const planes = S().all("planesNT234").filter(p => unidad === "Todas" || p.unidad === unidad);
     const planRows = planes.map(p => [esc(p.unidad || ""), esc((p.estado || "") + (p.subestado ? " · " + p.subestado : "")),
       ui().fechaCL(p.plazo), esc(p.responsable || ""), esc(p.indicadores || "")]);
     const responsable = S().getConfig("nt234.responsable", "");
     const resolucion = S().getConfig("nt234.resolucion", "");
     return {
-      titulo: "Reporte Norma Técnica 234 · Prevención de LPP", periodo: periodoActual(),
-      filtros: resolucion ? "Resolución: " + resolucion : "",
-      body: kpiRow([
-        { v: pctFmt(inst.pct), l: "Indicador Global NT 234 (2 medidas ejecutadas)" }, { v: inst.unidades || 0, l: "Unidades medidas" },
-        { v: (peor ? peor.l : "—"), l: "Indicador más débil" }, { v: bajoMeta.length, l: "Indicadores bajo meta" }
-      ]) + (responsable ? `<p class="muted" style="margin:.3rem 0">Responsable NT 234: <strong>${esc(responsable)}</strong> · Meta institucional ${meta}%</p>` : "")
-        + `<h3>Cumplimiento por indicador oficial · NT 234</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Los 3 indicadores de la NT 234, <strong>cada uno por separado</strong> (no se suman ni promedian): valoración de riesgo, 2 medidas INDICADAS (indicador local) y 2 medidas EJECUTADAS (Indicador Global NT 234). Ordenados del más débil al más fuerte (estándar ${meta}%).</p>`
-        + table(["Indicador oficial", "Cumplimiento", "Estándar", "Estado", "N° mediciones"], indRows)
-        + `<h3>Resumen por unidad</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Cumplimiento global de cada unidad. El detalle mes a mes está en la exportación a Excel.</p>`
-        + table(["Unidad", "Jefatura", "Último período", "Último %", "Promedio", "Tendencia", "Estado", "N° mediciones"], rows)
+      titulo: "Reporte Norma Técnica 234 · Prevención de LPP", periodo: P.label,
+      filtros: [unidad !== "Todas" ? unidad : "", resolucion ? "Resolución: " + resolucion : ""].filter(Boolean).join(" · "),
+      body: selector + kpis + nota + aviso + (responsable ? `<p class="muted" style="margin:.3rem 0">Responsable NT 234: <strong>${esc(responsable)}</strong> · Meta institucional ${meta}%</p>` : "")
+        + `<h3>Cumplimiento por indicador oficial · NT 234 · ${esc(P.label)}</h3>`
+        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Los 3 indicadores de la NT 234, <strong>cada uno por separado</strong>, con su propio numerador y denominador. El acumulado usa el mismo período que la tarjeta superior.</p>`
+        + table(["Indicador oficial", "Casos (num / den)", "Acumulado del período", "Última medición", "Estándar", "Estado (acumulado)", "N° registros"], indRows)
+        + (mesRows.length > 1 ? `<h3>Evolución mensual institucional · Indicador Global</h3>` + table(["Mes", "Casos (num / den)", "Cumplimiento", "Unidades", "Estado"], mesRows) : "")
+        + `<h3>Resumen por unidad · ${esc(P.label)}</h3>`
+        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Indicador Global de cada unidad: su última medición del período y el acumulado del período. Tendencia = última medición vs la anterior.</p>`
+        + table(["Unidad", "Jefatura", "Último mes", "Última medición", "Casos (num / den)", "Acumulado", "Tendencia", "Estado (acumulado)", "Meses con dato"], rows)
         + `<h3>Planes de mejora NT 234</h3>` + table(["Unidad", "Estado", "Plazo", "Responsable", "Indicadores"], planRows),
-      excel: { headers: ["Unidad", "Jefatura", "Período", "Cumplimiento", "Meta", "Enviado"],
-        rows: meds.map(m => ({ Unidad: m.unidad, Jefatura: m.jefatura, "Período": m.periodo,
-          Cumplimiento: pctFmt(NT.globalNT ? NT.globalNT(m) : null), Meta: meta + "%", Enviado: m.enviadoUnidad })) }
+      bind: box => box.querySelectorAll("[data-ntr]").forEach(el => el.onchange = () => {
+        const c = Object.assign({}, S().getConfig("reporte.nt234.sel", {}) || {}, { [el.dataset.ntr]: el.value }); S().setConfig("reporte.nt234.sel", c); renderReport("nt234", { keepScroll: true }); }),
+      excel: { headers: ["Unidad", "Jefatura", "Período", "Valoración de riesgo", "2 medidas indicadas", "2 medidas ejecutadas (Global)", "N° aplicables (Global)", "Meta", "Estado"],
+        rows: NTc.registros(q).list.sort((a, b) => a._ym.localeCompare(b._ym) || a.unidad.localeCompare(b.unidad)).map(m => { const g = NTc.valor(m, K.glo);
+          return { Unidad: m.unidad, Jefatura: m.jefatura || "", "Período": m._ym, "Valoración de riesgo": pctFmt(NTc.valor(m, K.val).pct), "2 medidas indicadas": pctFmt(NTc.valor(m, K.loc).pct),
+            "2 medidas ejecutadas (Global)": g.estado === "na" ? "No aplica" : pctFmt(g.pct), "N° aplicables (Global)": g.den == null ? "" : g.den, Meta: meta + "%", Estado: est(g.pct).label }; }) }
     };
   }
 
@@ -1744,4 +1739,6 @@
 
   U.coord.views.reportes = reportes;
   U.coord.binders.reportes = reportesBind;
+  // Acceso de solo lectura para validación de cálculos (no modifica datos)
+  U.reportesApi = { build: k => { const d = REPORTS.find(r => r.key === k); return d ? d.build() : null; }, metricas: () => consolidadoMetricas(), periodo: perDe };
 })();

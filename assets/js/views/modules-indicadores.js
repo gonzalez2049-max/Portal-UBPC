@@ -1104,17 +1104,19 @@
       const porPer = {};
       eg.forEach(e => { const v = CSx.globalCumplimiento ? CSx.globalCumplimiento(e) : null; if (v == null) return; const k = e.periodo || String(e.fecha || "").slice(0, 7); (porPer[k] = porPer[k] || []).push(v); });
       const pers = Object.keys(porPer).sort(); if (!pers.length) return;
-      const serieC = pers.map(k => ({ periodo: k, valor: d2(porPer[k].reduce((a, b) => a + b, 0) / porPer[k].length) }));
+      // Motor único: última evaluación de cada guía·unidad del período
+      const serieC = pers.map(k => ({ periodo: k, valor: U.calc.rnao.agregarLista(eg.filter(e => (e.periodo || String(e.fecha || "").slice(0, 7)) === k)) })).filter(x => x.valor != null);
       out.push({ key: "rnao:" + g, nombre: "Cumplimiento global RNAO · " + g, programa: "RNAO / BPSO", tipo: "Proceso", fuente: "Evaluaciones RNAO/BPSO", ruta: "#/coord/m3?tab=evaluaciones",
-        sentido: "Mayor es mejor", meta: metaR, serie: serieC, fecha: maxFecha(eg), nota: eg.length + " evaluación(es) · promedio de unidades del período" });
+        sentido: "Mayor es mejor", meta: metaR, serie: serieC, fecha: maxFecha(eg), nota: eg.length + " evaluación(es) · última de cada unidad en el período" });
     });
     // NT 234: Indicador Global institucional (2 medidas ejecutadas) por período
     const meds = S().all("nt234");
     if (meds.length && NT.globalNT) {
       const pers = NT.periodosNT ? NT.periodosNT(meds) : optsDe(meds.map(m => m.periodo));
-      const serieC = pers.map(per => { const l = meds.filter(m => m.periodo === per).map(NT.globalNT).filter(v => v != null); return l.length ? { periodo: per, valor: d2(l.reduce((a, b) => a + b, 0) / l.length) } : null; }).filter(Boolean);
+      // Motor único: Σ numeradores / Σ denominadores de las unidades del mes
+      const serieC = pers.map(per => { const v = U.calc.nt.agregar(U.calc.nt.dedup(meds.filter(m => m.periodo === per)), U.calc.nt.K.glo).pct; return v == null ? null : { periodo: per, valor: v }; }).filter(Boolean);
       if (serieC.length) out.push({ key: "nt234:global", nombre: "Indicador Global NT 234 (2 medidas ejecutadas)", programa: "NT 234 · Prevención de LPP", tipo: "Proceso", fuente: "Seguimiento NT 234", ruta: "#/coord/m1?tab=nt234&sub=seguimiento",
-        sentido: "Mayor es mejor", meta: NT.meta234 ? NT.meta234() : null, serie: serieC, fecha: maxFecha(meds), nota: "Promedio de unidades del período" });
+        sentido: "Mayor es mejor", meta: NT.meta234 ? NT.meta234() : null, serie: serieC, fecha: maxFecha(meds), nota: "Institucional del mes: Σ numeradores / Σ denominadores de las unidades" });
     }
     // Epidemiología LPP (institucional, por mes)
     // Solo resultados validados (consolidados) del registro de vigilancia LPP
@@ -1477,7 +1479,7 @@
     seccionConectada(box, { ico: "🛡️", titulo: "Indicadores NT 234", sub: "Prevención de LPP · Norma Técnica 234",
       intro: "Indicador Global NT 234 (2 medidas de prevención ejecutadas) desde el seguimiento por unidad. La auditoría de 8 medidas y los planes de mejora se gestionan en su módulo.",
       fuente: "Norma Técnica 234", ruta: "#/coord/m1?tab=nt234&sub=seguimiento", filtro: c => /NT 234/.test(c.programa), filtroOficial: i => /nt\s*234/i.test(i.programa || ""),
-      porUnidad: () => { const NT = U.ntUtil || {}; const g = {}; S().all("nt234").forEach(m => { const v = NT.globalNT ? NT.globalNT(m) : null; if (v == null) return; (g[m.unidad || "—"] = g[m.unidad || "—"] || []).push({ p: m.periodo, v }); });
+      porUnidad: () => { const NT = U.ntUtil || {}; const g = {}; U.calc.nt.dedup(S().all("nt234")).forEach(m => { const v = NT.globalNT ? NT.globalNT(m) : null; if (v == null) return; (g[m.unidad || "—"] = g[m.unidad || "—"] || []).push({ p: m.periodo, v }); });
         return { titulo: "Indicador Global NT 234 por unidad", meta: NT.meta234 ? NT.meta234() : null, rows: Object.keys(g).map(k => Object.assign({ l: k }, ultimos2(g[k]))) }; } });
   }
   function renderEpiTab(box) {
@@ -2132,9 +2134,9 @@
           lineaBase: vals[0], seguimientos: eg.map(e => ({ periodo: e.periodo || "", valor: CS().globalCumplimiento(e) })) } });
     });
     if (S().all("nt234").length) recs.push({ nombre: "Cumplimiento NT 234 (institucional)", tipo: "Resultado", fuente: "NT 234",
-      prefill: { nombre: "Cumplimiento NT 234 (institucional)", tipo: "Resultado", objetivo: "Cumplimiento promedio de la Norma Técnica 234.",
+      prefill: { nombre: "Cumplimiento NT 234 (institucional)", tipo: "Resultado", objetivo: "Indicador Global NT 234 (2 medidas ejecutadas), acumulado Σ numeradores / Σ denominadores.",
         fuenteDatos: "Módulo NT 234", periodicidad: "Semestral", sentido: "Mayor es mejor", meta: Number(S().getConfig("nt234.meta", 85)),
-        lineaBase: (() => { const v = S().all("nt234").map(m => U.ntUtil && U.ntUtil.globalNT ? U.ntUtil.globalNT(m) : null).filter(x => x != null); return v.length ? d2(v.reduce((a, b) => a + b, 0) / v.length) : ""; })() } });
+        lineaBase: (() => { const v = U.calc.nt.resultado({}).acumulado.pct; return v == null ? "" : v; })() } });
     const acts = S().all("actividades");
     if (acts.length) { const po = acts.reduce((n, a) => n + (parseInt(a.poblacionObjetivo) || 0), 0), pc = acts.reduce((n, a) => n + (parseInt(a.personasCapacitadas) || 0), 0);
       recs.push({ nombre: "Cobertura de capacitación", tipo: "Proceso", fuente: "Capacitaciones",
