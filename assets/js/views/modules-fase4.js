@@ -854,8 +854,6 @@
     if (!regs.length) { u.toast("Primero confirma los lugares", "warn"); return; }
     const logo = new URL("assets/img/huap-logo.png", location.href).href;
     const C = ["#c9a227", "#8a9aa8", "#b8733a"];
-    const yo = (U.auth.current && U.auth.current()) || {};
-    const firmaNom = yo.nombre || "Coordinador/a UBPC", firmaCargo = "Coordinador/a · Unidad de Buenas Prácticas Clínicas";
     const pag = r => { const c = C[(r.lugar || 1) - 1];
       return `<section class="cert"><div class="cert__in" style="--cc:${c}">
         <img class="cert__logo" src="${logo}" alt="HUAP">
@@ -867,7 +865,7 @@
         <hr class="cert__hr">
         <p class="cert__t">${u.esc(r.motivo || textoReco())}</p>
         ${r.observacion ? `<p class="cert__o">${u.esc(r.observacion)}</p>` : ""}
-        <div class="cert__f"><div><span></span>${u.esc(firmaNom)}<br><small>${u.esc(firmaCargo)}</small></div></div>
+        <div class="cert__f"><div><span></span>Enfermero Coordinador<br>Unidad de Buenas Prácticas Clínicas</div></div>
       </div></section>`; };
     const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Certificados NT 234 · ${u.esc(periodoLabel(p))}</title><style>

@@ -556,23 +556,46 @@
           <button class="btn btn--primary btn--sm" data-open="${d.id}">Abrir</button>
           ${(d.estado && d.estado !== "borrador") ? "" : `<button class="btn btn--ghost btn--sm" data-del="${d.id}">🗑️</button>`}</div></div>`;
     };
-    const grupo = (ic, titulo, hint, arr, cls) => !arr.length ? "" :
-      `<div class="doc-group ${cls}">
-        <div class="doc-group__hd"><span class="doc-group__ic">${ic}</span><h4 class="doc-group__t">${titulo} <span class="doc-group__n">${arr.length}</span></h4><span class="doc-group__hint">${hint}</span></div>
-        <div class="grid grid--3">${arr.map(cardHTML).join("")}</div>
-      </div>`;
+    // Familias de versiones: un documento y sus versiones (origenId) — o el mismo título y plantilla — se muestran
+    // juntos, con la ÚLTIMA versión al frente y las anteriores desplegables.
+    const normT = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    const verN = d => parseFloat(String(d.version || "1").replace(",", ".")) || 1;
+    const tms = d => new Date(d.fechaModificacion || d.fechaCreacion || 0).getTime();
+    const familias = arr => {
+      const byRoot = new Map(); arr.forEach(d => { const k = d.origenId || d.id; (byRoot.get(k) || byRoot.set(k, []).get(k)).push(d); });
+      const fams = [...byRoot.values()], byTit = new Map(), out = [];
+      fams.forEach(f => { const k = (f[0].plantilla || "") + "|" + normT(f[0].titulo); if (byTit.has(k)) byTit.get(k).push(...f); else { byTit.set(k, f); out.push(f); } });
+      return out.map(f => f.sort((a, b) => verN(b) - verN(a) || tms(b) - tms(a)));
+    };
+    const orden = (params && params.orden) || "fecha";
+    const ordenar = fams => fams.sort(orden === "nombre" ? (a, b) => normT(a[0].titulo).localeCompare(normT(b[0].titulo))
+      : orden === "tipo" ? (a, b) => plMeta(a[0].plantilla).label.localeCompare(plMeta(b[0].plantilla).label) || Math.max(...b.map(tms)) - Math.max(...a.map(tms))
+      : (a, b) => Math.max(...b.map(tms)) - Math.max(...a.map(tms)));
+    const famCard = f => {
+      const d = f[0], prev = f.slice(1);
+      let h = cardHTML(d);
+      const badge = `<span class="doc-ult">★ Última versión · v${d.version || 1}</span>`;
+      h = h.replace('<h4 class="doc-card__title">', badge + '<h4 class="doc-card__title">');
+      if (prev.length) h = h.replace(/<\/div><\/div>$/, `</div><details class="doc-vers"><summary>🕘 ${prev.length} versión(es) anterior(es)</summary>${prev.map(x => `<div class="doc-vers__r"><span><b>v${x.version || 1}</b> · ${x.codigo ? `<span class="mono">${u.esc(x.codigo)}</span> · ` : ""}${u.fechaCL(x.fechaModificacion)} · ${u.esc(estadoDe(x).label)}</span><button class="btn btn--ghost btn--sm" data-open="${x.id}">Abrir</button></div>`).join("")}</details></div>`);
+      return h;
+    };
+    const grupo = (ic, titulo, hint, arr, cls) => { if (!arr.length) return ""; const fams = ordenar(familias(arr));
+      return `<div class="doc-group ${cls}">
+        <div class="doc-group__hd"><span class="doc-group__ic">${ic}</span><h4 class="doc-group__t">${titulo} <span class="doc-group__n">${fams.length}</span></h4><span class="doc-group__hint">${hint}</span></div>
+        <div class="grid grid--3">${fams.map(famCard).join("")}</div>
+      </div>`; };
 
     let list;
     if (!docs.length) {
       list = u.empty("Aún no hay documentos.", "Abre “＋ Nuevo documento” y elige una plantilla para crear el primero.", "🗂️");
     } else if (filtro === "todos") {
-      // Separar los BORRADORES (en edición) del resto (validados/finalizados).
-      const borr = docs.filter(d => (d.estado || "borrador") === "borrador");
-      const resto = docs.filter(d => (d.estado || "borrador") !== "borrador");
+      // Separar los BORRADORES (en edición) del resto, según el estado de la ÚLTIMA versión de cada documento.
+      const fl = familias(docs), esB = f => (f[0].estado || "borrador") === "borrador";
+      const borr = fl.filter(esB).flat(), resto = fl.filter(f => !esB(f)).flat();
       list = grupo("✏️", "Borradores · en edición", "Aún no validados — se pueden editar y eliminar.", borr, "doc-group--borr")
         + grupo("🔒", "Validados y finalizados", "Aprobados, finalizados o anulados — con código oficial.", resto, "doc-group--fin");
     } else {
-      list = visibles.length ? `<div class="grid grid--3">${visibles.map(cardHTML).join("")}</div>`
+      list = visibles.length ? `<div class="grid grid--3">${visibles.slice().sort(orden === "nombre" ? (a, b) => normT(a.titulo).localeCompare(normT(b.titulo)) : orden === "tipo" ? (a, b) => plMeta(a.plantilla).label.localeCompare(plMeta(b.plantilla).label) : (a, b) => tms(b) - tms(a)).map(cardHTML).join("")}</div>`
         : u.empty("Sin documentos en este estado.", "Prueba con otro filtro.", "🔎");
     }
 
@@ -582,11 +605,12 @@
         <div class="doc-gallery">${gallery}</div>
       </details>
       <div class="section__head" style="margin-top:1.1rem"><h3 class="section__title">Documentos guardados</h3></div>
-      <div class="doc-filtros">${chips}</div>
+      <div class="doc-filtros">${chips}<span class="doc-orden">Ordenar: ${[["fecha", "📅 Más recientes"], ["tipo", "🗂️ Por tipo"], ["nombre", "🔤 Nombre A-Z"]].map(([k, l]) => `<button type="button" class="doc-chip${orden === k ? " is-on" : ""}" data-orden="${k}">${l}</button>`).join("")}</span></div>
       ${list}`;
 
     container.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { if (b.dataset.tpl === "informeAnual" && U.coord.views.informeAnual) { location.hash = "#/coord/informeAnual"; return; } openEditor(container, null, b.dataset.tpl); });
-    container.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => renderList(container, Object.assign({}, params, { estado: b.dataset.filtro })));
+    container.querySelectorAll("[data-orden]").forEach(b => b.onclick = () => renderList(container, Object.assign({}, params, { orden: b.dataset.orden })));
+    container.querySelectorAll("[data-filtro]").forEach(b => b.onclick = () => renderList(container, Object.assign({}, params, { estado: b.dataset.filtro, orden })));
     container.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openEditor(container, S().get("docsTrabajo", b.dataset.open)));
     container.querySelectorAll("[data-del]").forEach(b => b.onclick = () =>
       u.confirmDelete("¿Eliminar este documento?", () => { S().remove("docsTrabajo", b.dataset.del); renderList(container); }));
