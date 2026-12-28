@@ -399,7 +399,7 @@
     const M = {
       destacados: [
         { k: "rnao", l: "Cumplimiento RNAO/BPSO", f: rnao, pct: true, c: "#0f8f83", src: "Última evaluación de cada guía·unidad del período" },
-        { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Indicador Global (2 medidas ejecutadas) · acumulado del período: Σ num / Σ den" },
+        { k: "nt", l: "Cumplimiento NT 234", f: nt, pct: true, c: "#176ac0", src: "Indicador Global (dos medidas ejecutadas), acumulado del período" },
         { k: "cap", l: "Funcionarios capacitados", f: capacitados, c: "#7a5cd0", src: "Capacitaciones del período" },
         { k: "col", l: "Reuniones realizadas", f: reus, c: "#e0912f", src: "Reuniones del período" }
       ],
@@ -434,7 +434,7 @@
             sub: p => { const m = transf().filter(e => enPer(e.fecha, p)).reduce((a, e) => a + e.minutos, 0); return m ? m.toLocaleString("es-CL") + " min" : ""; }, src: "Participaciones de Champions (entrega de turno, microcapacitación…)" }
         ] },
         { t: "Gestión transversal", ic: "🌐", c: "#e0912f", items: [
-          { l: "Cumplimiento NT 234", f: nt, pct: true, src: "Indicador Global · acumulado del período (Σ num / Σ den)" },
+          { l: "Cumplimiento NT 234", f: nt, pct: true, src: "Indicador Global, acumulado del período" },
           { l: "Auditorías realizadas", f: p => { const a = all("nt234"), b = all("codigosInternos").filter(c => c.familia === "auditorias"); if (!a.length && !b.length) return null;
               return a.filter(m => enPer(m.periodo || m.fecha || m.fechaCreacion, p)).length + b.filter(c => enPer(c.fecha, p)).length; }, src: "Mediciones NT 234 + informes UBPC-AUD" },
           { l: "Reuniones realizadas", f: reus, src: "Reuniones del período" }
@@ -803,28 +803,43 @@
       <label>Período <select class="select" data-ntr="periodo">${opts.map(o => `<option value="${esc(o.v)}"${o.v === clave ? " selected" : ""}>${esc(o.l)}</option>`).join("")}</select></label>
       <label>Unidad <select class="select" data-ntr="unidad"><option value="Todas">Todas</option>${unisAll.map(x => `<option${x === unidad ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label></div>`;
     const kpis = kpiRow([
-      { v: fp(G.acumulado.pct), l: `Indicador Global NT 234 · acumulado ${P.label}` },
-      { v: fp(ult ? ult.pct : null), l: `Última medición · ${ult ? ult.label : "—"}` },
-      { v: fp(G.promedio), l: `Promedio mensual · ${G.meses.filter(m => G.mensual[m].pct != null).length} mes(es)` },
+      { v: fp(G.acumulado.pct), l: `Indicador Global NT 234 · Acumulado ${P.label}` },
+      { v: fp(ult ? ult.pct : null), l: `Última medición · ${ult ? ult.label.replace(/^./, c => c.toUpperCase()) : "—"}` },
+      { v: fp(G.promedio), l: `Promedio mensual · ${G.meses.filter(m => G.mensual[m].pct != null).length} ${G.meses.filter(m => G.mensual[m].pct != null).length === 1 ? "mes" : "meses"}` },
       { v: G.porUnidad.filter(x => x.acumulado.pct != null).length, l: "Unidades medidas en el período" }
     ]);
-    const nota = `<p class="muted" style="margin:.3rem 0;font-size:12.5px"><strong>Indicador Global NT 234</strong> = solo las <strong>2 medidas de prevención EJECUTADAS</strong> (no se promedia con valoración de riesgo ni con medidas indicadas). <strong>Acumulado</strong> = Σ numeradores / Σ denominadores (N° aplicables) del período: ${esc(C.metodoTxt(G.acumulado))}. <strong>Última medición</strong> = mes más reciente del período. <strong>Promedio mensual</strong> = promedio de los resultados institucionales de cada mes. Meta ${meta}% · semáforo: verde ≥ ${meta}%, amarillo ${meta - 10}–${String(meta - 0.1).replace(".", ",")}%, rojo &lt; ${meta - 10}%.</p>`;
+    // Redacción formal (informe para jefaturas): párrafos justificados, sin símbolos técnicos.
+    const nf = n => Number(n).toLocaleString("es-CL");
+    const fpp = v => v == null ? "sin registro" : String(v).replace(".", ",") + " %";
+    const parr = t => `<p style="text-align:justify;margin:.35rem 0 .7rem;font-size:10.5pt;line-height:1.55;color:#26364d">${t}</p>`;
+    const nEst = k => G.porUnidad.filter(x => x.acumulado.pct != null && est(x.acumulado.pct).k === k).length;
+    const nU = G.porUnidad.filter(x => x.acumulado.pct != null).length;
+    const acc = G.acumulado;
+    const sintesis = acc.pct == null ? parr(`No se registran mediciones del Indicador Global de la Norma Técnica N.º 234 para el período ${esc(P.label)}${unidad !== "Todas" ? " en " + esc(unidad) : ""}.`)
+      : parr(`Durante el período ${esc(P.label)}${unidad !== "Todas" ? ", en " + esc(unidad) : ""}, el Indicador Global de la Norma Técnica N.º 234, correspondiente a la ejecución de las dos medidas de prevención de lesiones por presión, alcanzó un cumplimiento acumulado de <strong>${fpp(acc.pct)}</strong>${acc.metodo === "ponderado" ? ` (${nf(acc.num)} de ${nf(acc.den)} casos aplicables)` : ""}, ${acc.pct >= meta ? "cumpliendo" : "bajo"} la meta institucional de ${meta} %.`
+        + (ult ? ` La última medición del período, correspondiente a ${esc(ult.label)}, registró ${fpp(ult.pct)}.` : "")
+        + (nU > 1 ? ` De las ${nU} unidades evaluadas, ${nEst("verde")} se encuentran en cumplimiento, ${nEst("amarillo")} en seguimiento y ${nEst("rojo")} requieren intervención.` : ""));
+    // Control de calidad de datos: solo en pantalla (no se imprime ni se exporta)
     const avisos = [];
-    if (G.duplicados.length) avisos.push(`${G.duplicados.length} unidad·mes con registros duplicados (se usa el más reciente): ${G.duplicados.map(d => esc(d.unidad + " " + C.ymLabel(d.periodo))).join(", ")}.`);
-    if (G.acumulado.sinDato) avisos.push(`${G.acumulado.sinDato} registro(s) sin el dato de 2 medidas ejecutadas (pendientes): ${G.acumulado.sinDatoUnidades.map(esc).join(", ")}.`);
-    if (G.acumulado.noAplica) avisos.push(`${G.acumulado.noAplica} registro(s) con 0 casos aplicables (no aplica, fuera del cálculo).`);
-    if (G.acumulado.metodo === "simple") avisos.push(`Hay registros sin N° aplicables: el acumulado se calculó como promedio simple de los %.`);
-    const aviso = avisos.length ? `<div style="margin:.4rem 0;padding:.45rem .7rem;border:1px solid #f0dcb4;background:#fbf1de;border-radius:8px;font-size:12px;color:#5b4210">⚠️ ${avisos.join("<br>⚠️ ")}</div>` : "";
-    const indRows = IND.map(({ k, R }) => [esc(NTc.LAB[k]) + (k === K.glo ? " <b>(Indicador Global)</b>" : k === K.loc ? " <span class=\"muted\">(local)</span>" : ""),
-      R.acumulado.den != null ? R.acumulado.num + " / " + R.acumulado.den : "—", col(R.acumulado.pct), col(R.ultima ? R.ultima.pct : null) + (R.ultima ? `<br><small class="muted">${esc(R.ultima.label)}</small>` : ""),
+    if (G.duplicados.length) avisos.push(`Registros duplicados (misma unidad y mes): ${G.duplicados.map(d => esc(d.unidad + ", " + C.ymLabel(d.periodo))).join("; ")}. Se considera el registro guardado más recientemente.`);
+    if (acc.sinDato) avisos.push(`Registros sin el dato de las 2 medidas ejecutadas: ${acc.sinDatoUnidades.map(esc).join("; ")}.`);
+    if (acc.noAplica) avisos.push(`${acc.noAplica} registro(s) sin casos aplicables, excluidos del cálculo.`);
+    if (acc.metodo === "simple") avisos.push(`Existen registros sin N° de casos aplicables; el acumulado se calcula como promedio de los porcentajes.`);
+    const aviso = avisos.length ? `<div class="no-print" style="margin:.4rem 0 .8rem;padding:.5rem .8rem;border-left:3px solid #e0912f;background:#fbf6ec;border-radius:6px;font-size:12px;color:#5b4210"><strong>Control de calidad de datos</strong> <span style="color:#8a94a6">(visible solo en pantalla; no se imprime)</span><ul style="margin:.25rem 0 0 1rem;padding:0">${avisos.map(x => `<li>${x}</li>`).join("")}</ul></div>` : "";
+    const plur = (n, a, b) => n + " " + (n === 1 ? a : b);
+    const excl = [acc.noAplica ? plur(acc.noAplica, "registro sin casos aplicables", "registros sin casos aplicables") : "", acc.sinDato ? plur(acc.sinDato, "registro sin información de medidas ejecutadas", "registros sin información de medidas ejecutadas") : "", G.duplicados.length ? plur(G.duplicados.length, "registro duplicado, conservando el más reciente", "registros duplicados, conservando el más reciente") : ""].filter(Boolean);
+    const metodologia = parr(`El Indicador Global de la Norma Técnica N.º 234 corresponde exclusivamente al porcentaje de casos con las dos medidas de prevención ejecutadas; se informa en forma independiente de la valoración de riesgo y de las medidas indicadas, sin promediarse con ellos. El resultado acumulado del período se obtiene dividiendo el total de casos que cumplen por el total de casos aplicables registrados en todas las unidades y meses del período${acc.metodo === "simple" ? "; cuando un registro no informa el número de casos aplicables, se utiliza el promedio de los porcentajes" : ""}. La última medición corresponde al mes más reciente con registro y el promedio mensual, al promedio de los resultados institucionales de cada mes.`)
+      + parr(`Meta institucional: ${meta} %. Clasificación: <strong>en cumplimiento</strong>, igual o superior a ${meta} %; <strong>en seguimiento</strong>, entre ${meta - 10} % y ${String(meta - 0.1).replace(".", ",")} %; <strong>intervención</strong>, inferior a ${meta - 10} %.${excl.length ? " Se excluyeron del cálculo: " + excl.join("; ") + "." : ""}`);
+    const indRows = IND.map(({ k, R }) => [esc({ valoracionRiesgo: "Valoración de riesgo de LPP", indicacionMedidas: "Dos medidas de prevención indicadas (indicador local)", ejecucionMedidas: "Dos medidas de prevención ejecutadas (Indicador Global)" }[k]),
+      R.acumulado.den != null ? nf(R.acumulado.num) + " / " + nf(R.acumulado.den) : "—", col(R.acumulado.pct), col(R.ultima ? R.ultima.pct : null) + (R.ultima ? `<br><small class="muted">${esc(R.ultima.label).replace(/^./, c => c.toUpperCase())}</small>` : ""),
       meta + "%", `<strong style="color:${est(R.acumulado.pct).color}">${esc(est(R.acumulado.pct).label)}</strong>`, R.acumulado.n]);
     const mesesCon = G.meses.filter(m => G.mensual[m].n || G.mensual[m].sinDato);
-    const mesRows = mesesCon.map(m => { const a = G.mensual[m]; return [esc(C.ymLabel(m)), a.den != null ? a.num + " / " + a.den : "—", col(a.pct), a.n, `<strong style="color:${est(a.pct).color}">${esc(est(a.pct).label)}</strong>`]; });
+    const mesRows = mesesCon.map(m => { const a = G.mensual[m]; return [esc(C.ymLabel(m)).replace(/^./, c => c.toUpperCase()), a.den != null ? nf(a.num) + " / " + nf(a.den) : "—", col(a.pct), a.n, `<strong style="color:${est(a.pct).color}">${esc(est(a.pct).label)}</strong>`]; });
     const rows = G.porUnidad.map(x => {
       const t = x.ultima && x.anterior ? r1(x.ultima.pct - x.anterior.pct) : null;
-      const tf = v => String(v).replace(".", ","); const tend = t == null ? "→ —" : t > 0 ? "▲ +" + tf(t) + " pts" : t < 0 ? "▼ " + tf(t) + " pts" : "→ 0";
-      return [esc(x.unidad), esc(x.jefatura), x.ultima ? esc(C.ymLabel(x.ultima.ym)) : "—", col(x.ultima ? x.ultima.pct : null),
-        x.acumulado.den != null ? x.acumulado.num + " / " + x.acumulado.den : "—", col(x.acumulado.pct),
+      const tf = v => String(v).replace(".", ","); const tend = t == null ? "—" : t > 0 ? "▲ +" + tf(t) + " pts" : t < 0 ? "▼ " + tf(t) + " pts" : "Sin variación";
+      return [esc(x.unidad), esc(x.jefatura), x.ultima ? esc(C.ymLabel(x.ultima.ym)).replace(/^./, c => c.toUpperCase()) : "—", col(x.ultima ? x.ultima.pct : null),
+        x.acumulado.den != null ? nf(x.acumulado.num) + " / " + nf(x.acumulado.den) : "—", col(x.acumulado.pct),
         `<span style="font-weight:700;color:${t == null || t === 0 ? "var(--text-muted)" : t > 0 ? "var(--verde)" : "var(--danger)"}">${tend}</span>`,
         `<strong style="color:${est(x.acumulado.pct).color}">${esc(est(x.acumulado.pct).label)}</strong>`, x.mesesConDato];
     });
@@ -836,15 +851,19 @@
     return {
       titulo: "Reporte Norma Técnica 234 · Prevención de LPP", periodo: P.label,
       filtros: [unidad !== "Todas" ? unidad : "", resolucion ? "Resolución: " + resolucion : ""].filter(Boolean).join(" · "),
-      body: selector + kpis + nota + aviso + (responsable ? `<p class="muted" style="margin:.3rem 0">Responsable NT 234: <strong>${esc(responsable)}</strong> · Meta institucional ${meta}%</p>` : "")
-        + `<h3>Cumplimiento por indicador oficial · NT 234 · ${esc(P.label)}</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Los 3 indicadores de la NT 234, <strong>cada uno por separado</strong>, con su propio numerador y denominador. El acumulado usa el mismo período que la tarjeta superior.</p>`
-        + table(["Indicador oficial", "Casos (num / den)", "Acumulado del período", "Última medición", "Estándar", "Estado (acumulado)", "N° registros"], indRows)
-        + (mesRows.length > 1 ? `<h3>Evolución mensual institucional · Indicador Global</h3>` + table(["Mes", "Casos (num / den)", "Cumplimiento", "Unidades", "Estado"], mesRows) : "")
-        + `<h3>Resumen por unidad · ${esc(P.label)}</h3>`
-        + `<p class="muted" style="margin:.1rem 0 .4rem;font-size:12.5px">Indicador Global de cada unidad: su última medición del período y el acumulado del período. Tendencia = última medición vs la anterior.</p>`
-        + table(["Unidad", "Jefatura", "Último mes", "Última medición", "Casos (num / den)", "Acumulado", "Tendencia", "Estado (acumulado)", "Meses con dato"], rows)
-        + `<h3>Planes de mejora NT 234</h3>` + table(["Unidad", "Estado", "Plazo", "Responsable", "Indicadores"], planRows),
+      body: selector + aviso
+        + `<h3>1. Resumen de resultados</h3>` + kpis + sintesis
+        + (responsable ? parr(`Responsable NT 234: <strong>${esc(responsable)}</strong>.`) : "")
+        + `<h3>2. Cumplimiento por indicador</h3>`
+        + parr(`Los tres indicadores de la Norma Técnica N.º 234 se presentan en forma independiente, cada uno con sus propios casos que cumplen y casos aplicables, para el período ${esc(P.label)}.`)
+        + table(["Indicador", "Casos que cumplen / aplicables", "Acumulado del período", "Última medición", "Meta", "Estado", "Registros"], indRows)
+        + (mesRows.length > 1 ? `<h3>3. Evolución mensual del Indicador Global</h3>` + parr(`Resultado institucional de cada mes del período, considerando todas las unidades con registro.`)
+          + table(["Mes", "Casos que cumplen / aplicables", "Cumplimiento", "Unidades", "Estado"], mesRows) : "")
+        + `<h3>${mesRows.length > 1 ? 4 : 3}. Resultados por unidad</h3>`
+        + parr(`Indicador Global de cada unidad: resultado de la última medición del período, resultado acumulado y variación respecto de la medición anterior.`)
+        + table(["Unidad", "Jefatura", "Último mes", "Última medición", "Casos que cumplen / aplicables", "Acumulado", "Variación", "Estado", "Meses con registro"], rows)
+        + `<h3>${mesRows.length > 1 ? 5 : 4}. Planes de mejora</h3>` + table(["Unidad", "Estado", "Plazo", "Responsable", "Indicadores"], planRows)
+        + `<h3>${mesRows.length > 1 ? 6 : 5}. Nota metodológica</h3>` + metodologia,
       bind: box => box.querySelectorAll("[data-ntr]").forEach(el => el.onchange = () => {
         const c = Object.assign({}, S().getConfig("reporte.nt234.sel", {}) || {}, { [el.dataset.ntr]: el.value }); S().setConfig("reporte.nt234.sel", c); renderReport("nt234", { keepScroll: true }); }),
       excel: { headers: ["Unidad", "Jefatura", "Período", "Valoración de riesgo", "2 medidas indicadas", "2 medidas ejecutadas (Global)", "N° aplicables (Global)", "Meta", "Estado"],
@@ -1428,23 +1447,24 @@
     const secciones = P.s.map(([k, tit]) => {
       let r; try { r = build(k); } catch (e) { r = null; }
       if (!r) return "";
-      const num = n + "." + (++idx); toc.push([num, tit, r.periodo || ""]); if (r.periodo) periodos.push(r.periodo);
+      const num = n + "." + (++idx); toc.push([num, tit, String(r.periodo || "").split("·").map(x => x.trim()).filter(x => x && x !== "—" && !/^institucional$/i.test(x)).join(" · ")]); if (r.periodo) periodos.push(r.periodo);
       const d = document.createElement("div"); d.innerHTML = r.body || "";
       d.querySelectorAll(".no-print, .rcg-sel, .rich-bar, [data-concl], script").forEach(x => x.remove());
       [...d.querySelectorAll("h3")].forEach(h => { if (/conclusi|observaci/i.test(h.textContent) && !(h.nextElementSibling && !/^H[23]$/.test(h.nextElementSibling.tagName))) h.remove(); });
       let j = 0; d.querySelectorAll("h3").forEach(h => { const t = h.textContent.replace(/^\s*\d+(\.\d+)*\.?\s*/, "").trim(); const nh = document.createElement("h4"); nh.className = "sdg-h4"; nh.textContent = `${num}.${++j} ${t}`; h.replaceWith(nh); });
-      return `<h3 class="rcg-h sdg-h3" style="page-break-before:${idx > 1 ? "always" : "auto"}">${num} ${esc(tit)}${r.periodo ? ` <span style="font-weight:500;font-size:10pt;color:#5b6b7c">· ${esc(r.periodo)}</span>` : ""}</h3>${d.innerHTML || '<p class="muted">Sin datos para el período.</p>'}`;
+      return `<h3 class="rcg-h sdg-h3" style="page-break-before:${idx > 1 ? "always" : "auto"}">${num} ${esc(tit)}${toc[toc.length - 1][2] ? ` <span style="font-weight:500;font-size:10pt;color:#5b6b7c">· ${esc(toc[toc.length - 1][2])}</span>` : ""}</h3>${d.innerHTML || '<p class="muted">Sin datos para el período.</p>'}`;
     }).join("");
-    const indice = `<h3 class="rcg-h">Contenido del informe</h3>` + table(["N°", "Sección", "Período"], toc.map(([a, b, c]) => [`<b>${a}</b>`, esc(b), esc(c || "—")]), ["c", "l", "c"])
+    const indice = `<h3 class="rcg-h">Índice</h3>` + table(["N°", "Sección", "Período"], toc.map(([a, b, c]) => [`<b>${a}</b>`, esc(b), esc(c || "—")]), ["c", "l", "c"])
       + `<p class="muted no-print" style="font-size:12px">Cada sección toma el período y los filtros elegidos en su propio reporte. Para cambiarlos, abre ese reporte, ajústalo y vuelve a generar este informe.</p>`;
-    return { titulo: `Informe completo · Pilar ${n} · ${P.t}`, periodo: [...new Set(periodos)].join(" · ") || "—", body: indice + secciones, obsTitulo: "Análisis y conclusiones del pilar" };
+    const pers = [...new Set(periodos.flatMap(x => String(x).split("·")).map(x => x.trim()).filter(x => x && x !== "—" && !/^institucional$/i.test(x)))];
+    return { titulo: `Informe de Gestión · Pilar ${n}: ${P.t}`, periodo: pers.join(" · ") || "—", body: indice + secciones, obsTitulo: "Análisis y conclusiones del pilar" };
   }
 
   const REPORTS = [
-    { key: "pilar1", title: "Informe completo del Pilar 1", icon: "📘", desc: "Todo el pilar en un documento: NT 234, vigilancia de LPP, Rondas Clínicas e indicadores de cuidado.", build: () => repPilar(1) },
-    { key: "pilar2", title: "Informe completo del Pilar 2", icon: "📘", desc: "Todo el pilar en un documento: gestión documental y reuniones.", build: () => repPilar(2) },
-    { key: "pilar3", title: "Informe completo del Pilar 3", icon: "📘", desc: "Todo el pilar en un documento: guías BPSO, Red Champion e indicadores del programa.", build: () => repPilar(3) },
-    { key: "pilar4", title: "Informe completo del Pilar 4", icon: "📘", desc: "Todo el pilar en un documento: capacitación y evidencia entregada.", build: () => repPilar(4) },
+    { key: "pilar1", title: "Informe de Gestión del Pilar 1", icon: "📘", desc: "NT 234, vigilancia de LPP, Rondas Clínicas e indicadores de cuidado, en un solo documento.", build: () => repPilar(1) },
+    { key: "pilar2", title: "Informe de Gestión del Pilar 2", icon: "📘", desc: "Gestión documental y reuniones institucionales, en un solo documento.", build: () => repPilar(2) },
+    { key: "pilar3", title: "Informe de Gestión del Pilar 3", icon: "📘", desc: "Guías BPSO, Red Champion e indicadores del programa, en un solo documento.", build: () => repPilar(3) },
+    { key: "pilar4", title: "Informe de Gestión del Pilar 4", icon: "📘", desc: "Capacitación, cobertura y evidencia entregada, en un solo documento.", build: () => repPilar(4) },
     { key: "sdgc", oculto: true, title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
     { key: "consolidado", title: "Reporte Consolidado de Gestión UBPC", icon: "🏛️", desc: "Resumen ejecutivo por cartera de servicios, con período seleccionable y comparación con el período anterior.", build: repConsolidado },
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },

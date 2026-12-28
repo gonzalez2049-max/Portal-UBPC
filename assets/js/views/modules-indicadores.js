@@ -1116,7 +1116,7 @@
       // Motor único: Σ numeradores / Σ denominadores de las unidades del mes
       const serieC = pers.map(per => { const v = U.calc.nt.agregar(U.calc.nt.dedup(meds.filter(m => m.periodo === per)), U.calc.nt.K.glo).pct; return v == null ? null : { periodo: per, valor: v }; }).filter(Boolean);
       if (serieC.length) out.push({ key: "nt234:global", nombre: "Indicador Global NT 234 (2 medidas ejecutadas)", programa: "NT 234 · Prevención de LPP", tipo: "Proceso", fuente: "Seguimiento NT 234", ruta: "#/coord/m1?tab=nt234&sub=seguimiento",
-        sentido: "Mayor es mejor", meta: NT.meta234 ? NT.meta234() : null, serie: serieC, fecha: maxFecha(meds), nota: "Institucional del mes: Σ numeradores / Σ denominadores de las unidades" });
+        sentido: "Mayor es mejor", meta: NT.meta234 ? NT.meta234() : null, serie: serieC, fecha: maxFecha(meds), nota: "Resultado institucional del mes: casos que cumplen sobre casos aplicables de todas las unidades" });
     }
     // Epidemiología LPP (institucional, por mes)
     // Solo resultados validados (consolidados) del registro de vigilancia LPP

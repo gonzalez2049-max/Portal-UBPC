@@ -472,7 +472,7 @@
       const ntInst = () => { const R = U.calc.nt.resultado({}), o = {}; R.meses.forEach(ym => { if (R.mensual[ym].pct != null) o[ym] = R.mensual[ym].pct; }); return o; };
       const rnInst = () => { const o = {}; [...new Set(r.flatMap(x => Object.keys(x.pts)))].forEach(ym => { const v = U.calc.rnao.resultado({ meses: [ym] }).pct; if (v != null) o[ym] = v; }); return o; };
       if (r.length) out.push({ name: "Programa RNAO / BPSO (institucional)", color: "#0f8f83", pts: rnInst(), meta: metaR });
-      if (n.length) out.push({ name: "NT 234 institucional (Σ num / Σ den)", color: "#1e6fd0", pts: ntInst(), meta: metaN });
+      if (n.length) out.push({ name: "NT 234 institucional", color: "#1e6fd0", pts: ntInst(), meta: metaN });
       return { series: out, meta: metaR, metas: [[metaR, "Meta RNAO"], [metaN, "Meta NT 234"]].filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i), lab: "Institucional · ambos programas", vacio: "Aún no hay mediciones." };
     }
     return { series: rnaoSeries(), meta: metaR, lab: "Programa RNAO / BPSO · guía · unidad", vacio: "Registra evaluaciones RNAO para visualizar la evolución del cumplimiento." };
