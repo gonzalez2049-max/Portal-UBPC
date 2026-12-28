@@ -552,6 +552,7 @@
           <span class="doc-estado doc-estado--sm" style="--ec:${dst.color}">${dst.ic} ${u.esc(dst.label)}</span></div>
         <h4 class="doc-card__title">${u.esc(d.titulo || "Documento sin título")}</h4>
         <div class="doc-card__meta">${d.codigo ? `<span class="mono">${u.esc(d.codigo)}</span> · ` : ""}v${d.version || 1} · Modificado ${u.fechaCL(d.fechaModificacion)}</div>
+        ${d.estado === "anulado" ? `<div class="doc-card__anu">🚫 <b>Anulado:</b> ${d.motivoAnulacion ? u.esc(d.motivoAnulacion) : "<i>sin motivo registrado</i>"}</div>` : ""}
         <div class="doc-card__acts">
           <button class="btn btn--primary btn--sm" data-open="${d.id}">Abrir</button>
           ${(d.estado && d.estado !== "borrador") ? "" : `<button class="btn btn--ghost btn--sm" data-del="${d.id}">🗑️</button>`}</div></div>`;
@@ -705,8 +706,22 @@
     u.toast("Nueva versión creada (v" + nueva.version + ")", "ok");
     openEditor(container, nueva);
   }
-  function anular(container, doc) {
+  // Aviso visible del motivo de anulación (arriba del documento)
+  function motivoBanner(rec) {
     const u = ui();
+    return `<div class="doc-anu-ban"><span class="doc-anu-ban__ic">🚫</span><div><b>Documento anulado${rec.fechaAnulado ? " el " + u.fechaCL(rec.fechaAnulado) : ""}${rec.anuladoPor ? " por " + u.esc(rec.anuladoPor) : ""}.</b>
+      <div>Motivo: ${rec.motivoAnulacion ? u.esc(rec.motivoAnulacion) : '<i>no se registró el motivo</i>'}</div></div>
+      <button class="btn btn--ghost btn--sm" id="wf-motivo" type="button">✏️ ${rec.motivoAnulacion ? "Editar motivo" : "Registrar motivo"}</button></div>`;
+  }
+  function anular(container, doc, soloMotivo) {
+    const u = ui();
+    if (soloMotivo) {
+      u.modal({ title: "Motivo de la anulación", body: u.formHTML([{ name: "motivo", label: "Motivo de la anulación", type: "textarea", required: true, full: true }], { motivo: doc.motivoAnulacion || "" }),
+        footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" data-ok>Guardar</button>`,
+        onMount(m) { m.querySelector("[data-ok]").onclick = () => { const d = u.readForm(m); if (!d.motivo) { u.toast("Indica el motivo", "danger"); return; }
+          S().update("docsTrabajo", doc.id, { motivoAnulacion: d.motivo, historial: logHist(doc, "Motivo de anulación", d.motivo) }); u.closeModal(); u.toast("Motivo guardado", "ok"); reopen(container, doc.id); }; } });
+      return;
+    }
     u.modal({ title: "Anular documento",
       body: `<p>La anulación requiere un <strong>motivo</strong>. El documento queda marcado como <strong>ANULADO</strong>; no se elimina y su historial se conserva.</p>`
         + u.formHTML([{ name: "motivo", label: "Motivo de la anulación", type: "textarea", required: true, full: true }], {}),
@@ -831,6 +846,7 @@
             </div>
           </div>
           ${wf || locked ? `<div class="doc-wf">${wf}${locked ? `<span class="doc-wf__lock">🔒 Documento bloqueado (solo lectura)</span>` : ""}</div>` : ""}
+          ${estado === "anulado" ? motivoBanner(rec) : ""}
           ${rec && rec.planRef ? `<div class="doc-linked">📎 Documento vinculado al <strong>Plan de Intervención RNAO/BPSO</strong>. Se genera y sincroniza desde el plan; edita el plan para cambiar el contenido, y valídalo aquí (Aprobar → Finalizar). <a href="#/coord/m3?tab=planes&plan=${u.esc(rec.planRef)}">Abrir el plan →</a> <button class="btn btn--ghost btn--sm" id="doc-regen" type="button" style="margin-left:.4rem">🔄 Actualizar al formato nuevo</button></div>` : ""}
           ${locked ? "" : `<div class="doc-tb">${toolbar}</div>`}
         </div>
@@ -1247,6 +1263,7 @@
     wfBtn("wf-borrador", () => volverBorrador(container, current));
     wfBtn("wf-version", () => nuevaVersion(container, current));
     wfBtn("wf-anular", () => anular(container, current));
+    wfBtn("wf-motivo", () => anular(container, current, true));
     wfBtn("wf-hist", () => verHistorial(current));
     // Versiones nuevas ya creadas con la fecha antigua: la portada toma la fecha en que se creó la versión.
     if (current && current.origenId && (current.estado || "borrador") === "borrador" && current.fechaCreacion) {
@@ -1541,6 +1558,7 @@
             </div>
           </div>
           ${wf || locked ? `<div class="doc-wf">${wf}${locked ? `<span class="doc-wf__lock">🔒 Documento bloqueado (solo lectura)</span>` : ""}</div>` : ""}
+          ${estado === "anulado" ? motivoBanner(rec) : ""}
         </div>
         ${surface}
       </div>`;
@@ -1615,6 +1633,7 @@
     wfBtn("wf-borrador", () => volverBorrador(container, current));
     wfBtn("wf-version", () => nuevaVersion(container, current));
     wfBtn("wf-anular", () => anular(container, current));
+    wfBtn("wf-motivo", () => anular(container, current, true));
     wfBtn("wf-hist", () => verHistorial(current));
 
     document.getElementById("doc-print").onclick = () => { const c = contenidoNow(); printDoc(c.titulo, c.html, me, sheet, current || { plantilla: "planRNAO" }); };
