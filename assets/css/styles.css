@@ -3489,3 +3489,9 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .doc-page__body td p,.doc-page__body th p,.doc-page__body td li,.doc-page__body th li{margin:0!important;line-height:1.35!important}
 .doc-page__body td ul,.doc-page__body td ol{margin:0 0 0 1.1em!important}
 .doc-page__body tr{height:auto!important}
+
+/* EVI · ediciones agrupadas por versión (v1 2026 · v2 2027) */
+.evi-grp{margin:0 0 1.2rem}.evi-grp__h{display:flex;align-items:center;gap:.5rem;font-weight:800;color:var(--evi1);margin:.2rem 0 .6rem;font-size:15px}
+.evi-grp__sw{width:42px;height:6px;border-radius:4px;display:inline-block}
+.evi-ver{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid;vertical-align:middle;margin-left:.3rem}
+.evi-ed .tag{background:var(--evis);color:var(--evi1)}

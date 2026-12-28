@@ -506,14 +506,18 @@
   /* ---------- EVI · Evidencia científica (edición) — contenido original ---------- */
   function eviCientifica(box) {
     const u = ui();
-    const list = S().all("edicionesEVI").sort((a, b) => (b.numeroEdicion || 0) - (a.numeroEdicion || 0));
+    const list = S().all("edicionesEVI").sort((a, b) => verNum(b) - verNum(a) || (Number(b.numeroEdicion) || 0) - (Number(a.numeroEdicion) || 0));
+    const vers = [...new Set(list.map(verNum))];
     box.innerHTML = `<div class="section__head">
-        <p class="section__hint">Registra una edición completa; cada edición puede contener varias evidencias. Código UBPC-EVI-AAAA-000.</p>
+        <p class="section__hint">Registra una edición completa; cada edición puede contener varias evidencias. Código UBPC-EVI-AAAA-000. Desde el 04-01-2027 rige la <b>Versión 2</b> (numeración desde la Edición N.º 01); las ediciones 2026 conservan su diseño y numeración.</p>
         <button class="btn btn--primary btn--sm" id="newEvi">+ Nueva edición</button></div>
-      ${list.length ? `<div class="grid grid--2" id="evi-list">${list.map(ediCard).join("")}</div>`
+      ${list.length ? vers.map(v => { const T = EVI_TEMAS[v === 2 ? 2 : 1], l = list.filter(e => verNum(e) === v);
+          return `<div class="evi-grp" style="--evi1:${T.c1};--evi2:${T.c2}"><div class="evi-grp__h"><span class="evi-grp__sw" style="background:linear-gradient(90deg,${T.c1},${T.c2},${T.acento})"></span>${u.esc(T.nombre)} <span class="muted">· ${l.length} edición(es)</span></div>
+            <div class="grid grid--2">${l.map(ediCard).join("")}</div></div>`; }).join("")
         : u.empty("Aún no hay ediciones EVI.", "Crea la primera edición para comenzar.", "🦉")}`;
     document.getElementById("newEvi").onclick = () => ediForm(null, () => eviCientifica(box));
     box.querySelectorAll("[data-eviedit]").forEach(b => b.onclick = () => ediForm(S().get("edicionesEVI", b.dataset.eviedit), () => eviCientifica(box)));
+    box.querySelectorAll("[data-evibol]").forEach(b => b.onclick = () => verBoletin(S().get("edicionesEVI", b.dataset.evibol)));
     box.querySelectorAll("[data-evidel]").forEach(b => b.onclick = () => u.confirmDelete("¿Eliminar esta edición EVI?", () => { S().remove("edicionesEVI", b.dataset.evidel); eviCientifica(box); }));
   }
 
@@ -584,22 +588,76 @@
     const list = S().all("edicionesEVIClinico");
     return list.length ? Math.max(...list.map(e => Number(e.numeroEdicion) || 0)) + 1 : 1;
   }
+  /* Paleta por versión del boletín EVI. La v1 (2026) conserva su diseño original;
+     la v2 (ciclo 2027, desde el 04-01-2027) usa una paleta verde RNAO/BPSO renovada. */
+  const EVI_TEMAS = {
+    1: { nombre: "Versión 1 · 2026", c1: "#7a5cd0", c2: "#2fa7d6", osc: "#3b2a73", suave: "#f3effc", borde: "#ddd3f5", acento: "#12b5a5", tx: "#22303a" },
+    2: { nombre: "Versión 2 · 2027", c1: "#0b7a5e", c2: "#14a38b", osc: "#0e3b33", suave: "#eaf6f1", borde: "#cfe8de", acento: "#8cc63f", tx: "#1d2b28" }
+  };
+  const EVI_V2_DESDE = "2027-01-04";
+  const temaEVI = e => EVI_TEMAS[String((e && e.version) || "1").replace(/\D/g, "") === "2" ? 2 : 1] || EVI_TEMAS[1];
+  const verNum = e => Number(String((e && e.version) || "1").replace(/[^\d]/g, "")) || 1;
+  const pad2 = n => String(n || "").padStart(2, "0");
+  // Versión que corresponde a una fecha de envío (desde el 04-01-2027 comienza la v2)
+  const versionPara = fecha => (String(fecha || "").slice(0, 10) >= EVI_V2_DESDE ? 2 : 1);
+  // Boletín (vista para correo / PDF): misma estructura de la edición, con la paleta de su versión.
+  function boletinHTML(e) {
+    const u = ui(), T = temaEVI(e), evs = e.evidencias || [];
+    const F = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
+    const anio = e.fechaEnvio ? new Date(e.fechaEnvio).getFullYear() : "";
+    return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="${F}background:${T.suave};padding:18px 0;border-collapse:collapse"><tr><td align="center">
+      <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:100%;background:#ffffff;border:1px solid ${T.borde};border-collapse:collapse">
+        <tr><td style="height:6px;background:${T.c1};background:linear-gradient(90deg,${T.c1},${T.c2} 70%,${T.acento});font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td style="padding:18px 24px 12px;background:${T.c1};background:linear-gradient(135deg,${T.osc},${T.c1});color:#ffffff">
+          <div style="${F}font-size:11px;letter-spacing:1.6px;text-transform:uppercase;opacity:.85;font-weight:700">Unidad de Buenas Prácticas Clínicas · HUAP</div>
+          <div style="${F}font-size:26px;font-weight:800;margin:4px 0 2px">EVI <span style="font-weight:400;opacity:.9">| Evidencia que Transforma</span></div>
+          <div style="${F}font-size:13px;opacity:.95">Edición N.º ${u.esc(pad2(e.numeroEdicion))} · Versión ${verNum(e)}${anio ? " · " + anio : ""} · ${u.fechaCL(e.fechaEnvio)}</div>
+        </td></tr>
+        ${evs.map((ev, i) => `<tr><td style="padding:${i ? "4px" : "16px"} 24px 4px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border-left:4px solid ${i % 2 ? T.c2 : T.c1};background:${T.suave}">
+            <tr><td style="padding:10px 14px">
+              <div style="${F}font-size:11px;font-weight:700;color:${T.c1};text-transform:uppercase;letter-spacing:.8px">Evidencia ${i + 1}${ev.area ? " · " + u.esc(ev.area) : ""}${ev.tipo && ev.tipo !== "—" ? ` · <span style="color:${T.osc}">${u.esc(ev.tipo)}</span>` : ""}</div>
+              <div style="${F}font-size:15px;font-weight:700;color:${T.osc};margin:3px 0 2px;line-height:1.3">${u.esc(ev.trabajo || "")}</div>
+              <div style="${F}font-size:12px;color:#5a6b6a">${u.esc([ev.autores, ev.anio].filter(Boolean).join(" · "))}</div>
+              ${ev.hallazgo ? `<div style="${F}font-size:13px;color:${T.tx};margin-top:6px;line-height:1.5"><b style="color:${T.c1}">Hallazgo principal:</b> ${u.esc(ev.hallazgo)}</div>` : ""}
+              ${ev.enlace ? `<div style="margin-top:6px"><a href="${u.esc(ev.enlace)}" style="${F}font-size:12.5px;font-weight:700;color:${T.c1};text-decoration:none">Ver evidencia →</a></div>` : ""}
+            </td></tr></table></td></tr>`).join("") || `<tr><td style="padding:16px 24px;${F}color:#5a6b6a;font-size:13px">Sin evidencias en esta edición.</td></tr>`}
+        <tr><td style="padding:14px 24px 16px"><div style="border-top:1px solid ${T.borde};padding-top:10px;${F}font-size:11px;color:#6b7b79">EVI · Evidencia que Transforma — Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado · Hospital de Urgencia Asistencia Pública${e.codigo ? ` · <b style="color:${T.c1}">${u.esc(e.codigo)}</b>` : ""}</div></td></tr>
+      </table></td></tr></table>`;
+  }
+  function verBoletin(e) {
+    const u = ui(), html = boletinHTML(e);
+    u.modal({ title: "Boletín EVI · Edición N.º " + pad2(e.numeroEdicion) + " · v" + verNum(e), wide: true,
+      body: `<div style="max-height:68vh;overflow:auto;border-radius:10px">${html}</div>`,
+      footer: `<button class="btn btn--ghost" data-copy-b>📋 Copiar para correo</button><button class="btn btn--ghost" data-print-b>🖨️ Imprimir / PDF</button><button class="btn btn--primary" data-close>Cerrar</button>`,
+      onMount(m) {
+        m.querySelector("[data-copy-b]").onclick = async () => {
+          try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([m.querySelector(".modal__body, [class*=body]").innerText], { type: "text/plain" }) })]); u.toast("Boletín copiado: pégalo en el correo", "ok"); }
+          catch (er) { const d = document.createElement("div"); d.contentEditable = "true"; d.innerHTML = html; document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy"); d.remove(); u.toast("Boletín copiado: pégalo en el correo", "ok"); }
+        };
+        m.querySelector("[data-print-b]").onclick = () => { const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes", "danger"); return; }
+          w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>EVI Edición ${pad2(e.numeroEdicion)} v${verNum(e)}</title><style>@page{size:A4;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}</style></head><body>${html}</body></html>`);
+          w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (x) {} }, 400); };
+      } });
+  }
   function ediCard(e) {
     const u = ui();
     const evs = e.evidencias || [];
-    return `<div class="card" style="border-left:4px solid var(--c-morado)">
+    const T = temaEVI(e);
+    return `<div class="card evi-ed" style="border-left:4px solid ${T.c1};--evi1:${T.c1};--evi2:${T.c2};--evis:${T.suave}">
       <div class="card__head"><div><span class="mono">${u.esc(e.codigo || "")}</span>
-        <div class="card__title">Edición N.º ${u.esc(e.numeroEdicion || "—")} · v${u.esc(e.version || "1")}</div></div>
+        <div class="card__title">Edición N.º ${u.esc(pad2(e.numeroEdicion) || "—")} · v${u.esc(e.version || "1")} <span class="evi-ver" style="background:${T.suave};color:${T.c1};border-color:${T.borde}">${u.esc(T.nombre)}</span></div></div>
         <span class="kpi__sub">${u.fechaCL(e.fechaEnvio)}</span></div>
       <div class="kpi__sub" style="margin-bottom:.5rem">${evs.length} evidencia(s)</div>
       ${evs.map((ev, i) => `<div style="border:1px solid var(--border);border-radius:9px;padding:.5rem .6rem;margin-bottom:.4rem">
-        <div class="flex" style="justify-content:space-between"><strong style="font-size:13px">Evidencia ${i + 1}</strong><span class="tag">${u.esc(ev.tipo || "—")}</span></div>
+        <div class="flex" style="justify-content:space-between"><strong style="font-size:13px">Evidencia ${i + 1}</strong>${ev.tipo && ev.tipo !== "—" ? `<span class="tag">${u.esc(ev.tipo)}</span>` : ""}</div>
         <div style="font-size:13px"><strong>${u.esc(ev.trabajo || "")}</strong></div>
         <div class="kpi__sub">${u.esc(ev.area || "")} · ${u.esc(ev.autores || "")} · ${u.esc(ev.anio || "")}</div>
         ${ev.hallazgo ? `<div style="font-size:12.5px" class="narrativo">${u.esc(ev.hallazgo)}</div>` : ""}
         ${ev.enlace ? `<a href="${u.esc(ev.enlace)}" target="_blank" rel="noopener" style="font-size:12.5px">Ver ↗</a>` : ""}
       </div>`).join("") || `<div class="kpi__sub">Sin evidencias en esta edición.</div>`}
       <div class="btn-row" style="margin-top:.4rem">
+        <button class="btn btn--primary btn--sm" data-evibol="${e.id}" style="background:${T.c1};border-color:${T.c1}">📰 Ver boletín</button>
         <button class="btn btn--ghost btn--sm" data-eviedit="${e.id}">✏️ Editar edición</button>
         <button class="btn-icon" data-evidel="${e.id}" title="Eliminar">🗑️</button>
       </div></div>`;
@@ -609,8 +667,8 @@
     rec = rec || {};
     let evs = rec.evidencias ? JSON.parse(JSON.stringify(rec.evidencias)) : [{}];
     const cabecera = u.formHTML([
-      { name: "numeroEdicion", label: "Número de edición", type: "number", value: rec.numeroEdicion || nextEdicion() },
-      { name: "version", label: "Versión", value: rec.version || "1" },
+      { name: "numeroEdicion", label: "Número de edición", type: "number", value: rec.numeroEdicion || nextEdicion(versionPara(u.hoyISO())) },
+      { name: "version", label: "Versión", value: rec.version || String(versionPara(u.hoyISO())) },
       { name: "fechaEnvio", label: "Fecha de envío", type: "date", value: rec.fechaEnvio ? u.isoDay(rec.fechaEnvio) : u.hoyISO() }
     ], {});
     u.modal({
@@ -641,6 +699,11 @@
             const i = Number(el.dataset.ev); evs[i] = evs[i] || {}; evs[i][el.dataset.f] = el.value;
           });
         }
+        // Nueva edición: al elegir la fecha de envío se ajustan versión y número (04-01-2027 → v2, Edición N.º 01)
+        if (!rec.id) { const fe = m.querySelector('[name="fechaEnvio"]'), ve = m.querySelector('[name="version"]'), ne = m.querySelector('[name="numeroEdicion"]');
+          const ajustar = () => { const v = versionPara(fe.value); ve.value = String(v); ne.value = nextEdicion(v); };
+          if (fe) fe.addEventListener("change", ajustar);
+          if (ve) ve.addEventListener("change", () => { ne.value = nextEdicion(verNum({ version: ve.value })); }); }
         m.querySelector("#addEv").onclick = () => { sync(); evs.push({}); render(); };
         render();
         m.querySelector("[data-save]").onclick = () => {
@@ -648,14 +711,14 @@
           const d = u.readForm(m);
           d.evidencias = evs.filter(ev => ev.trabajo || ev.autores || ev.hallazgo);
           if (d.fechaEnvio) d.fechaEnvio = new Date(String(d.fechaEnvio).slice(0, 10) + "T12:00:00").toISOString();
-          if (rec.id) S().update("edicionesEVI", rec.id, d); else S().insert("edicionesEVI", d, { withCode: true });
+          if (rec.id) S().update("edicionesEVI", rec.id, d); else S().insert("edicionesEVI", d, { withCode: true, year: d.fechaEnvio ? new Date(d.fechaEnvio).getFullYear() : undefined });
           u.closeModal(); u.toast("Edición EVI guardada", "ok"); if (onDone) onDone();
         };
       }
     });
   }
-  function nextEdicion() {
-    const list = S().all("edicionesEVI");
+  function nextEdicion(version) {
+    const list = S().all("edicionesEVI").filter(e => !version || verNum(e) === Number(version));
     return list.length ? Math.max(...list.map(e => Number(e.numeroEdicion) || 0)) + 1 : 1;
   }
 
