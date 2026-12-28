@@ -778,8 +778,109 @@
     "Reconocimiento institucional": { ic: "🏛️", c: "#7a5cd0" },
     "Mención destacada": { ic: "🌟", c: "#12b5a5" },
     "Felicitación": { ic: "👏", c: "#1e9fe0" },
+    "1° lugar · NT 234": { ic: "🥇", c: "#d4a017" },
+    "2° lugar · NT 234": { ic: "🥈", c: "#8a9aa8" },
+    "3° lugar · NT 234": { ic: "🥉", c: "#b8733a" },
     "Otro": { ic: "🎖️", c: "#5f7d76" }
   };
+  const TEXTO_RECO_DEF = "Por su compromiso y destacada contribución a la promoción de las buenas prácticas clínicas, fortaleciendo la calidad y seguridad en la atención de nuestros pacientes.";
+  const textoReco = () => S().getConfig("reconocimientos.texto", TEXTO_RECO_DEF) || TEXTO_RECO_DEF;
+  const LUGARES = ["1° lugar · NT 234", "2° lugar · NT 234", "3° lugar · NT 234"];
+  // Ranking del período desde el Mapa Inteligente NT 234 (cumplimiento global de cada unidad en ese mes).
+  function rankingNT(periodo) {
+    const NT = U.ntUtil || {}; if (!NT.globalNT) return [];
+    return S().all("nt234").filter(m => m.periodo === periodo && m.unidad).map(m => ({ unidad: m.unidad, pct: NT.globalNT(m) }))
+      .filter(x => x.pct != null).sort((a, b) => b.pct - a.pct || a.unidad.localeCompare(b.unidad));
+  }
+  const periodoLabel = p => { const m = String(p || "").match(/^(\d{4})-(\d{2})/); return m ? ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"][Number(m[2]) - 1] + " " + m[1] : (p || ""); };
+  function lugaresHTML(box, rerender) {
+    const u = ui(), NT = U.ntUtil || {};
+    const pers = NT.periodosNT ? NT.periodosNT(S().all("nt234")) : [];
+    if (!pers.length) return `<div class="card reco-nt"><h3 class="card__title">🏅 Lugares del período · Mapa Inteligente NT 234</h3><p class="card__hint">Aún no hay evaluaciones NT 234 registradas para calcular los lugares.</p></div>`;
+    const per = box.dataset.recoPer && pers.includes(box.dataset.recoPer) ? box.dataset.recoPer : pers[pers.length - 1];
+    const rk = rankingNT(per), unidades = [...new Set(rk.map(x => x.unidad).concat(CAT().unidades || []))];
+    const hechos = S().all("reconocimientos").filter(r => r.periodoNT === per && LUGARES.includes(r.tipo));
+    const pctDe = un => { const x = rk.find(r => r.unidad === un); return x ? x.pct : null; };
+    const fila = (i) => {
+      const reg = hechos.find(r => r.tipo === LUGARES[i]); const sug = rk[i] ? rk[i].unidad : "";
+      const un = reg ? reg.unidad : sug;
+      return `<div class="reco-lugar reco-lugar--${i + 1}">
+        <div class="reco-lugar__m">${["🥇", "🥈", "🥉"][i]}<b>${i + 1}° lugar</b></div>
+        <div class="reco-lugar__f"><select class="select" data-lug="${i}"><option value="">— Sin asignar —</option>${unidades.map(x => `<option ${x === un ? "selected" : ""}>${u.esc(x)}</option>`).join("")}</select>
+          <span class="reco-lugar__pct" data-pct="${i}">${pctDe(un) != null ? pctDe(un) + "% cumplimiento" : ""}${sug && un !== sug ? ` · <span class="muted">sugerido: ${u.esc(sug)}</span>` : ""}</span></div>
+        <textarea class="textarea" rows="1" data-obs="${i}" placeholder="Observación (opcional): aparece en el certificado">${u.esc(reg ? reg.observacion || "" : "")}</textarea>
+      </div>`;
+    };
+    return `<div class="card reco-nt">
+      <div class="reco-nt__h"><div><h3 class="card__title">🏅 Lugares del período · Mapa Inteligente NT 234</h3>
+        <p class="card__hint" style="margin:0">Los lugares se proponen solos según el cumplimiento de cada unidad en el Mapa Inteligente. Solo confirmas (o cambias) la unidad y agregas una observación si corresponde.</p></div>
+        <select class="select" id="reco-per" style="width:auto">${pers.slice().reverse().map(p => `<option value="${p}" ${p === per ? "selected" : ""}>${periodoLabel(p)}</option>`).join("")}</select></div>
+      ${hechos.length ? `<div class="reco-nt__ok">✅ Lugares confirmados para ${periodoLabel(per)}. Puedes corregirlos y volver a confirmar.</div>` : ""}
+      ${[0, 1, 2].map(fila).join("")}
+      <div class="reco-nt__txt"><b>Texto del reconocimiento (igual para todas):</b> <span id="reco-txt">${u.esc(textoReco())}</span> <button class="btn btn--ghost btn--sm" id="reco-txt-ed" type="button">✏️</button></div>
+      <div class="btn-row" style="justify-content:flex-end;margin-top:.6rem">
+        ${hechos.length ? `<button class="btn btn--ghost btn--sm" id="reco-cert">🖨️ Imprimir certificados</button>` : ""}
+        <button class="btn btn--primary btn--sm" id="reco-conf">✔ Confirmar lugares</button></div></div>`;
+  }
+  function lugaresBind(box, rerender) {
+    const u = ui(); const per = box.querySelector("#reco-per"); if (!per) return;
+    const rk = rankingNT(per.value);
+    per.onchange = () => { box.dataset.recoPer = per.value; rerender(); };
+    box.querySelectorAll("[data-lug]").forEach(sel => sel.onchange = () => { const x = rk.find(r => r.unidad === sel.value); box.querySelector(`[data-pct="${sel.dataset.lug}"]`).textContent = x ? x.pct + "% cumplimiento" : ""; });
+    box.querySelector("#reco-txt-ed").onclick = () => u.modal({ title: "Texto del reconocimiento", body: `<textarea class="textarea" id="rt" rows="4">${u.esc(textoReco())}</textarea>`,
+      footer: `<button class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" data-ok>Guardar</button>`,
+      onMount(m) { m.querySelector("[data-ok]").onclick = () => { S().setConfig("reconocimientos.texto", m.querySelector("#rt").value.trim() || TEXTO_RECO_DEF); u.closeModal(); rerender(); }; } });
+    box.querySelector("#reco-conf").onclick = () => {
+      const p = per.value, elegidos = [0, 1, 2].map(i => box.querySelector(`[data-lug="${i}"]`).value);
+      const dup = elegidos.filter(Boolean).find((x, i, a) => a.indexOf(x) !== i);
+      if (dup) { u.toast("La unidad " + dup + " está en dos lugares", "danger"); return; }
+      const prev = S().all("reconocimientos").filter(r => r.periodoNT === p && LUGARES.includes(r.tipo));
+      const fecha = (() => { const [y, m] = p.split("-").map(Number); const d = new Date(y, m, 0); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
+      elegidos.forEach((un, i) => {
+        const reg = prev.find(r => r.tipo === LUGARES[i]); const obs = box.querySelector(`[data-obs="${i}"]`).value.trim();
+        const x = rk.find(r => r.unidad === un);
+        const d = { tipo: LUGARES[i], unidad: un, periodoNT: p, lugar: i + 1, pct: x ? x.pct : null, observacion: obs, motivo: textoReco(),
+          buenaPractica: `${i + 1}° lugar en cumplimiento NT 234 · ${periodoLabel(p)}${x ? " (" + x.pct + "%)" : ""}${obs ? " · " + obs : ""}`, responsable: (U.auth.current() || {}).nombre || "" };
+        if (!un) { if (reg) S().remove("reconocimientos", reg.id); return; }
+        if (reg) S().update("reconocimientos", reg.id, d); else S().insert("reconocimientos", Object.assign({ fecha }, d));
+      });
+      u.toast("Lugares de " + periodoLabel(p) + " confirmados", "ok"); rerender(true);
+    };
+    const cb = box.querySelector("#reco-cert"); if (cb) cb.onclick = () => imprimirCertificados(per.value);
+  }
+  function imprimirCertificados(p) {
+    const u = ui();
+    const regs = S().all("reconocimientos").filter(r => r.periodoNT === p && LUGARES.includes(r.tipo)).sort((a, b) => (a.lugar || 0) - (b.lugar || 0));
+    if (!regs.length) { u.toast("Primero confirma los lugares", "warn"); return; }
+    const logo = new URL("assets/img/huap-logo.png", location.href).href;
+    const C = ["#c9a227", "#8a9aa8", "#b8733a"];
+    const pag = r => { const c = C[(r.lugar || 1) - 1];
+      return `<section class="cert"><div class="cert__in" style="--cc:${c}">
+        <img class="cert__logo" src="${logo}" alt="HUAP">
+        <div class="cert__org">Unidad de Buenas Prácticas Clínicas · Subdirección de Gestión del Cuidado<br>Hospital de Urgencia Asistencia Pública</div>
+        <div class="cert__k">Certificado de reconocimiento</div>
+        <div class="cert__a">Se otorga a la unidad</div>
+        <div class="cert__u">${u.esc(r.unidad)}</div>
+        <div class="cert__l">${["🥇", "🥈", "🥉"][(r.lugar || 1) - 1]} ${r.lugar}° lugar · Cumplimiento Norma Técnica 234 · ${u.esc(periodoLabel(r.periodoNT))}${r.pct != null ? ` · ${r.pct}%` : ""}</div>
+        <hr class="cert__hr">
+        <p class="cert__t">${u.esc(r.motivo || textoReco())}</p>
+        ${r.observacion ? `<p class="cert__o">${u.esc(r.observacion)}</p>` : ""}
+        <div class="cert__f"><div><span></span>Coordinación UBPC</div><div><span></span>Subdirección de Gestión del Cuidado</div></div>
+      </div></section>`; };
+    const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Certificados NT 234 · ${u.esc(periodoLabel(p))}</title><style>
+      @page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#34465a}
+      .cert{width:297mm;height:210mm;padding:12mm;page-break-after:always;break-after:page}.cert:last-child{page-break-after:auto}
+      .cert__in{height:100%;border:3px solid var(--cc);outline:1px solid var(--cc);outline-offset:-9px;padding:14mm 22mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+      .cert__logo{width:64px;height:64px;object-fit:contain}.cert__org{font-family:'Segoe UI',Arial,sans-serif;font-size:11pt;color:#0d5044;margin:6px 0 14px;line-height:1.4}
+      .cert__k{font-size:30pt;color:#0d5044;letter-spacing:1px}.cert__a{font-size:13pt;margin-top:10px;font-style:italic}
+      .cert__u{font-size:28pt;font-weight:700;color:#17263d;margin:6px 0}.cert__l{font-family:'Segoe UI',Arial,sans-serif;font-size:13pt;font-weight:700;color:var(--cc)}
+      .cert__hr{width:70%;border:none;border-top:1px solid #9aa6b2;margin:16px auto}.cert__t{font-size:14pt;line-height:1.5;max-width:200mm;margin:0}
+      .cert__o{font-size:12pt;font-style:italic;margin:10px 0 0;max-width:200mm}
+      .cert__f{display:flex;gap:40mm;margin-top:24mm;font-family:'Segoe UI',Arial,sans-serif;font-size:10pt}.cert__f span{display:block;width:60mm;border-top:1px solid #34465a;margin:0 auto 4px}
+    </style></head><body>${regs.map(pag).join("")}</body></html>`);
+    w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 700);
+  }
   const PREMIOS = Object.keys(PREMIO_META);
   const pMeta = t => PREMIO_META[t] || PREMIO_META["Otro"];
 
@@ -861,11 +962,13 @@
           ${kpiMini("Unidades reconocidas", ranking.length, "Con al menos uno", "ok", "🏥")}
           ${kpiMini("Este mes", esteMes, "Reconocimientos del mes", "warn", "📅")}
         </div>
+        <div id="reco-lugares">${lugaresHTML(box)}</div>
         ${podio}
         <div class="section__head" style="margin-top:1.1rem"><h2 class="section__title">Muro de reconocimientos</h2>
           <button class="btn btn--primary btn--sm" id="reco-new">+ Nuevo reconocimiento</button></div>
         ${wall}`;
 
+      lugaresBind(box, (c) => render(!!c));
       document.getElementById("reco-new").onclick = () => recoForm(null, () => render(true));
       box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => recoForm(S().get("reconocimientos", b.dataset.edit), () => render(false)));
       box.querySelectorAll("[data-del]").forEach(b => b.onclick = () =>
