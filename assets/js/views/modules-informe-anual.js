@@ -337,8 +337,31 @@
       v: 1, generado: new Date().toISOString(), R, P, meses, periodoLabel: periodoLabel(rec), anio: rec.anio,
       rnao, guias, nt: ntd, epi, apoyo: apoy, aud, docs: dd, cap, ent, mat, champ, colab, recon, hitosAuto: auto.sort((a, b) => a.fecha.localeCompare(b.fecha)), indU, actividadMes,
       planes: { total: planesTot, nt: plNT.length, rnao: planesInt.length, cerrados: plNT.filter(p => /cerrad|entregad|complet/i.test((p.estado || "") + (p.subestado || ""))).length + rnao.planesCerr },
-      acompanamiento: { n: ents.length + apoyo.length, ent: ents.length, apoyo: apoyo.length }
+      acompanamiento: { n: ents.length + apoyo.length, ent: ents.length, apoyo: apoyo.length },
+      rondas: rondasIA(R, P)
     };
+  }
+
+  // Rondas Clínicas UBPC: se leen del módulo de Rondas (sin copiar registros).
+  function rondasIA(R, P) {
+    const A = U.rondas && U.rondas.api; if (!A) return null;
+    const all = A.all(), arr = A.arr;
+    const agg = l => {
+      const cs = []; l.forEach(r => arr(r.compromisos).forEach(c => cs.push(Object.assign({ ronda: r }, c))));
+      const cnt = g => { const m = {}; l.forEach(r => g(r).forEach(x => { if (x && x !== A.SIN_BAR) m[x] = (m[x] || 0) + 1; })); return Object.keys(m).map(k => ({ l: k, v: m[k] })).sort((a, b) => b.v - a.v); };
+      const compr = { Adecuada: 0, Parcial: 0, Insuficiente: 0, "Sin evaluar": 0 }; l.forEach(r => compr[A.comprDe(r)]++);
+      const ev = l.length - compr["Sin evaluar"];
+      return { n: l.length, func: l.reduce((n, r) => n + (Number(r.funcionarios) || 0), 0), unidades: [...new Set(l.map(r => r.unidad).filter(Boolean))].sort(),
+        practicas: cnt(r => [A.practicaDe(r)]), barreras: cnt(r => A.conOtro(r.barreras, r.barrerasOtro)), interv: cnt(r => A.conOtro(r.intervenciones, r.intervencionesOtro)),
+        compr, pAdec: ev ? r1(compr.Adecuada / ev * 100) : null, cs, cerr: cs.filter(c => c.estado === "Cerrado").length, venc: cs.filter(A.vencido).length,
+        pCump: cs.length ? r1(cs.filter(c => c.estado === "Cerrado").length / cs.length * 100) : null };
+    };
+    const l = all.filter(r => inR(A.dia(r), R)), lp = all.filter(r => inR(A.dia(r), P));
+    const g = agg(l);
+    g.P = agg(lp);
+    g.porUnidad = g.unidades.map(un => { const x = agg(l.filter(r => r.unidad === un)); return { unidad: un, n: x.n, func: x.func, pAdec: x.pAdec, barrera: (x.barreras[0] || {}).l || "", comp: x.cs.length, cerr: x.cerr }; });
+    g.porMes = {}; l.forEach(r => { const ym = A.dia(r).slice(0, 7); g.porMes[ym] = (g.porMes[ym] || 0) + 1; });
+    return g;
   }
 
   /* ============================================================
@@ -610,6 +633,16 @@
       ${h2("Auditorías clínicas y mediciones")}
       ${kpiGrid([{ v: cntL(D.aud.total, D.aud.ntMed), l: "Mediciones NT 234 (unidad/mes)" }, { v: cntL(D.aud.total, D.aud.rnao), l: "Evaluaciones de guías RNAO" }, { v: cntL(D.aud.total, D.aud.epi), l: "Registros de vigilancia LPP" }, { v: cntL(D.aud.total, D.aud.informes), l: "Informes de auditoría codificados" }])}
       ${D.aud.lista.length ? tabla(["Código", "Informe de auditoría", "Fecha", "Responsable"], D.aud.lista.map(a => [esc(a.codigo), esc(a.nombre), fechaCL(a.fecha), esc(a.responsable)]), { al: ["c", "l", "c", "l"] }) : ""}
+      ${h2("Rondas Clínicas UBPC")}
+      ${(() => { const Rd = D.rondas; if (!Rd || !Rd.n) return `<p class="ia-nodata">Sin rondas clínicas registradas en el período.</p>`;
+        const sem = v => v == null ? "—" : `<span class="ia-chip ia-chip--${v >= 80 ? "ok" : v >= 60 ? "warn" : "bad"}">${fmtN(v)}%</span>`;
+        return kpiGrid([{ v: String(Rd.n), l: "Rondas realizadas", s: deltaN(Rd.n, Rd.P.n) }, { v: String(Rd.unidades.length), l: "Unidades intervenidas", s: deltaN(Rd.unidades.length, Rd.P.unidades.length) },
+            { v: fpct(Rd.pAdec), l: "Comprensión adecuada del personal", s: deltaP(Rd.pAdec, Rd.P.pAdec) }, { v: Rd.cs.length ? Rd.cerr + "/" + Rd.cs.length : SR, l: "Compromisos de mejora cumplidos", s: Rd.venc ? Rd.venc + " vencido(s)" : "" }], 4)
+          + (D.meses.some(ym => Rd.porMes[ym]) ? bloque("Rondas realizadas por mes", chartBarsV(D.meses.map(ym => ({ l: mesLab(ym), v: Rd.porMes[ym] || 0 })), { h: 150 }), "ia-avoid") : "")
+          + tabla(["Unidad", "Rondas", "Funcionarios", "Comprensión adecuada", "Barrera principal", "Compromisos cumplidos"], Rd.porUnidad.map(x => [`<b>${esc(x.unidad)}</b>`, String(x.n), String(x.func), sem(x.pAdec), esc(x.barrera || "—"), x.comp ? x.cerr + "/" + x.comp : "—"]), { al: ["l", "c", "c", "c", "l", "c"] })
+          + tabla(["Buena práctica clínica evaluada", "Rondas"], Rd.practicas.map(x => [esc(x.l), String(x.v)]), { al: ["l", "c"] })
+          + (Rd.barreras.length ? bloque("Principales barreras identificadas", `<ul class="ia-ul">${Rd.barreras.slice(0, 5).map(x => `<li>${esc(x.l)} · ${x.v} ronda(s)</li>`).join("")}</ul>`) : "")
+          + `<p class="ia-nota">Fuente: módulo Rondas Clínicas UBPC (NT 234 y Programa BPSO). El detalle por ronda está en Reportes → Rondas Clínicas UBPC.</p>`; })()}
       ${h2("Resultados de la Norma Técnica N.º 234")}
       ${N.n ? `${kpiGrid([{ v: fpct(N.prom), l: "Indicador Global NT 234 (promedio)", s: deltaP(N.prom, N.promP) || "meta " + N.meta + "%", tone: N.prom >= N.meta ? "ok" : "warn" }, { v: String(N.n), l: "Mediciones registradas" }, { v: `${N.unidadesEnMeta}/${N.porUnidad.length}`, l: "Unidades con promedio en meta" }, { v: N.planes.total ? String(N.planes.total) : SR, l: "Planes de mejora NT 234" }])}
         ${bloque("Evolución mensual del Indicador Global institucional (2 medidas de prevención ejecutadas)", chartBarsV(ntMes, { pct: true, max: 100, meta: N.meta, h: 190 }), "ia-avoid")}

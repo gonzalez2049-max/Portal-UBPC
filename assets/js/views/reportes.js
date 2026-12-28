@@ -247,6 +247,9 @@
 
       + pilar(PILARES[0])
       + progR("Norma Técnica 234 · Prevención de LPP", resumen(repNT234().body, [/resumen por unidad/i, /planes de mejora/i]))
+      + (S().all("rondasClinicas").length && U.rondas && U.rondas.api ? progR("Rondas Clínicas UBPC", (() => { const g = rondasAgregado(U.rondas.api.all());
+          return kpiRow([{ v: g.n, l: "Rondas realizadas" }, { v: g.unidades.length, l: "Unidades intervenidas" }, { v: g.pAdec == null ? "—" : g.pAdec + "%", l: "Comprensión adecuada" }, { v: g.cs.length ? g.cerr + "/" + g.cs.length : "—", l: "Compromisos cumplidos" }])
+            + table(["Buena práctica", "Rondas"], g.practicas.map(x => [esc(x.l), x.v]), ["l", "c"]); })()) : "")
       + (indOtros.length ? progR("Indicadores de cuidado (UBPC)", resumen(repIndicadores(i => !esRNAOind(i)).body, [/requieren acci/i])) : "")
       + progR("Intervenciones y gestión de apoyo", kpiRow([
         { v: accRNAO.length, l: "Acciones de mejora pendientes" },
@@ -393,7 +396,7 @@
     const champs = all("redChampion");
     // Inicio de los registros del portal: un período que termina antes de esa
     // fecha no tiene información (no es 0), así no se compara contra "vacío".
-    const COLS = ["evaluacionesRNAO","nt234","actividades","colaboraciones","apoyoMejora","planesIntervencion","planesNT234","documentos","entrenamientoBPSO","codigosInternos","redChampion"];
+    const COLS = ["evaluacionesRNAO","nt234","rondasClinicas","actividades","colaboraciones","apoyoMejora","planesIntervencion","planesNT234","documentos","entrenamientoBPSO","codigosInternos","redChampion"];
     let inicio = null;
     COLS.forEach(c => all(c).forEach(r => { [r.fechaCreacion, fechaDe(r), r.fechaSolicitud].forEach(v => { const i = ymIdx(v); if (i != null && (inicio == null || i < inicio)) inicio = i; }); }));
     transf().forEach(e => { const i = ymIdx(e.fecha); if (i != null && (inicio == null || i < inicio)) inicio = i; });
@@ -408,6 +411,9 @@
       bloques: [
         { t: "Apoyo y mejora continua", ic: "🛠️", c: "#0f8f83", items: [
           { l: "Procesos intervenidos", f: contar("apoyoMejora"), src: "Apoyo y mejora · procesos" },
+          { l: "Rondas clínicas realizadas", f: contar("rondasClinicas"), src: "Rondas Clínicas UBPC (NT 234 y BPSO)" },
+          { l: "Unidades intervenidas en rondas", f: p => { const l = all("rondasClinicas"); if (!l.length) return null; return new Set(l.filter(r => enPer(r.fecha, p)).map(r => r.unidad).filter(Boolean)).size; }, src: "Rondas Clínicas UBPC" },
+          { l: "Compromisos de rondas cumplidos", f: p => { const l = all("rondasClinicas"); if (!l.length) return null; return l.reduce((n, r) => n + (r.compromisos || []).filter(c => c.estado === "Cerrado" && enPer(c.cerradoEl || c.fechaSeg, p)).length, 0); }, src: "Compromisos cerrados en el período" },
           { l: "Planes de mejora activos", f: p => { const l = planes(); if (!l.length) return null; return l.filter(o => !o.cerr && hastaFin(o.ini, p)).length; }, snap: true, src: "Planes RNAO + NT 234 abiertos" },
           { l: "Planes de mejora finalizados", f: p => { const l = planes(); if (!l.length) return null; return l.filter(o => o.cerr && enPer(o.fin, p)).length; }, src: "Planes cerrados / entregados en el período" }
         ] },
@@ -1282,12 +1288,136 @@
     };
   }
 
+  /* ---------- Rondas Clínicas UBPC (Pilar 1 · Mejora continua) ----------
+     Se alimenta solo del módulo de Rondas Clínicas (colección rondasClinicas):
+     no crea ni copia registros. Dos modos: consolidado e individual. */
+  function rondasPeriodo(sel) {
+    const tipo = PER_TIPOS[sel.tipo] ? sel.tipo : "mes";
+    const actual = perActual(tipo);
+    const per = sel.start != null && sel.tipo === tipo && sel.start <= actual.start ? perDe(tipo, sel.start) : actual;
+    return { tipo, actual, per };
+  }
+  // Datos agregados de un conjunto de rondas (para el reporte, el consolidado y el Informe Anual)
+  function rondasAgregado(list) {
+    const A = U.rondas.api, arr = A.arr;
+    const cs = []; list.forEach(r => arr(r.compromisos).forEach(c => cs.push(Object.assign({ ronda: r }, c))));
+    const cnt = (getter, excl) => { const m = new Map(); list.forEach(r => getter(r).forEach(x => { if (!x || (excl && excl.includes(x))) return; m.set(x, (m.get(x) || 0) + 1); })); return [...m.entries()].map(([l, v]) => ({ l, v })).sort((a, b) => b.v - a.v); };
+    const compr = {}; A.COMPR.concat(["Sin evaluar"]).forEach(k => compr[k] = 0); list.forEach(r => compr[A.comprDe(r)]++);
+    const evC = list.length - compr["Sin evaluar"];
+    return {
+      n: list.length, func: list.reduce((n, r) => n + (Number(r.funcionarios) || 0), 0),
+      unidades: [...new Set(list.map(r => r.unidad).filter(Boolean))].sort(),
+      practicas: cnt(r => [A.practicaDe(r)]), temas: cnt(r => A.conOtro(r.temas, r.temasOtro)),
+      barreras: cnt(r => A.conOtro(r.barreras, r.barrerasOtro), [A.SIN_BAR]), facilitadores: cnt(r => A.conOtro(r.facilitadores, r.facilitadoresOtro)),
+      interv: cnt(r => A.conOtro(r.intervenciones, r.intervencionesOtro)),
+      retro: list.filter(r => arr(r.intervenciones).includes("Retroalimentación")).length,
+      compr, evC, pAdec: evC ? Math.round(compr["Adecuada"] / evC * 100) : null,
+      cs, cerr: cs.filter(c => c.estado === "Cerrado").length, proc: cs.filter(c => c.estado === "En proceso").length,
+      pend: cs.filter(c => (c.estado || "Pendiente") === "Pendiente").length, venc: cs.filter(A.vencido).length,
+      pCump: cs.length ? Math.round(cs.filter(c => c.estado === "Cerrado").length / cs.length * 100) : null,
+      res: A.RESULTADOS.map(k => ({ l: k, v: cs.filter(c => (c.resultado || "Pendiente de evaluación") === k).length, c: A.RES_C[k] }))
+    };
+  }
+  const semaf = (k, txt) => { const C = (U.rondas && U.rondas.api.COMPR_C) || {}; const c = C[k] || "#8a94a6";
+    return `<span style="display:inline-block;padding:1px 8px;border-radius:10px;background:${c};color:#fff;font-weight:700;font-size:9pt;white-space:nowrap">● ${esc(txt || k)}</span>`; };
+  const semafDist = compr => ["Adecuada", "Parcial", "Insuficiente"].filter(k => compr[k]).map(k => semaf(k, k + " " + compr[k])).join(" ") || '<span class="muted">Sin evaluar</span>';
+  function repRondas() {
+    if (!U.rondas || !U.rondas.api) return { titulo: "Rondas Clínicas UBPC", periodo: "", body: `<p class="muted">El módulo de Rondas Clínicas no está disponible.</p>` };
+    const A = U.rondas.api, arr = A.arr;
+    const sel = Object.assign({ modo: "consolidado", tipo: "mes", start: null, unidad: "Todas", practica: "Todas", id: "" }, S().getConfig("reporte.rondas.sel", {}) || {});
+    const { tipo, actual, per } = rondasPeriodo(sel);
+    const todas = A.all();
+    const filtro = (r, p) => A.dia(r) && enPer(A.dia(r), p) && (sel.unidad === "Todas" || r.unidad === sel.unidad) && (sel.practica === "Todas" || A.practicaDe(r) === sel.practica);
+    const list = todas.filter(r => filtro(r, per));
+    const opts = []; for (let k = 0; k < (tipo === "mes" ? 24 : tipo === "trim" ? 12 : tipo === "sem" ? 8 : 5); k++) { const p = perPrev(actual, k); opts.push(`<option value="${p.start}" ${p.start === per.start ? "selected" : ""}>${esc(perLabel(p))}</option>`); }
+    const unis = [...new Set(todas.map(r => r.unidad).filter(Boolean))].sort(), pracs = [...new Set(todas.map(A.practicaDe))].sort();
+    if (sel.modo === "individual" && !list.some(r => r.id === sel.id)) sel.id = list.length ? list[0].id : "";
+    const selector = `<div class="rcg-sel no-print">
+      <label>Informe<select class="select" data-rr="modo"><option value="consolidado"${sel.modo === "consolidado" ? " selected" : ""}>Consolidado</option><option value="individual"${sel.modo === "individual" ? " selected" : ""}>Individual (una ronda)</option></select></label>
+      <label>Tipo de período<select class="select" data-rr="tipo">${Object.keys(PER_TIPOS).map(t => `<option value="${t}" ${t === tipo ? "selected" : ""}>${PER_TIPOS[t].l}</option>`).join("")}</select></label>
+      <label>Período<select class="select" data-rr="start">${opts.join("")}</select></label>
+      <label>Unidad<select class="select" data-rr="unidad"><option value="Todas">Todas</option>${unis.map(u => `<option${u === sel.unidad ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
+      <label>Buena práctica<select class="select" data-rr="practica"><option value="Todas">Todas</option>${pracs.map(u => `<option${u === sel.practica ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
+      ${sel.modo === "individual" ? `<label>Ronda<select class="select" data-rr="id">${list.map(r => `<option value="${esc(r.id)}"${r.id === sel.id ? " selected" : ""}>${esc(A.fd(r.fecha) + " · " + (r.unidad || "") + " · " + (r.codigo || ""))}</option>`).join("") || "<option>Sin rondas en el período</option>"}</select></label>` : ""}</div>`;
+    const filtrosTxt = [sel.unidad !== "Todas" ? sel.unidad : "", sel.practica !== "Todas" ? sel.practica : ""].filter(Boolean).join(" · ");
+    const bind = box => box.querySelectorAll("[data-rr]").forEach(el => el.onchange = () => {
+      const o = Object.assign({}, sel, { [el.dataset.rr]: el.dataset.rr === "start" ? Number(el.value) : el.value });
+      if (el.dataset.rr === "tipo") o.start = null;
+      S().setConfig("reporte.rondas.sel", o); renderReport("rondas", { keepScroll: true }); });
+    const lst = (l, o) => esc(A.conOtro(l, o).join(", ") || "—");
+    const excelRows = list.map(r => ({ "Código": r.codigo || "", Fecha: A.fh(r.fecha), Unidad: r.unidad || "", "Buena práctica": A.practicaDe(r), Profesional: r.profesional || "",
+      Funcionarios: r.funcionarios, Temas: A.conOtro(r.temas, r.temasOtro).join(", "), Barreras: A.conOtro(r.barreras, r.barrerasOtro).join(", "),
+      Intervenciones: A.conOtro(r.intervenciones, r.intervencionesOtro).join(", "), "Comprensión": A.comprDe(r), Compromisos: arr(r.compromisos).length,
+      "Compromisos cerrados": arr(r.compromisos).filter(c => c.estado === "Cerrado").length }));
+    const excel = { headers: Object.keys(excelRows[0] || { "Código": "" }), rows: excelRows };
+
+    /* ----- Individual ----- */
+    if (sel.modo === "individual") {
+      const r = list.find(x => x.id === sel.id);
+      if (!r) return { titulo: "Informe individual de Ronda Clínica", periodo: perLabel(per), filtros: filtrosTxt, body: selector + `<p class="muted">Sin rondas registradas en el período seleccionado.</p>`, bind, excel };
+      const fila = (l, v) => `<tr><th style="width:30%;text-align:left">${esc(l)}</th><td style="text-align:left">${v}</td></tr>`;
+      const cs = arr(r.compromisos);
+      const body = selector + `<h3 class="rcg-h">1. Identificación de la ronda</h3>
+        <table class="rep-tbl"><tbody>${fila("Código", esc(r.codigo || "—"))}${fila("Fecha y hora", esc(A.fh(r.fecha)))}${fila("Unidad clínica", "<b>" + esc(r.unidad || "—") + "</b>")}
+        ${fila("Programa · buena práctica evaluada", esc(A.practicaDe(r)))}${fila("Profesional responsable", esc(r.profesional || "—"))}${fila("Funcionarios abordados", esc(String(r.funcionarios ?? "—")))}
+        ${fila("Motivo", esc(A.conOtro([r.motivo], r.motivoOtro)[0] || "—"))}</tbody></table>
+        <h3 class="rcg-h">2. Buenas prácticas y temas abordados</h3><p>${lst(r.temas, r.temasOtro)}</p>
+        <h3 class="rcg-h">3. Hallazgos y barreras identificadas</h3>
+        <table class="rep-tbl"><tbody>${fila("Barreras", lst(r.barreras, r.barrerasOtro))}${fila("Facilitadores", lst(r.facilitadores, r.facilitadoresOtro))}${fila("Observaciones", esc(r.observaciones || "—"))}</tbody></table>
+        <h3 class="rcg-h">4. Comprensión del personal</h3><p>${semaf(A.comprDe(r))}</p>
+        <h3 class="rcg-h">5. Intervenciones y retroalimentación realizadas</h3><p>${lst(r.intervenciones, r.intervencionesOtro)}</p>
+        <h3 class="rcg-h">6. Compromisos de mejora, responsables y plazos</h3>
+        ${table(["Barrera", "Acción comprometida", "Responsable", "Plazo", "Estado", "Resultado"], cs.map(c => [esc(c.barrera), esc(c.accion), esc(c.responsable), esc(A.fd(c.fechaSeg)),
+          `<span style="color:${A.vencido(c) ? "#c62f3b" : c.estado === "Cerrado" ? "#1f9d57" : "#b86e12"};font-weight:700">${esc(A.vencido(c) ? "Vencido" : c.estado || "Pendiente")}</span>`, esc(c.resultado || "Pendiente de evaluación")]), ["l", "l", "l", "c", "c", "c"])}
+        ${cs.length ? "" : '<p class="muted">La ronda no requirió compromisos de seguimiento.</p>'}`;
+      return { titulo: "Informe individual de Ronda Clínica", periodo: A.fh(r.fecha), filtros: (r.unidad || "") + " · " + A.practicaDe(r), body, bind, excel };
+    }
+
+    /* ----- Consolidado ----- */
+    const G = rondasAgregado(list);
+    const prev = perPrev(per), Gp = rondasAgregado(todas.filter(r => filtro(r, prev)));
+    const dlt = (a, b, pct) => (a == null || b == null) ? "" : `<div class="rcg-kpi__d">${deltaFmt(a, b, pct)} <span class="muted">vs ${esc(perCorto(prev))}</span></div>`;
+    const k = (v, l, c, d) => `<td class="rcg-kpi" style="border-top-color:${c}"><div class="rcg-kpi__v" style="color:${c}">${v == null ? "—" : v}</div><div class="rcg-kpi__l">${esc(l)}</div>${d || ""}</td>`;
+    const kpis = `<table class="rcg-kpis"><tbody><tr>
+      ${k(G.n, "Rondas realizadas", "#0f8f83", dlt(G.n, Gp.n))}${k(G.unidades.length, "Unidades intervenidas", "#176ac0", dlt(G.unidades.length, Gp.unidades.length))}
+      ${k(G.func, "Funcionarios abordados", "#7a5cd0", dlt(G.func, Gp.func))}${k(G.pAdec == null ? "—" : G.pAdec + "%", "Comprensión adecuada", "#1f9d57", dlt(G.pAdec, Gp.pAdec, true))}
+      ${k(G.pCump == null ? "—" : G.pCump + "%", "Compromisos cumplidos", "#e0912f", G.cs.length ? `<div class="rcg-kpi__d">${G.cerr} de ${G.cs.length}${G.venc ? ` · <b style="color:#c62f3b">${G.venc} vencido(s)</b>` : ""}</div>` : "")}
+    </tr></tbody></table>`;
+    const porU = G.unidades.map(un => { const l = list.filter(r => r.unidad === un), g = rondasAgregado(l);
+      return [`<b>${esc(un)}</b>`, g.n, g.func, esc(g.practicas.map(x => x.l).join(", ")), semafDist(g.compr), esc((g.barreras[0] || {}).l || "—"), `${g.cerr}/${g.cs.length}`]; });
+    const porP = G.practicas.map(p => { const l = list.filter(r => A.practicaDe(r) === p.l), g = rondasAgregado(l);
+      return [`<b>${esc(p.l)}</b>`, g.n, g.unidades.length, esc(g.temas.slice(0, 3).map(x => x.l).join(", ") || "—"), semafDist(g.compr), g.pAdec == null ? "—" : g.pAdec + "%"]; });
+    const top = (items, tot) => items.slice(0, 8).map(x => [esc(x.l), x.v, tot ? Math.round(x.v / tot * 100) + "%" : "—"]);
+    const compRows = G.cs.slice().sort((a, b) => String(a.fechaSeg).localeCompare(String(b.fechaSeg))).map(c => [esc(c.ronda.unidad), esc(c.barrera), esc(c.accion), esc(c.responsable), esc(A.fd(c.fechaSeg)),
+      `<span style="color:${A.vencido(c) ? "#c62f3b" : c.estado === "Cerrado" ? "#1f9d57" : "#b86e12"};font-weight:700">${esc(A.vencido(c) ? "Vencido" : c.estado || "Pendiente")}</span>`]);
+    const serie = [5, 4, 3, 2, 1, 0].map(j => { const p = perPrev(per, j), g = rondasAgregado(todas.filter(r => filtro(r, p))); return { p, g }; });
+    const mx = Math.max(1, ...serie.map(x => x.g.n));
+    const evo = serie.map(({ p, g }) => [`<b>${esc(perLabel(p))}</b>`, `<div style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;height:9px;width:${Math.round(g.n / mx * 90)}px;background:#0f8f83;border-radius:3px"></span>${g.n}</div>`,
+      g.unidades.length, g.func, g.pAdec == null ? "—" : g.pAdec + "%", g.cs.length ? g.pCump + "%" : "—"]);
+    const body = selector + kpis
+      + `<h3 class="rcg-h">1. Unidades clínicas intervenidas</h3>` + table(["Unidad", "Rondas", "Funcionarios", "Buenas prácticas evaluadas", "Comprensión del personal", "Barrera principal", "Compromisos cerrados"], porU, ["l", "c", "c", "l", "c", "l", "c"])
+      + `<h3 class="rcg-h">2. Buenas prácticas clínicas evaluadas</h3>` + table(["Buena práctica", "Rondas", "Unidades", "Temas más abordados", "Comprensión", "% adecuada"], porP, ["l", "c", "c", "l", "c", "c"])
+      + `<h3 class="rcg-h">3. Principales hallazgos y barreras identificadas</h3>` + table(["Barrera", "Rondas", "% de rondas"], top(G.barreras, G.n), ["l", "c", "c"])
+      + (G.facilitadores.length ? `<h4>Facilitadores identificados</h4>` + table(["Facilitador", "Rondas", "% de rondas"], top(G.facilitadores, G.n), ["l", "c", "c"]) : "")
+      + `<h3 class="rcg-h">4. Resultados de comprensión del personal</h3>` + (G.n ? `<p>${["Adecuada", "Parcial", "Insuficiente", "Sin evaluar"].map(x => semaf(x, `${x}: ${G.compr[x]} (${Math.round(G.compr[x] / G.n * 100)}%)`)).join(" &nbsp;")}</p>
+        <p class="muted" style="font-size:9pt">Verde: el equipo comprende y aplica la práctica · Amarillo: comprensión parcial, requiere refuerzo · Rojo: comprensión insuficiente, requiere intervención.</p>` : `<p class="muted">Sin datos para el período.</p>`)
+      + `<h3 class="rcg-h">5. Intervenciones y retroalimentaciones realizadas</h3>` + table(["Intervención", "Rondas", "% de rondas"], top(G.interv, G.n), ["l", "c", "c"])
+      + (G.n ? `<p style="font-size:10pt">Rondas con retroalimentación al equipo: <b>${G.retro}</b> de ${G.n}.</p>` : "")
+      + `<h3 class="rcg-h">6. Compromisos de mejora, responsables y plazos</h3>` + table(["Unidad", "Barrera", "Acción comprometida", "Responsable", "Plazo", "Estado"], compRows, ["l", "l", "l", "l", "c", "c"])
+      + `<h3 class="rcg-h">7. Estado de cumplimiento de los compromisos</h3>` + (G.cs.length ? kpiRow([{ v: G.cerr, l: "Cerrados" }, { v: G.proc, l: "En proceso" }, { v: G.pend, l: "Pendientes" }, { v: G.venc, l: "Vencidos" }])
+        + table(["Resultado de la evaluación", "Compromisos", "%"], G.res.filter(x => x.v).map(x => [`<span style="color:${x.c};font-weight:700">● ${esc(x.l)}</span>`, x.v, Math.round(x.v / G.cs.length * 100) + "%"]), ["l", "c", "c"]) : `<p class="muted">Sin compromisos en el período.</p>`)
+      + `<h3 class="rcg-h">8. Evolución y comparación entre períodos</h3>` + table(["Período", "Rondas", "Unidades", "Funcionarios", "Comprensión adecuada", "Compromisos cumplidos"], evo, ["l", "l", "c", "c", "c", "c"])
+      + `<p class="rcg-nota">Fuente: módulo Rondas Clínicas UBPC (NT 234 y Programa BPSO). Datos calculados automáticamente, sin digitación adicional. No contiene datos identificables de pacientes.</p>`;
+    return { titulo: "Informe consolidado de Rondas Clínicas UBPC", periodo: perLabel(per), filtros: filtrosTxt, body, bind, excel };
+  }
+
   const REPORTS = [
     { key: "sdgc", oculto: true, title: "Informe de Gestión UBPC · SDGC", icon: "📘", desc: "Informe completo de todo lo trabajado por la UBPC, por área, con datos e intervenciones, para entregar a la SDGC.", build: repInformeSDGC },
     { key: "consolidado", title: "Reporte Consolidado de Gestión UBPC", icon: "🏛️", desc: "Resumen ejecutivo por cartera de servicios, con período seleccionable y comparación con el período anterior.", build: repConsolidado },
     { key: "rnao", title: "Programa RNAO", icon: "🧭", desc: "Cumplimiento, evaluaciones y acciones de mejora.", build: repRNAO },
     { key: "champion", title: "Estado Red Champion HUAP", icon: "⭐", desc: "Champions por unidad, participación, transferencia a los equipos y quiénes requieren seguimiento.", build: repChampion },
     { key: "nt234", oculto: true, title: "Norma Técnica 234", icon: "🛡️", desc: "Prevención de LPP: cumplimiento por unidad y planes de mejora.", build: repNT234 },
+    { key: "rondas", title: "Rondas Clínicas UBPC", icon: "🩺", desc: "Pilar 1 · Informe consolidado (por unidad, buena práctica y período) o individual de cada ronda: hallazgos, comprensión, compromisos y evolución.", build: repRondas },
     { key: "nt234a4", title: "Informe institucional NT 234 (A4)", icon: "🏛️", desc: "Mensual, comparativo trimestral y anual de cumplimiento, con epidemiología de LPP, análisis y firmas.", build: repNT234A4 },
     { key: "lpp", title: "Vigilancia epidemiológica de LPP", icon: "🩹", desc: "Incidencia, tendencia mensual, unidades, categorías, dispositivos, planes de mejora y conclusiones.", build: repLPP },
     { key: "capacitacion", title: "Capacitación y cobertura", icon: "🎓", desc: "Actividades, personas capacitadas y cobertura.", build: repCapacitacion },
@@ -1329,7 +1459,7 @@
   const MOD_LINK = { champion: ["#/coord/m3?tab=champion", "Ir a Red Champion"], rnao: ["#/coord/m3", "Ir a Programa RNAO"], nt234a4: ["#/coord/m1?tab=nt234", "Ir a NT 234"], nt234: ["#/coord/m1?tab=nt234", "Ir a NT 234"],
     lpp: ["#/coord/m1?tab=nt234&sub=epi", "Ir a Epidemiología LPP"], capacitacion: ["#/coord/m4?tab=capacitacion", "Ir a Capacitación"], indicadores: ["#/coord/indicadores", "Ir a Indicadores"],
     capacidad: ["#/coord/indicadores?tab=capacidad", "Ir a Capacidad Operativa"], ico: ["#/coord/indicadores?tab=capacidad", "Ir a Capacidad Operativa"], evidencia: ["#/coord/m4?tab=evi", "Ir a EVI"],
-    documental: ["#/coord/m2", "Ir a Gestión Documental"], reuniones: ["#/coord/m2?tab=reuniones", "Ir a Reuniones"] };
+    documental: ["#/coord/m2", "Ir a Gestión Documental"], reuniones: ["#/coord/m2?tab=reuniones", "Ir a Reuniones"], rondas: ["#/coord/m1?tab=nt234&sub=rondas", "Ir a Rondas Clínicas"] };
   function renderReport(key, opts) {
     const def = REPORTS.find(r => r.key === key); if (!def) return;
     const rep = def.build();

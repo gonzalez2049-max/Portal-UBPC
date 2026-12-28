@@ -3556,3 +3556,7 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .tk-fold>summary::-webkit-details-marker{display:none}
 .tk-fold>summary span{font-weight:500;color:var(--text-muted);font-size:12.5px;margin-left:.4rem}
 .tk-fold[open]>summary{border-bottom:1px solid var(--border)}.tk-fold>.tk-box{margin:1rem}
+
+.rcx-sec--compr [data-v="Adecuada"].is-on{background:#1f9d57;border-color:#1f9d57;color:#fff}
+.rcx-sec--compr [data-v="Parcial"].is-on{background:#e0912f;border-color:#e0912f;color:#fff}
+.rcx-sec--compr [data-v="Insuficiente"].is-on{background:#c62f3b;border-color:#c62f3b;color:#fff}

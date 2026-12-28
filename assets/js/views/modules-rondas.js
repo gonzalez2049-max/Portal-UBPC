@@ -20,6 +20,12 @@
   const progDe = r => r && r.programa === "BPSO" ? "BPSO" : "NT 234";   // registros antiguos = NT 234
   const guiasBPSO = () => { const g = (U.data.CAT.guiasArea || []).slice(); S().all("guiasBPSO").forEach(x => { const n = x.area || x.nombre; if (n && !g.includes(n)) g.push(n); }); return g; };
   const TEMAS_BPSO = ["Recomendaciones de la guía", "Valoración según la guía", "Intervenciones de la guía", "Registro e indicadores de la guía", "Educación al paciente y familia", "Rol de los Champions", "Barreras de implementación", "Otros"];
+  // Comprensión del personal tras la ronda (semáforo)
+  const COMPR = ["Adecuada", "Parcial", "Insuficiente"];
+  const COMPR_C = { "Adecuada": "#1f9d57", "Parcial": "#e0912f", "Insuficiente": "#c62f3b", "Sin evaluar": "#8a94a6" };
+  const comprDe = r => COMPR.includes(r && r.comprension) ? r.comprension : "Sin evaluar";
+  // Buena práctica clínica evaluada en la ronda
+  const practicaDe = r => progDe(r) === "BPSO" ? "BPSO · " + (r.guia || "Guía sin especificar") : "NT 234 · Prevención de LPP";
   const MOTIVOS = ["Acompañamiento programado", "Brecha identificada en auditoría", "Solicitud de la unidad", "Seguimiento de intervención", "Refuerzo de buenas prácticas", "Otro"];
   const TEMAS = ["Valoración y reevaluación del riesgo", "Plan preventivo", "Cambios de posición", "Superficies de apoyo", "Protección de prominencias óseas", "Manejo de humedad y DAI", "Prevención de LPP asociadas a dispositivos médicos", "Evaluación nutricional", "Registros clínicos", "Otros"];
   const BARRERAS = ["Brecha de conocimiento", "Dificultades en la aplicación clínica", "Falta de insumos", "Sobrecarga asistencial", "Organización del trabajo", "Dificultades en los registros", "Comunicación del equipo", "Resistencia al cambio", "Condición clínica del paciente", "Sin barreras identificadas", "Otra"];
@@ -166,7 +172,7 @@
     body.innerHTML = `<div class="lpx-bar no-print"><div class="lpx-bar__l">
         <select class="select lpx-sel" id="rcx-anio" aria-label="Año">${ys.map(y => `<option${y === st.anio ? " selected" : ""}>${y}</option>`).join("")}</select>
         <select class="select lpx-sel" id="rcx-uni" aria-label="Unidad"><option value="Todas">Todas las unidades</option>${unis.map(u => `<option${u === st.uni ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></div>
-        <div class="lpx-bar__r"><button class="btn btn--ghost btn--sm" id="rcx-meta">🎯 Meta anual: ${meta}</button><button class="btn btn--ghost btn--sm" id="rcx-print">🖨️ Imprimir</button><button class="btn btn--primary btn--sm" data-go-new>＋ Nueva ronda</button></div></div>
+        <div class="lpx-bar__r"><a class="btn btn--ghost btn--sm" href="#/coord/reportes?rep=rondas">📑 Reporte institucional</a><button class="btn btn--ghost btn--sm" id="rcx-meta">🎯 Meta anual: ${meta}</button><button class="btn btn--ghost btn--sm" id="rcx-print">🖨️ Imprimir</button><button class="btn btn--primary btn--sm" data-go-new>＋ Nueva ronda</button></div></div>
       <div id="rcx-dash">
       ${alertaVencidos(box, list)}
       <div class="lpx-kpis rcx-kpis">
@@ -242,6 +248,7 @@
       <div class="rcx-sec rcx-sec--id"><label class="rcx-lbl">3 · Identificar · Barreras * </label>${chips("barreras", BARRERAS, v.barreras, true)}${otroInp("barreras", v.barrerasOtro, arr(v.barreras).includes("Otra"))}</div>
       <div class="rcx-sec"><label class="rcx-lbl">4 · Facilitadores identificados</label>${chips("facilitadores", FACILITADORES, v.facilitadores, true)}${otroInp("facilitadores", v.facilitadoresOtro, arr(v.facilitadores).includes("Otros"))}</div>
       <div class="rcx-sec"><label class="rcx-lbl">5 · Intervenir · Intervención realizada *</label>${chips("intervenciones", INTERV, v.intervenciones, true)}${otroInp("intervenciones", v.intervencionesOtro, arr(v.intervenciones).includes("Otra"))}</div>
+      <div class="rcx-sec rcx-sec--compr"><label class="rcx-lbl">Evaluar · Comprensión del personal <small>semáforo: cómo quedó el equipo tras la ronda</small></label>${chips("comprension", COMPR, v.comprension ? [v.comprension] : [], false)}</div>
       <div class="rcx-sec"><label class="rcx-lbl">Observaciones <small>breve · no registrar datos identificables de pacientes (nombre, RUT, ficha, cama)</small></label><textarea class="textarea" name="observaciones" maxlength="500" rows="2">${esc(v.observaciones || "")}</textarea></div>
       <div class="rcx-sec rcx-sec--seg"><label class="rcx-lbl">6 · Comprometer · ¿Requiere seguimiento?</label>
         <div class="rcx-yn" data-yn><button type="button" class="rcx-chip${reqSeg ? " is-on" : ""}" data-yn-v="1">Sí</button><button type="button" class="rcx-chip${!reqSeg ? " is-on" : ""}" data-yn-v="0">No</button></div>
@@ -298,7 +305,7 @@
         motivo: sel("motivo")[0] || "", motivoOtro: otro("motivo"), temas: sel("temas"), temasOtro: otro("temas"),
         barreras: sel("barreras"), barrerasOtro: otro("barreras"), facilitadores: sel("facilitadores"), facilitadoresOtro: otro("facilitadores"),
         intervenciones: sel("intervenciones"), intervencionesOtro: otro("intervenciones"), observaciones: f.elements.observaciones.value.trim(),
-        requiereSeguimiento: !compBox.hidden
+        requiereSeguimiento: !compBox.hidden, comprension: sel("comprension")[0] || ""
       };
       const falta = [];
       if (d.programa === "BPSO" && !d.guia) falta.push("guía BPSO");
@@ -601,5 +608,7 @@
     @media (max-width:600px){.rcx-kpis{grid-template-columns:1fr 1fr}.rcx-g4,.rcx-g3{grid-template-columns:1fr}.rcx-span2{grid-column:auto}.rcx-chip{font-size:14px;padding:.5rem .8rem;min-height:40px}.rcx-form__f{flex-direction:column;align-items:stretch}.rcx-form__f .btn{flex:1}.rcx-mes{gap:.15rem}.rcx-tl__i{grid-template-columns:1fr}}`;
   if (!document.getElementById("rcx-css")) { const s = document.createElement("style"); s.id = "rcx-css"; s.textContent = CSS; document.head.appendChild(s); }
 
-  U.rondas = { render, stats, recurrentes, compromisos: list => compromisos(list || rondasAll()), progDe, COL };
+  U.rondas = { render, stats, recurrentes, compromisos: list => compromisos(list || rondasAll()), progDe, COL,
+    // API de solo lectura para reportes (Pilar 1, consolidado e Informe Anual): una sola fuente, sin duplicar registros.
+    api: { all: rondasAll, progDe, practicaDe, comprDe, COMPR, COMPR_C, vencido, evaluada, conOtro, arr, dia, fh, fd, SIN_BAR, RESULTADOS, RES_C, PROG_LBL } };
 })();
