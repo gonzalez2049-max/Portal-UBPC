@@ -255,7 +255,7 @@
   const ORIGEN_COL = { documentos: "Documentos institucionales", docsTrabajo: "Documentos de trabajo", reuniones: "Reuniones / actas", acuerdos: "Acuerdos",
     actividades: "Capacitación", colaboraciones: "Red de colaboración", accionesRNAO: "Acciones RNAO", edicionesEVI: "Boletín EVI", edicionesEVIClinico: "EVI Clínico",
     entrenamientoBPSO: "Entrenamiento BPSO", planesIntervencion: "Planes de intervención RNAO", protocolosEnf: "Control de protocolos", evidenciaSemana: "Evidencia de la semana",
-    kanban: "Tareas", solicitudes: "Enlace con el Referente", articulaciones: "Articulaciones", rondasClinicas: "Rondas Clínicas UBPC" };
+    kanban: "Tareas", solicitudes: "Enlace con el Referente", articulaciones: "Articulaciones", planesOperativos: "Planes operativos", rondasClinicas: "Rondas Clínicas UBPC" };
   const PREF_LABEL = { DOC: "Documento", INF: "Informe técnico", AUD: "Auditoría", EDU: "Material educativo", FIC: "Ficha / instrumento", PPT: "Presentación",
     PRO: "Protocolo enfermería", PIN: "Plan intervención RNAO", REU: "Acta / reunión", ACU: "Acuerdo", CAP: "Capacitación", COL: "Colaboración",
     EVI: "Boletín EVI", EVIC: "EVI Clínico", SOL: "Solicitud", TAR: "Tarea", ENT: "Entrenamiento BPSO", ACC: "Acción RNAO", EVA: "Evidencia", ART: "Articulación", RON: "Ronda clínica" };
@@ -294,7 +294,7 @@
   const RUTA_COL = { documentos: "#/coord/m2?tab=documentos", docsTrabajo: "#/coord/m2?tab=docs", protocolosEnf: "#/coord/m2?tab=protocolos",
     reuniones: "#/coord/m2?tab=reuniones", acuerdos: "#/coord/m2?tab=reuniones", colaboraciones: "#/coord/m2?tab=respaldos",
     edicionesEVI: "#/coord/m4?tab=evi", edicionesEVIClinico: "#/coord/m4?tab=evi", entrenamientoBPSO: "#/coord/m4?tab=capbpso", actividades: "#/coord/m4?tab=capbpso",
-    planesIntervencion: "#/coord/m3?tab=planes", accionesRNAO: "#/coord/m3", solicitudes: "#/coord/enlace", rondasClinicas: "#/coord/m1?tab=nt234&sub=rondas" };
+    planesIntervencion: "#/coord/m3?tab=planes", accionesRNAO: "#/coord/m3", solicitudes: "#/coord/enlace", planesOperativos: "#/coord/m3?tab=planes&fmt=cuadro", rondasClinicas: "#/coord/m1?tab=nt234&sub=rondas" };
   const CAMPOS_OCULTOS = /^(id|codigo|_.*|creado.*|actualizado.*|modificado.*|fechaCreacion|fechaModificacion|esquemaVersion|updatedAt|createdAt|year|evidencias|historial|owner.*|sync.*)$/i;
   const ETQ = { compromiso: "Compromiso", responsable: "Responsable", plazo: "Plazo", estado: "Estado", reunionOrigen: "Reunión de origen", observaciones: "Observaciones",
     numeroEdicion: "N.º de edición", version: "Versión", fechaEnvio: "Fecha de envío", titulo: "Título", tema: "Tema", fecha: "Fecha", nombre: "Nombre", tipo: "Tipo",

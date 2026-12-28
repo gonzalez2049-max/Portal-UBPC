@@ -20,6 +20,7 @@
     protocolo: { ic: "📋", c: "#be185d", lab: "Revisión de protocolo" },
     champion: { ic: "⭐", c: "#ca8a04", lab: "Convocatoria Champions" },
     ronda: { ic: "🩺", c: "#12b5a5", lab: "Ronda clínica" },
+    planOp: { ic: "📋", c: "#e0912f", lab: "Plan operativo" },
     seguimientoRonda: { ic: "🔁", c: "#e0912f", lab: "Seguimiento de ronda" },
     propio: { ic: "📌", c: "#e0526f", lab: "Evento propio" }
   };
@@ -60,7 +61,7 @@
     if (tipo === "protocolo") return "documental";
     if (tipo === "colaboracion") return /visita/.test(t) ? "visita" : /capacit|curso|taller/.test(t) ? "capacitacion" : /difus|exposic/.test(t) ? "difusion" : "reunion";
     if (tipo === "ronda") return "visita";
-    if (tipo === "planNT" || tipo === "accionRNAO" || tipo === "tarea" || tipo === "seguimientoRonda") return "plazo";
+    if (tipo === "planNT" || tipo === "accionRNAO" || tipo === "tarea" || tipo === "seguimientoRonda" || tipo === "planOp") return "plazo";
     return "";
   }
 
@@ -91,6 +92,9 @@
       ev.push(Object.assign({ iso, d: dateFromIso(iso), titulo, tipo, ruta }, opt || {}));
     };
     s.all("reuniones").forEach(r => push(r.fecha, r.tema || r.tipo || "Reunión", "reunion", "#/coord/m2?tab=reuniones"));
+    // Planes operativos (cuadro): plazo de cada acción
+    s.all("planesOperativos").forEach(pl => (pl.acciones || []).forEach(a => push(a.plazo, "Plan operativo " + (pl.programa || "") + " · " + (pl.unidad || "") + " · " + (a.accion || ""), "planOp",
+      pl.programa === "NT 234" ? "#/coord/m1?tab=nt234&sub=operativos" : "#/coord/m3?tab=planes&fmt=cuadro", { deadline: true, done: a.estado === "Completado" })));
     // Rondas clínicas (NT 234 y BPSO) y sus compromisos de seguimiento
     s.all("rondasClinicas").forEach(r => {
       const bp = r.programa === "BPSO", ruta = bp ? "#/coord/m3?tab=rondas" : "#/coord/m1?tab=nt234&sub=rondas";

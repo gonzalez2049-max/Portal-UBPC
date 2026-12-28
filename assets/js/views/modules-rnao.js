@@ -890,12 +890,18 @@
       u.confirmDelete("¿Eliminar este plan de intervención? El documento vinculado se conserva.", () => { S().remove("planesIntervencion", b.dataset.pldel); planList(box); }));
   }
 
+  // Dos formatos: plan de intervención completo y plan operativo (solo cuadro, compartido con NT 234)
+  let _planFmt = "completo";
   function planesTab(box, params) {
     if (params && params.plan) {
       const pl = S().get("planesIntervencion", params.plan);
       if (pl) { openPlanEditor(box, pl); return; }
     }
-    planList(box);
+    if (params && params.fmt) _planFmt = params.fmt;
+    box.innerHTML = `<div class="pop-sw no-print"><button class="pop-sw__b${_planFmt === "completo" ? " is-on" : ""}" data-pfmt="completo">📄 Plan de intervención completo</button><button class="pop-sw__b${_planFmt === "cuadro" ? " is-on" : ""}" data-pfmt="cuadro">📋 Plan operativo (cuadro)</button></div><div id="pl-body"></div>`;
+    box.querySelectorAll("[data-pfmt]").forEach(b => b.onclick = () => { _planFmt = b.dataset.pfmt; planesTab(box, {}); });
+    const inner = box.querySelector("#pl-body");
+    if (_planFmt === "cuadro" && U.planOp) U.planOp.render(inner, { programa: "RNAO / BPSO" }); else planList(inner);
   }
 
   // Generar un plan desde un indicador bajo meta (deja la brecha precargada)

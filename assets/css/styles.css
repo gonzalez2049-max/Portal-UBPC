@@ -3651,3 +3651,17 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .tend-heat{font-weight:800;font-size:12px;border:2px solid #fff;border-radius:6px}
 .tend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
 @media (max-width:760px){.tend-vis{margin-left:0}}
+
+/* Planes operativos (cuadro) */
+.pop-sw{display:inline-flex;background:#eef3f6;border-radius:999px;padding:3px;gap:2px;margin-bottom:.8rem}
+.pop-sw__b{border:none;background:transparent;font:inherit;font-size:13px;font-weight:700;padding:.4rem .9rem;border-radius:999px;cursor:pointer;color:#4a5b6e}
+.pop-sw__b.is-on{background:#fff;color:#0d5044;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.pop-card{border-top:4px solid var(--pc)}.pop-card__top{display:flex;justify-content:space-between;gap:.4rem;align-items:center}
+.pop-tag{font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 8px}.pop-tag--nt{background:#e3eefb;color:#1554b8}.pop-tag--rn{background:#efe9fb;color:#5b3fb0}
+.pop-est{font-size:10.5px;font-weight:800;color:#fff;border-radius:999px;padding:1px 8px}
+.pop-card__t{margin:.45rem 0 .15rem;font-size:14.5px}.pop-card__m{font-size:12px;color:var(--text-muted)}
+.pop-bar{height:6px;background:#eef2f6;border-radius:6px;margin:.4rem 0 .15rem;overflow:hidden}.pop-bar i{display:block;height:100%;background:#1f9d57}
+.pop-ed__h{display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem}.pop-ed__h h3{margin:0}
+.pop-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-bottom:.6rem}.pop-g__w{grid-column:1/-1}
+.pop-tbl td{vertical-align:top}.pop-tbl textarea{min-height:38px;resize:vertical}
+@media (max-width:800px){.pop-g{grid-template-columns:1fr}}
