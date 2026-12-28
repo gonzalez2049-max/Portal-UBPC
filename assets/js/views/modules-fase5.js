@@ -8,13 +8,13 @@
 
   /* ===================== MÓDULO 6 — NORMA TÉCNICA 234 ===================== */
   const M6_TABS = [
-    { key: "alertas", label: "Dashboard NT 234 · Alertas y Plan de Mejora" },
+    { key: "alertas", label: "Dashboard NT 234 · Alertas" },
+    { key: "operativos", label: "Planes operativos" },
     { key: "seguimiento", label: "Seguimiento NT 234" },
     { key: "epi", label: "Epidemiología LPP" },
-    { key: "rondas", label: "Rondas Clínicas UBPC" },
-    { key: "operativos", label: "Planes operativos" }
+    { key: "rondas", label: "Rondas Clínicas UBPC" }
   ];
-  const ntPrintTitle = k => ({ alertas: "Dashboard NT 234 · Alertas y Plan de Mejora", seguimiento: "Seguimiento NT 234", epi: "Epidemiología de LPP", rondas: "Rondas Clínicas UBPC" }[k] || "Norma Técnica 234");
+  const ntPrintTitle = k => ({ alertas: "Dashboard NT 234 · Alertas", seguimiento: "Seguimiento NT 234", epi: "Epidemiología de LPP", rondas: "Rondas Clínicas UBPC", operativos: "Planes operativos NT 234" }[k] || "Norma Técnica 234");
   // Indicadores de la NT 234. SON INDEPENDIENTES: cada uno tiene su propio
   // numerador y denominador y NO se suman ni promedian entre sí.
   //  1) Valoración de riesgo de LPP.
