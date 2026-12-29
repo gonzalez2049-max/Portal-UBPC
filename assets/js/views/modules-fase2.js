@@ -496,34 +496,60 @@
       + `<span class="tipo-chip__dot" style="background:${c}"></span>${u.esc(t)}</span>`;
   }
 
-  // KPIs de productividad documental (encima de la tabla)
+  // Tablero documental compacto: estado del inventario (orienta) + prioridades (operativo) + producción.
+  const DOC_EST_C = { "Vigente": "#1f9d57", "En revisión": "#e0912f", "Enviado a Calidad": "#1e6fd0", "Borrador": "#8a94a6", "Obsoleto": "#c62f3b" };
   function documentosKPIs(el) {
     if (!el) return;
-    const u = ui(), s = S();
-    const docs = s.all("documentos");
-    const total = docs.length;
-    const by = est => docs.filter(d => (d.estado || "") === est).length;
-    const vigentes = by("Vigente");
-    const enProceso = docs.filter(d => /borrador|revisi|enviado/i.test(d.estado || "")).length;
-    const revisados = docs.filter(d => /s[íi]/i.test(d.revisadoUBP || "")).length;
-    const pctRev = total ? Math.round(revisados / total * 100) : 0;
-    const yr = new Date().getFullYear();
-    const esteAnio = docs.filter(d => d.fecha && new Date(d.fecha).getFullYear() === yr).length;
-    const mes = new Date().getMonth();
-    const esteMes = docs.filter(d => d.fecha && new Date(d.fecha).getFullYear() === yr && new Date(d.fecha).getMonth() === mes).length;
-    const card = (lab, val, sub, color) => `<div class="card kpi" style="border-left-color:${color}">
-      <div class="kpi__label">${lab}</div><div class="kpi__value">${val}</div><div class="kpi__sub">${u.esc(sub)}</div></div>`;
-    const chips = CAT().estadosDoc.map(e => { const n = by(e); return n ? `<span style="display:inline-flex;align-items:center;gap:.35rem;margin:.15rem .5rem .15rem 0">${u.estadoBadge(e)}<strong>${n}</strong></span>` : ""; }).join("")
-      || `<span class="kpi__sub">Aún sin documentos.</span>`;
-    el.innerHTML = R().secHead("📌", "Resumen de indicadores", "Inventario documental de la UBPC") + `
-      <div class="grid grid--kpi" style="margin-bottom:.4rem">
-        ${card("Total documentos", total, "Registrados en la unidad", "var(--c-celeste)")}
-        ${card("Vigentes", vigentes, "Aprobados y en uso", "var(--verde)")}
-        ${card("En proceso", enProceso, "Borrador · revisión · Calidad", "var(--naranjo)")}
-        ${card("Con V°B° UBPC", revisados + " · " + pctRev + "%", "Revisados por la Unidad", pctRev >= 70 ? "var(--verde)" : "var(--morado)")}
-        ${card("Productividad " + yr, esteAnio, esteMes + " este mes", "var(--c-azul)")}
+    const u = ui(), docs = S().all("documentos"), total = docs.length;
+    if (!total) { el.innerHTML = ""; return; }
+    const by = est => docs.filter(d => (d.estado || "Borrador") === est).length;
+    const vig = by("Vigente"), obs = by("Obsoleto"), activos = total - obs;
+    const pctVig = activos ? Math.round(vig / activos * 100) : 0;
+    const orden = ["Vigente", "Enviado a Calidad", "En revisión", "Borrador", "Obsoleto"];
+    const segs = orden.map(e => ({ e, n: by(e) })).filter(x => x.n);
+    const bar = `<div class="dt-bar">${segs.map(x => `<i style="flex:${x.n};background:${DOC_EST_C[x.e]}" title="${u.esc(x.e)}: ${x.n}"></i>`).join("")}</div>
+      <div class="dt-leg">${segs.map(x => `<span><i style="background:${DOC_EST_C[x.e]}"></i>${u.esc(x.e)} <b>${x.n}</b></span>`).join("")}</div>`;
+    const sinVB = docs.filter(d => !/s[íi]/i.test(d.revisadoUBP || "") && !/obsolet/i.test(d.estado || "")).length;
+    const sinEnviar = docs.filter(d => !/s[íi]/i.test(d.envioCalidad || "") && !/vigente|obsolet|enviado/i.test(d.estado || "")).length;
+    const enRev = by("En revisión"), enCal = by("Enviado a Calidad"), borr = by("Borrador");
+    // Lectura orientadora (una frase)
+    const lectura = pctVig >= 70 ? `El inventario está mayoritariamente vigente (${pctVig} %).`
+      : `Solo ${vig} de ${activos} documentos activos está${vig === 1 ? "" : "n"} vigente${vig === 1 ? "" : "s"} (${pctVig} %)` + (enRev + enCal ? `; ${enRev + enCal} se encuentran en revisión o en Calidad, por lo que la prioridad es cerrar esos procesos.` : ".");
+    const prios = [
+      { n: enRev, t: "en revisión / validación", a: "Hacer seguimiento hasta su aprobación", f: "En revisión" },
+      { n: sinEnviar, t: "sin enviar a Calidad", a: "Enviar a Calidad los que estén listos" },
+      { n: enCal, t: "en Calidad", a: "Consultar el estado con Calidad", f: "Enviado a Calidad" },
+      { n: sinVB, t: "sin V°B° UBPC", a: "Revisar y registrar el V°B°" },
+      { n: borr, t: "en borrador", a: "Completar y pasar a revisión", f: "Borrador" }
+    ].filter(x => x.n).sort((x, y) => y.n - x.n).slice(0, 3);
+    const yr = new Date().getFullYear(), mes = new Date().getMonth();
+    const fd = d => d.fecha ? new Date(d.fecha) : null;
+    const anio = docs.filter(d => fd(d) && fd(d).getFullYear() === yr).length;
+    const esteMes = docs.filter(d => fd(d) && fd(d).getFullYear() === yr && fd(d).getMonth() === mes).length;
+    const meses = Array.from({ length: 12 }, (_, i) => { const d = new Date(yr, mes - 11 + i, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+    const cnt = meses.map(x => docs.filter(d => fd(d) && fd(d).getFullYear() === x.y && fd(d).getMonth() === x.m).length);
+    const mx = Math.max(1, ...cnt);
+    const spark = `<div class="dt-spark">${cnt.map((c, i) => `<i style="height:${Math.max(3, c / mx * 100)}%;${i === 11 ? "background:#0f8f83" : ""}" title="${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][meses[i].m]} ${meses[i].y}: ${c}"></i>`).join("")}</div>`;
+    el.innerHTML = `<div class="dt">
+      <div class="card dt-c dt-c--est">
+        <div class="dt-h"><h4>Estado del inventario</h4><span>${total} documentos · ${pctVig} % vigentes</span></div>
+        ${bar}
+        <p class="dt-lect">${lectura}</p>
       </div>
-`;
+      <div class="card dt-c">
+        <div class="dt-h"><h4>Prioridades</h4><span>Qué gestionar primero</span></div>
+        ${prios.length ? `<ol class="dt-pr">${prios.map((p, i) => `<li${p.f ? ` data-dtf="${u.esc(p.f)}" title="Ver en el listado"` : ""}><b>${p.n}</b><div><strong>${p.n === 1 ? "1 documento" : p.n + " documentos"} ${u.esc(p.t)}</strong><small>${u.esc(p.a)}</small></div>${p.f ? "<em>Ver →</em>" : ""}</li>`).join("")}</ol>`
+          : `<p class="dt-ok">✔ Sin pendientes de gestión.</p>`}
+      </div>
+      <div class="card dt-c dt-c--prod">
+        <div class="dt-h"><h4>Producción ${yr}</h4><span>Por fecha del documento</span></div>
+        <div class="dt-prod"><b>${anio}</b><span>documentos en el año<br><strong>${esteMes}</strong> este mes</span></div>
+        ${spark}<div class="dt-spark__l"><span>hace 12 meses</span><span>este mes</span></div>
+      </div></div>`;
+    el.querySelectorAll("[data-dtf]").forEach(li => li.onclick = () => {
+      const sel = document.querySelector('#doc-list select[data-fkey="estado"]');
+      if (sel) { sel.value = li.dataset.dtf; sel.dispatchEvent(new Event("change", { bubbles: true })); sel.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    });
   }
 
   function documentosTab(box) {
@@ -531,7 +557,7 @@
     const kpisEl = document.getElementById("doc-kpis");
     documentosKPIs(kpisEl);
     R().mount(document.getElementById("doc-list"), {
-      dash: { date: "fecha", dateLabel: "fecha del documento", estado: "estado", tipo: "tipo", tipoLabel: "tipo documental", unidad: "unidadResponsable", charts: ["mes", "avance", "estado", "tipo", "pendientes", "unidad"], avanceTitle: "Documentos vigentes", finLab: "vigentes", labels: { fin: "Vigentes", curso: "En revisión / Calidad", pend: "En borrador", out: "Obsoletos" }, pendTitle: "Pendientes de gestión", pendientes: [{ lab: "Sin V°B° UBPC", fn: r => !/s[íi]/i.test(r.revisadoUBP || "") }, { lab: "En revisión / validación", fn: r => /revisi|valid/i.test(r.estado || "") }, { lab: "En borrador", fn: r => /borrador/i.test(r.estado || "") }, { lab: "No enviados a Calidad", fn: r => !/s[íi]/i.test(r.envioCalidad || "") && !/vigente|obsolet|enviado/i.test(r.estado || "") }] },
+      dash: { hidden: true, date: "fecha", dateLabel: "fecha del documento", estado: "estado", tipo: "tipo", tipoLabel: "tipo documental", unidad: "unidadResponsable", charts: ["mes", "avance", "estado", "tipo", "pendientes", "unidad"], avanceTitle: "Documentos vigentes", finLab: "vigentes", labels: { fin: "Vigentes", curso: "En revisión / Calidad", pend: "En borrador", out: "Obsoletos" }, pendTitle: "Pendientes de gestión", pendientes: [{ lab: "Sin V°B° UBPC", fn: r => !/s[íi]/i.test(r.revisadoUBP || "") }, { lab: "En revisión / validación", fn: r => /revisi|valid/i.test(r.estado || "") }, { lab: "En borrador", fn: r => /borrador/i.test(r.estado || "") }, { lab: "No enviados a Calidad", fn: r => !/s[íi]/i.test(r.envioCalidad || "") && !/vigente|obsolet|enviado/i.test(r.estado || "") }] },
       collection: "documentos", title: "Documento", icon: "📄", withCode: true,
       afterChange: () => documentosKPIs(kpisEl),
       hint: "Cada documento recibe un código automático permanente (UBPC-DOC-AAAA-000) y conserva su historial de versiones.",

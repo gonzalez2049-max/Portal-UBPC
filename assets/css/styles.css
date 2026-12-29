@@ -3668,3 +3668,25 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 
 /* Versiones con color propio */
 .doc-vchip{display:inline-block;color:#fff;border-radius:999px;padding:0 7px;font-size:10.5px;font-weight:800}
+
+/* Tablero documental compacto */
+.dt{display:grid;grid-template-columns:1.5fr 1.3fr .9fr;gap:.8rem;margin:0 0 1rem}
+.dt-c{padding:.9rem 1rem !important;display:flex;flex-direction:column;gap:.55rem}
+.dt-h{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}
+.dt-h h4{margin:0;font-size:14.5px;color:#0d5044}.dt-h span{font-size:11.5px;color:var(--text-muted)}
+.dt-bar{display:flex;height:16px;border-radius:999px;overflow:hidden;gap:2px;background:#eef2f6}
+.dt-bar i{display:block;min-width:6px}
+.dt-leg{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:12px;color:var(--text-2)}
+.dt-leg span{display:inline-flex;align-items:center;gap:.3rem}.dt-leg i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dt-lect{margin:.1rem 0 0;font-size:12.5px;line-height:1.45;color:#26364d;background:#f2f8f6;border-left:3px solid #0f8f83;border-radius:6px;padding:.45rem .6rem}
+.dt-pr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.dt-pr li{display:flex;align-items:center;gap:.6rem;padding:.4rem .55rem;border-radius:9px;background:#fbf6ec;border:1px solid #f2e3c4}
+.dt-pr li[data-dtf]{cursor:pointer}.dt-pr li[data-dtf]:hover{border-color:#e0912f}
+.dt-pr b{font-size:18px;color:#b86e12;min-width:28px;text-align:center}
+.dt-pr div{display:flex;flex-direction:column;flex:1;min-width:0}.dt-pr strong{font-size:12.5px}.dt-pr small{font-size:11px;color:var(--text-muted)}
+.dt-pr em{font-style:normal;font-size:11px;font-weight:700;color:#b86e12;white-space:nowrap}
+.dt-ok{margin:0;color:#1f7a45;font-weight:700}
+.dt-prod{display:flex;align-items:center;gap:.6rem}.dt-prod b{font-size:30px;color:#0d5044;line-height:1}.dt-prod span{font-size:11.5px;color:var(--text-muted);line-height:1.35}
+.dt-spark{display:flex;align-items:flex-end;gap:3px;height:44px}.dt-spark i{flex:1;background:#b9dcd6;border-radius:3px 3px 0 0}
+.dt-spark__l{display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:-.3rem}
+@media (max-width:1000px){.dt{grid-template-columns:1fr}}
