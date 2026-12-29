@@ -3665,3 +3665,6 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .pop-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-bottom:.6rem}.pop-g__w{grid-column:1/-1}
 .pop-tbl td{vertical-align:top}.pop-tbl textarea{min-height:38px;resize:vertical}
 @media (max-width:800px){.pop-g{grid-template-columns:1fr}}
+
+/* Versiones con color propio */
+.doc-vchip{display:inline-block;color:#fff;border-radius:999px;padding:0 7px;font-size:10.5px;font-weight:800}

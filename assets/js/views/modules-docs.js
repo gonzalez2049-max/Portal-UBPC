@@ -572,12 +572,15 @@
     const ordenar = fams => fams.sort(orden === "nombre" ? (a, b) => normT(a[0].titulo).localeCompare(normT(b[0].titulo))
       : orden === "tipo" ? (a, b) => plMeta(a[0].plantilla).label.localeCompare(plMeta(b[0].plantilla).label) || Math.max(...b.map(tms)) - Math.max(...a.map(tms))
       : (a, b) => Math.max(...b.map(tms)) - Math.max(...a.map(tms)));
+    // Color propio por número de versión (distinto de los colores de estado)
+    const VCOL = ["#1e6fd0", "#7a3fd0", "#0e8fa3", "#c2185b", "#8a5a1a", "#3949ab", "#00897b", "#6d4c41"];
+    const vCol = v => VCOL[(Math.max(1, Math.round(parseFloat(String(v || 1).replace(",", ".")) || 1)) - 1) % VCOL.length];
     const famCard = f => {
       const d = f[0], prev = f.slice(1);
       let h = cardHTML(d);
-      const badge = `<span class="doc-ult">★ Última versión · v${d.version || 1}</span>`;
+      const badge = `<span class="doc-ult" style="background:${vCol(d.version)} !important">★ Última versión · v${d.version || 1}</span>`;
       h = h.replace('<h4 class="doc-card__title">', badge + '<h4 class="doc-card__title">');
-      if (prev.length) h = h.replace(/<\/div><\/div>$/, `</div><details class="doc-vers"><summary>🕘 ${prev.length} versión(es) anterior(es)</summary>${prev.map(x => `<div class="doc-vers__r"><span><b>v${x.version || 1}</b> · ${x.codigo ? `<span class="mono">${u.esc(x.codigo)}</span> · ` : ""}${u.fechaCL(x.fechaModificacion)} · ${u.esc(estadoDe(x).label)}</span><button class="btn btn--ghost btn--sm" data-open="${x.id}">Abrir</button></div>`).join("")}</details></div>`);
+      if (prev.length) h = h.replace(/<\/div><\/div>$/, `</div><details class="doc-vers"><summary>🕘 ${prev.length} versión(es) anterior(es)</summary>${prev.map(x => `<div class="doc-vers__r"><span><b class="doc-vchip" style="background:${vCol(x.version)}">v${x.version || 1}</b> · ${x.codigo ? `<span class="mono">${u.esc(x.codigo)}</span> · ` : ""}${u.fechaCL(x.fechaModificacion)} · ${u.esc(estadoDe(x).label)}</span><button class="btn btn--ghost btn--sm" data-open="${x.id}">Abrir</button></div>`).join("")}</details></div>`);
       return h;
     };
     const grupo = (ic, titulo, hint, arr, cls) => { if (!arr.length) return ""; const fams = ordenar(familias(arr));
