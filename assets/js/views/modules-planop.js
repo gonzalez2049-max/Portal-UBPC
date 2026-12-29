@@ -19,7 +19,9 @@
   const hoy = () => ui().hoyISO();
   const fd = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : "—"; };
   const unidades = () => (U.data.CAT.unidades || []).filter(x => !/^todas/i.test(x));
-  const guias = () => { const g = (U.data.CAT.guiasArea || []).slice(); S().all("guiasBPSO").forEach(x => { const n = x.area || x.nombre; if (n && !g.includes(n)) g.push(n); }); return g; };
+  // Guías de Buenas Prácticas (GBP): nombre completo registrado en «Guías BPSO»; si no hay, las áreas del catálogo
+  const guias = () => { const g = []; S().all("guiasBPSO").forEach(x => { const n = x.nombre || x.area; if (n && !g.includes(n)) g.push(n); });
+    (U.data.CAT.guiasArea || []).forEach(a => { if (!S().all("guiasBPSO").some(x => x.area === a) && !g.includes(a)) g.push(a); }); return g; };
   const NT_IND = ["Valoración de riesgo de LPP", "2 medidas de prevención indicadas", "2 medidas de prevención ejecutadas (Global NT 234)", "Otro"];
   const vencida = a => a.estado !== "Completado" && a.plazo && a.plazo < hoy();
   const avance = p => { const l = (p.acciones || []); return l.length ? Math.round(l.filter(a => a.estado === "Completado").length / l.length * 100) : 0; };
@@ -38,7 +40,7 @@
       ${list.length ? `<div class="grid grid--3">${list.map(p => { const ep = estadoPlan(p), av = avance(p), nv = (p.acciones || []).filter(vencida).length;
         return `<div class="card pop-card" style="--pc:${EP_C[ep]}">
           <div class="pop-card__top"><span class="pop-tag pop-tag--${p.programa === "NT 234" ? "nt" : "rn"}">${esc(p.programa)}</span><span class="pop-est" style="background:${EP_C[ep]}">${esc(ep)}</span></div>
-          <h4 class="pop-card__t">${esc(p.unidad || "—")} · ${esc(p.foco || "—")}</h4>
+          <h4 class="pop-card__t">${esc(p.unidad || "—")} · ${esc(p.foco || "—")}</h4>${p.indicador ? `<div class="pop-card__m">${esc(p.indicador)}</div>` : ""}${p.liderGuia ? `<div class="pop-card__m">Líder: ${esc(p.liderGuia)}${p.coliderGuia ? " · Co-líder: " + esc(p.coliderGuia) : ""}</div>` : ""}
           <div class="pop-card__m">${p.codigo ? `<span class="mono">${esc(p.codigo)}</span> · ` : ""}${(p.acciones || []).length} acción(es)${nv ? ` · <b style="color:#c62f3b">${nv} vencida(s)</b>` : ""}</div>
           <div class="pop-bar"><i style="width:${av}%"></i></div><div class="pop-card__m">${av}% de acciones completadas</div>
           <div class="btn-row" style="margin-top:.5rem"><button class="btn btn--primary btn--sm" data-pop-open="${p.id}">Abrir</button><button class="btn btn--ghost btn--sm" data-pop-print="${p.id}">🖨️ PDF</button><button class="btn btn--ghost btn--sm" data-pop-word="${p.id}">📄 Word</button><button class="btn btn--ghost btn--sm" data-pop-del="${p.id}" title="Eliminar">🗑️</button></div>
@@ -51,6 +53,14 @@
     box.querySelectorAll("[data-pop-del]").forEach(b => b.onclick = () => u.confirmDelete("¿Eliminar este plan operativo?", () => { S().remove(COL, b.dataset.popDel); render(box, opts); }));
   }
 
+  // Líder, co-líder y jefatura registrados en «Guías BPSO» para la guía·unidad (para precargar)
+  const gk = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  function datosGuia(guia, unidad) {
+    const unis = g => (Array.isArray(g.unidades) && g.unidades.length ? g.unidades : Array.isArray(g.unidadesImplementadoras) ? g.unidadesImplementadoras : []).filter(x => x && typeof x === "object");
+    const cand = S().all("guiasBPSO").filter(x => gk(x.nombre) === gk(guia)).concat(S().all("guiasBPSO").filter(x => gk(x.area) === gk(guia) && gk(x.nombre) !== gk(guia)));
+    for (const g of cand) { const u = unis(g).find(x => gk(x.unidad) === gk(unidad)); if (u) return { lider: u.lider || "", colider: u.colider || "", jefatura: u.jefatura || "" }; }
+    return {};
+  }
   /* ---------- Editor (cuadro) ---------- */
   function filaHTML(a) {
     a = a || {}; const o = (l, v) => l.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("");
@@ -71,8 +81,12 @@
       <div class="pop-g">
         <div class="field"><label>Programa *</label><select class="select" data-p="programa">${PROGS.map(x => `<option${x === p.programa ? " selected" : ""}>${x}</option>`).join("")}</select></div>
         <div class="field"><label>Unidad *</label><select class="select" data-p="unidad"><option value="">Seleccionar…</option>${unidades().concat(p.unidad && !unidades().includes(p.unidad) ? [p.unidad] : []).map(x => `<option${x === p.unidad ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
-        <div class="field"><label data-foco-lbl>${p.programa === "NT 234" ? "Indicador NT 234 *" : "Guía BPSO *"}</label><select class="select" data-p="foco"><option value="">Seleccionar…</option>${focoOpts(p.programa).concat(p.foco && !focoOpts(p.programa).includes(p.foco) ? [p.foco] : []).map(x => `<option${x === p.foco ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
-        <div class="field pop-g__w"><label>Brecha / objetivo (una línea)</label><input class="input" data-p="objetivo" maxlength="220" value="${esc(p.objetivo || "")}" placeholder="Ej.: aumentar la reevaluación del riesgo de LPP al 85%"></div>
+        <div class="field"><label data-foco-lbl>${p.programa === "NT 234" ? "Indicador NT 234 *" : "Guía de Buenas Prácticas (GBP) *"}</label><select class="select" data-p="foco"><option value="">Seleccionar…</option>${focoOpts(p.programa).concat(p.foco && !focoOpts(p.programa).includes(p.foco) ? [p.foco] : []).map(x => `<option${x === p.foco ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+        <div class="field" data-bpso><label>Líder de guía *</label><input class="input" data-p="liderGuia" value="${esc(p.liderGuia || "")}" placeholder="Nombre del líder de guía"></div>
+        <div class="field" data-bpso><label>Co-líder de guía</label><input class="input" data-p="coliderGuia" value="${esc(p.coliderGuia || "")}" placeholder="Nombre del co-líder de guía"></div>
+        <div class="field"><label>Responsable de la unidad *</label><input class="input" data-p="responsableUnidad" value="${esc(p.responsableUnidad || "")}" placeholder="Jefatura o responsable de la unidad"></div>
+        <div class="field pop-g__w" data-bpso><label>Indicador o brecha *</label><input class="input" data-p="indicador" maxlength="220" value="${esc(p.indicador || "")}" placeholder="Ej.: Reevaluación del riesgo de LPP cada 72 horas"></div>
+        <div class="field pop-g__w"><label>Objetivo (una línea)</label><input class="input" data-p="objetivo" maxlength="220" value="${esc(p.objetivo || "")}" placeholder="Ej.: aumentar la reevaluación del riesgo de LPP al 85%"></div>
       </div>
       <datalist id="pop-verif">${VERIF.map(v => `<option value="${esc(v)}">`).join("")}</datalist>
       <div class="table-wrap"><table class="tbl pop-tbl"><thead><tr><th style="width:30%">Acción / actividad</th><th>Responsable</th><th>Regularidad</th><th>Plazo</th><th>Verificador</th><th>Estado</th><th></th></tr></thead>
@@ -83,14 +97,24 @@
     box.querySelector("[data-back]").onclick = () => render(box, opts);
     box.querySelector("[data-add]").onclick = () => tb.insertAdjacentHTML("beforeend", filaHTML({}));
     tb.addEventListener("click", e => { if (e.target.closest("[data-rm]")) e.target.closest("tr").remove(); });
-    box.querySelector('[data-p="programa"]').onchange = e => { const pr = e.target.value, sel = box.querySelector('[data-p="foco"]');
-      box.querySelector("[data-foco-lbl]").textContent = pr === "NT 234" ? "Indicador NT 234 *" : "Guía BPSO *";
+    const verBpso = () => { const bp = box.querySelector('[data-p="programa"]').value !== "NT 234"; box.querySelectorAll("[data-bpso]").forEach(x => x.style.display = bp ? "" : "none"); };
+    verBpso();
+    // Al elegir guía y unidad, se precargan líder, co-líder y responsable desde «Guías BPSO» (solo campos vacíos)
+    const precargar = () => { const d = datosGuia(box.querySelector('[data-p="foco"]').value, box.querySelector('[data-p="unidad"]').value);
+      [["liderGuia", d.lider], ["coliderGuia", d.colider], ["responsableUnidad", d.jefatura]].forEach(([k, v]) => { const i = box.querySelector(`[data-p="${k}"]`); if (i && v && !i.value.trim()) i.value = v; }); };
+    box.querySelector('[data-p="unidad"]').addEventListener("change", precargar);
+    box.querySelector('[data-p="foco"]').addEventListener("change", precargar);
+    box.querySelector('[data-p="programa"]').onchange = e => { verBpso(); const pr = e.target.value, sel = box.querySelector('[data-p="foco"]');
+      box.querySelector("[data-foco-lbl]").textContent = pr === "NT 234" ? "Indicador NT 234 *" : "Guía de Buenas Prácticas (GBP) *";
       sel.innerHTML = `<option value="">Seleccionar…</option>` + focoOpts(pr).map(x => `<option>${esc(x)}</option>`).join(""); };
     const leer = () => { const g = k => box.querySelector(`[data-p="${k}"]`).value.trim();
       const acciones = [...tb.querySelectorAll("[data-row]")].map(tr => { const o = {}; tr.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f] = i.value.trim()); return o; }).filter(a => a.accion);
-      return { programa: g("programa"), unidad: g("unidad"), foco: g("foco"), objetivo: g("objetivo"), acciones, responsableUBPC: (U.auth.current() || {}).nombre || "" }; };
+      const bp = g("programa") !== "NT 234";
+      return { programa: g("programa"), unidad: g("unidad"), foco: g("foco"), objetivo: g("objetivo"), responsableUnidad: g("responsableUnidad"),
+        liderGuia: bp ? g("liderGuia") : "", coliderGuia: bp ? g("coliderGuia") : "", indicador: bp ? g("indicador") : "", acciones, responsableUBPC: (U.auth.current() || {}).nombre || "" }; };
     const guardar = () => { const d = leer(); const falta = [];
-      if (!d.unidad) falta.push("unidad"); if (!d.foco) falta.push(d.programa === "NT 234" ? "indicador" : "guía"); if (!d.acciones.length) falta.push("al menos una acción");
+      if (!d.unidad) falta.push("unidad"); if (!d.responsableUnidad) falta.push("responsable de la unidad");
+      if (d.programa !== "NT 234") { if (!d.liderGuia) falta.push("líder de guía"); if (!d.indicador) falta.push("indicador o brecha"); } if (!d.foco) falta.push(d.programa === "NT 234" ? "indicador" : "guía"); if (!d.acciones.length) falta.push("al menos una acción");
       if (d.acciones.some(a => !a.responsable || !a.plazo)) falta.push("responsable y plazo de cada acción");
       if (falta.length) { u.toast("Falta: " + falta.join(", "), "danger"); return null; }
       let r; if (rec) { S().update(COL, rec.id, d); r = S().get(COL, rec.id); } else r = S().insert(COL, d, { withCode: true });
@@ -112,8 +136,10 @@
       <td style="border:0;text-align:right;font-size:9pt;color:#5b6b7c">${esc(p.codigo || "")}<br>Emisión: ${fd(hoy())}</td></tr></table>
       <div style="height:3px;background:#0f8f83;margin-bottom:8pt"></div>
       <h2 style="font-family:Georgia,serif;color:#0d5044;font-size:15pt;margin:0 0 6pt">Plan operativo de mejora · ${esc(p.programa)}</h2>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:8pt"><tr>${meta("Unidad", esc(p.unidad))}${meta(p.programa === "NT 234" ? "Indicador" : "Guía BPSO", esc(p.foco))}</tr>
-        <tr>${meta("Brecha / objetivo", esc(p.objetivo || "—"))}${meta("Avance", avance(p) + "% de acciones completadas")}</tr></table>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8pt"><tr>${meta("Unidad", esc(p.unidad))}${meta(p.programa === "NT 234" ? "Indicador" : "Guía de Buenas Prácticas", esc(p.foco))}</tr>
+        ${p.programa !== "NT 234" ? `<tr>${meta("Indicador o brecha", esc(p.indicador || "—"))}${meta("Responsable de la unidad", esc(p.responsableUnidad || "—"))}</tr>
+        <tr>${meta("Líder de guía", esc(p.liderGuia || "—"))}${meta("Co-líder de guía", esc(p.coliderGuia || "—"))}</tr>` : `<tr>${meta("Responsable de la unidad", esc(p.responsableUnidad || "—"))}${meta("", "")}</tr>`}
+        <tr>${meta("Objetivo", esc(p.objetivo || "—"))}${meta("Avance", avance(p) + "% de acciones completadas")}</tr></table>
       <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${th};width:4%">N°</th><th style="${th};width:30%">Acción / actividad</th><th style="${th}">Responsable</th><th style="${th}">Regularidad</th><th style="${th}">Plazo</th><th style="${th}">Verificador</th><th style="${th}">Estado</th></tr></thead><tbody>${filas}</tbody></table>
       <table style="width:100%;border-collapse:collapse;margin-top:46pt"><tr><td style="border:0;width:55%"></td><td style="border:0;text-align:center;font-size:9.5pt"><div style="border-top:1px solid #34465a;padding-top:4pt">Enfermero Coordinador<br>Unidad de Buenas Prácticas Clínicas</div></td></tr></table>`;
   }
