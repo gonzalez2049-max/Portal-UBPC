@@ -336,12 +336,13 @@
     buildEvents().forEach(e => {
       if (!e.d || e.done) return;
       const over = e.deadline && e.d < today;
-      if (!(e.iso === todayKey || over)) return;
-      const k = e.id || (e.tipo + "-" + e.iso + "-" + e.titulo);
+      const manana = e.tipo === "seguimientoRonda" && Math.round((e.d - today) / 86400000) === 1;
+      if (!(e.iso === todayKey || over || manana)) return;
+      const k = (manana ? "pre-" : "") + (e.id || (e.tipo + "-" + e.iso + "-" + e.titulo));
       if (dayLog[k]) return;
       try {
-        new Notification(over ? "⏰ Plazo vencido · UBPC" : "📅 Hoy en la agenda · UBPC", {
-          body: (e.hora ? e.hora + " · " : "") + e.titulo + (over ? " (plazo vencido)" : ""),
+        new Notification(over ? "⏰ Plazo vencido · UBPC" : manana ? "🔔 Mañana vence · UBPC" : "📅 Hoy en la agenda · UBPC", {
+          body: (e.hora ? e.hora + " · " : "") + e.titulo + (over ? " (plazo vencido)" : manana ? " (vence mañana)" : ""),
           icon: "assets/img/huap-logo.png", tag: "ubpc-" + k
         });
         dayLog[k] = 1; fired++;

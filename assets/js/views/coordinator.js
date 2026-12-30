@@ -340,6 +340,29 @@
   }
 
   /* ---------- HOME ---------- */
+  // Alerta de seguimientos de rondas clínicas (fecha de seguimiento de cada compromiso): vencidos, hoy y próximos 3 días
+  function alertaRondas() {
+    const u = ui(), R = U.rondas; if (!R || !R.compromisos) return "";
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const hoyS = iso(d0), lim = iso(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 3));
+    const items = R.compromisos().filter(c => c.estado !== "Cerrado" && c.fechaSeg && c.fechaSeg <= lim)
+      .map(c => { const dias = Math.round((new Date(c.fechaSeg + "T00:00") - d0) / 86400000), bp = R.progDe ? R.progDe(c.ronda) === "BPSO" : false;
+        return { c, dias, bp, r: c.ronda || {} }; }).sort((a, b) => a.dias - b.dias);
+    if (!items.length) return "";
+    const nV = items.filter(x => x.dias < 0).length, nH = items.filter(x => x.dias === 0).length, nP = items.length - nV - nH;
+    const cuando = d => d < 0 ? `Vencido hace ${-d} día${d === -1 ? "" : "s"}` : d === 0 ? "Vence hoy" : d === 1 ? "Vence mañana" : `Vence en ${d} días`;
+    const fd = v => v.split("-").reverse().join("-");
+    return `<section class="ral ${nV ? "ral--v" : "ral--p"}">
+      <div class="ral__h"><span class="ral__ic">${nV ? "⏰" : "🔔"}</span><div><b>Seguimientos de rondas clínicas</b>
+        <span>${[nV ? nV + " vencido" + (nV > 1 ? "s" : "") : "", nH ? nH + " para hoy" : "", nP ? nP + " en los próximos 3 días" : ""].filter(Boolean).join(" · ")}</span></div></div>
+      <ul class="ral__l">${items.slice(0, 4).map(x => `<li><a href="${x.bp ? "#/coord/m3?tab=rondas" : "#/coord/m1?tab=nt234&sub=rondas"}">
+        <em class="ral__d ral__d--${x.dias < 0 ? "v" : x.dias === 0 ? "h" : "p"}">${cuando(x.dias)}</em>
+        <span class="ral__t"><b>${u.esc(x.r.unidad || "—")}</b> · ${x.bp ? "BPSO" + (x.r.guia ? " · " + u.esc(x.r.guia) : "") : "NT 234"}<small>${u.esc(x.c.accion || x.c.barrera || "Compromiso de seguimiento")}${x.c.responsable ? " · Resp.: " + u.esc(x.c.responsable) : ""}</small></span>
+        <span class="ral__f">${fd(x.c.fechaSeg)}</span></a></li>`).join("")}</ul>
+      ${items.length > 4 ? `<a class="ral__mas" href="#/coord/guia?tab=agenda&focus=vencidos">Ver los ${items.length} seguimientos en la agenda →</a>` : ""}
+    </section>`;
+  }
   function home() {
     const u = ui();
     const st = stats();
@@ -423,6 +446,7 @@
     </div>`;
 
     return `
+    ${alertaRondas()}
     ${hero}
 
     ${pilaresBoard()}
