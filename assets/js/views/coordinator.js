@@ -366,6 +366,25 @@
       ${items.length > 4 ? `<a class="ral__mas" href="#/coord/guia?tab=agenda&focus=vencidos">Ver los ${items.length} seguimientos en la agenda →</a>` : ""}
     </section>`;
   }
+  // Tarjeta lateral del hero: seguimientos de compromisos de rondas clínicas (mismo estilo que Próximas evaluaciones)
+  function segRondasHTML(u) {
+    const R = U.rondas; const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const l = R && R.compromisos ? R.compromisos().filter(c => c.estado !== "Cerrado").map(c => {
+      const dias = c.fechaSeg ? Math.round((new Date(c.fechaSeg.slice(0, 10) + "T00:00") - d0) / 86400000) : null;
+      return { c, dias, bp: R.progDe ? R.progDe(c.ronda) === "BPSO" : false, r: c.ronda || {} };
+    }).sort((a, b) => (a.dias == null ? 1e6 : a.dias) - (b.dias == null ? 1e6 : b.dias)) : [];
+    const nV = l.filter(x => x.dias != null && x.dias < 0).length;
+    const cuando = d => d == null ? "Sin fecha" : d < 0 ? `⚠️ Vencido hace ${-d} d` : d === 0 ? "🔔 Vence hoy" : d === 1 ? "🔔 Vence mañana" : d <= 3 ? `🔔 En ${d} días` : (x => x)(new Date(d0.getTime() + d * 86400000).toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-"));
+    const col = d => d == null ? "#8a94a6" : d < 0 ? "#c62f3b" : d <= 3 ? "#d9761a" : "#0f8f83";
+    return `<div class="card hh-prox hh-seg${nV ? " is-venc" : ""}">
+      <span class="hh-lbl">Seguimientos de rondas${l.length ? " · " + l.length : ""}${nV ? ` <b style="color:#c62f3b">(${nV} vencido${nV > 1 ? "s" : ""})</b>` : ""}</span>
+      ${l.length ? `<div class="hh-prox__list">${l.slice(0, 3).map(x => `<a class="hh-prox__it" href="${x.bp ? "#/coord/m3?tab=rondas" : "#/coord/m1?tab=nt234&sub=rondas"}" title="${u.esc(x.c.accion || "")}">
+          <span class="hh-prox__d" style="color:${col(x.dias)}">${cuando(x.dias)}</span>
+          <span class="hh-prox__t">${u.esc(x.r.unidad || "—")} <span class="muted">· ${u.esc(x.c.accion || x.c.barrera || "Compromiso")}</span></span>
+          <span class="hh-prox__o">${x.bp ? "Ronda BPSO" + (x.r.guia ? " · " + u.esc(x.r.guia) : "") : "Ronda NT 234"}${x.c.responsable ? " · " + u.esc(x.c.responsable) : ""}</span></a>`).join("")}</div>`
+        : `<div class="hh-prox__sub">Sin compromisos de rondas abiertos.</div>`}
+    </div>`;
+  }
   function home() {
     const u = ui();
     const st = stats();
@@ -429,11 +448,7 @@
       </div>
       <div class="hh-side">
         ${proximasHTML(u)}
-        <div class="card hh-alerts">
-          <span class="hh-lbl">Alertas activas ${st.alertas.length ? "· " + st.alertas.length : ""}</span>
-          <div class="hh-al-list">${heroAlertas}</div>
-          ${st.vencidas ? `<div class="hh-venc">⏱ ${st.vencidas} tarea(s) vencida(s)</div>` : ""}
-        </div>
+        ${segRondasHTML(u)}
       </div>
     </section>`;
     // Compat: n1 ya no se usa (integrado en el hero)
@@ -449,7 +464,6 @@
     </div>`;
 
     return `
-    ${alertaRondas()}
     ${hero}
 
     ${pilaresBoard()}

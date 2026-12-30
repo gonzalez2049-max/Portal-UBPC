@@ -3711,3 +3711,12 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 @media print{p,li,dd,blockquote{text-align:justify;text-justify:inter-word;-webkit-hyphens:auto;hyphens:auto}}
 .ral--g{border-color:#bfd8f0;background:#f3f8fe}.ral--g .ral__h b{color:#17457a}
 .ral__d--g{background:#1e6fd0}.ral__d--s{background:#8a94a6}
+
+/* Hero de Inicio: cuadro verde más compacto y columna lateral más ancha (Próximas evaluaciones + Seguimientos de rondas) */
+.home-hero{grid-template-columns:1fr 1fr 1.05fr}
+.hh-bloom .ringwrap{width:128px}
+.hh-bloom__mid{gap:.9rem}
+.hh-bloom .bloom-legend{font-size:.92em}
+.hh-seg .hh-prox__t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hh-seg .hh-prox__o{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1024px){.home-hero{grid-template-columns:1fr}}
