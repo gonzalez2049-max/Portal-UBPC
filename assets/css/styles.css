@@ -3720,3 +3720,13 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .hh-seg .hh-prox__t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hh-seg .hh-prox__o{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1024px){.home-hero{grid-template-columns:1fr}}
+
+/* ¿Qué hago primero?: color por urgencia (borde, número y etiqueta) y color del pilar */
+.pil-prio__i a{border-color:color-mix(in srgb,var(--sv) 30%,#fff) !important;border-left:5px solid var(--sv) !important;background:color-mix(in srgb,var(--sv) 6%,#fff) !important}
+.pil-prio__i a:hover{box-shadow:0 4px 14px color-mix(in srgb,var(--sv) 25%,transparent) !important}
+.pil-prio__i a b{background:var(--sv) !important}
+.pil-prio__i a strong{font-weight:700;font-size:13.5px;color:#17263d;line-height:1.3}
+.pil-prio__i a span{display:flex !important;align-items:center;justify-content:space-between;gap:.4rem;width:100%}
+.pil-prio__i a span i{font-style:normal;color:var(--pc);font-weight:700}
+.pil-prio__i a span em{font-style:normal;font-weight:800;font-size:10px;color:#fff;background:var(--sv);border-radius:999px;padding:.1rem .5rem;letter-spacing:.3px}
+[data-theme="dark"] .pil-prio__i a{background:var(--surface) !important}[data-theme="dark"] .pil-prio__i a strong{color:#e8eef5}

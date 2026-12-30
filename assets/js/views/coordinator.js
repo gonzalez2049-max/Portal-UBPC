@@ -330,7 +330,8 @@
     return `<section class="pil-board">
       <div class="pil-board__h"><div class="pil-board__tt"><span class="focus-panel__eb">Tablero por pilares</span><h2 class="focus-panel__title">¿Qué hago primero?</h2>
           <div class="pil-sum">${[["danger", "Actuar ya"], ["warn", "Atender"], ["ok", "Al día"]].map(([k, l]) => { const c = pil.filter(p => p.k === k).length; return c ? `<span class="pil-sum__i pil-sum__i--${k}"><b>${c}</b> ${l}</span>` : ""; }).join("")}</div></div>
-        ${prio.length ? `<ol class="pil-prio">${prio.slice(0, 3).map((p, i) => `<li><a href="${p.accion.r}"><b>${i + 1}</b>${u.esc(p.accion.a)}<span>${u.esc(p.t)}</span></a></li>`).join("")}</ol>`
+        ${prio.length ? `<ol class="pil-prio">${prio.slice(0, 3).map((p, i) => { const sv = { danger: ["#c62f3b", "Actuar ya"], warn: ["#e0912f", "Atender"] }[p.k] || ["#1e6fd0", "Revisar"];
+          return `<li class="pil-prio__i pil-prio__i--${p.k}" style="--sv:${sv[0]};--pc:${p.c}"><a href="${p.accion.r}"><b>${i + 1}</b><strong>${u.esc(p.accion.a)}</strong><span><i>${p.ic || ""} ${u.esc(p.t)}</i><em>${sv[1]}</em></span></a></li>`; }).join("")}</ol>`
           : `<div class="pil-prio pil-prio--ok">✨ Todos los pilares están al día.</div>`}</div>
       <div class="pil-grid">${pil.map(p => `<div class="pil-card pil-card--${p.k}" style="--pc:${p.c}">
           <a class="pil-card__h" href="${p.ruta}"><span class="pil-card__ic">${p.ic}</span><span class="pil-card__t">${p.n <= 4 ? "Pilar " + p.n + " · " : ""}${u.esc(p.t)}</span><span class="pil-card__st">${EST[p.k]}</span></a>
