@@ -8,7 +8,7 @@
   const S = () => U.store, ui = () => U.ui, CAT = () => U.data.CAT, R = () => U.components.resource;
 
   const TABS = [
-    { key: "capacitacion", label: "Capacitación (BPSO · NT 234)" },
+    { key: "capacitacion", label: "Capacitación" },
     { key: "masacritica", label: "Meta de Masa Crítica" },
     { key: "evi", label: "EVI · Evidencia que transforma" },
     { key: "reconocimientos", label: "Reconocimientos" }
@@ -35,7 +35,7 @@
   }
   function capacitacionTab(box) {
     box.innerHTML = `<div class="tabs no-print" style="margin-bottom:1rem">
-        <a class="tab ${capSub === "bpso" ? "active" : ""}" style="--tab-c:#0f8f83" href="#" data-capsub="bpso"><span class="tab__dot"></span>Capacitación y entrenamiento BPSO</a>
+        <a class="tab ${capSub === "bpso" ? "active" : ""}" style="--tab-c:#0f8f83" href="#" data-capsub="bpso"><span class="tab__dot"></span>Entrenamiento BPSO</a>
         <a class="tab ${capSub === "nt234" ? "active" : ""}" style="--tab-c:#e0912f" href="#" data-capsub="nt234"><span class="tab__dot"></span>Capacitación NT 234</a>
       </div><div id="cap-sub-body"></div>`;
     box.querySelectorAll("[data-capsub]").forEach(a => a.onclick = ev => { ev.preventDefault(); capSub = a.dataset.capsub; capacitacionTab(box); });
@@ -298,7 +298,7 @@
     const u = ui();
     const pred = a => (a.programa || "BPSO") !== "NT 234";
     box.innerHTML = `<div class="section__head" style="margin-bottom:.6rem"><div>
-        <h3 class="section__title" style="margin:0">Capacitación y entrenamiento BPSO</h3>
+        <h3 class="section__title" style="margin:0">Entrenamiento BPSO</h3>
         <p class="section__hint">Cursos de la UBPC y entrenamiento en puesto de trabajo del Referente (intervenciones y microintervenciones), en un solo lugar.</p></div></div>
       <div id="cap-chart"></div><div id="ce-dup"></div><div id="ce-list"></div>
       <div hidden><div id="ce-h1"></div><div id="ce-h2"></div></div>`;
