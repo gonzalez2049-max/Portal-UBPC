@@ -345,21 +345,24 @@
     const u = ui(), R = U.rondas; if (!R || !R.compromisos) return "";
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
     const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const hoyS = iso(d0), lim = iso(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 3));
-    const items = R.compromisos().filter(c => c.estado !== "Cerrado" && c.fechaSeg && c.fechaSeg <= lim)
-      .map(c => { const dias = Math.round((new Date(c.fechaSeg + "T00:00") - d0) / 86400000), bp = R.progDe ? R.progDe(c.ronda) === "BPSO" : false;
-        return { c, dias, bp, r: c.ronda || {} }; }).sort((a, b) => a.dias - b.dias);
+    // Todos los compromisos abiertos: vencidos, hoy, próximos (≤3 días) y programados; los sin fecha al final
+    const items = R.compromisos().filter(c => c.estado !== "Cerrado")
+      .map(c => { const dias = c.fechaSeg ? Math.round((new Date(c.fechaSeg.slice(0, 10) + "T00:00") - d0) / 86400000) : null, bp = R.progDe ? R.progDe(c.ronda) === "BPSO" : false;
+        return { c, dias, bp, r: c.ronda || {} }; }).sort((a, b) => (a.dias == null ? 1e6 : a.dias) - (b.dias == null ? 1e6 : b.dias));
     if (!items.length) return "";
-    const nV = items.filter(x => x.dias < 0).length, nH = items.filter(x => x.dias === 0).length, nP = items.length - nV - nH;
-    const cuando = d => d < 0 ? `Vencido hace ${-d} día${d === -1 ? "" : "s"}` : d === 0 ? "Vence hoy" : d === 1 ? "Vence mañana" : `Vence en ${d} días`;
+    const nV = items.filter(x => x.dias != null && x.dias < 0).length, nH = items.filter(x => x.dias === 0).length;
+    const nP = items.filter(x => x.dias > 0 && x.dias <= 3).length, nProg = items.filter(x => x.dias > 3).length, nSF = items.filter(x => x.dias == null).length;
+    const cuando = d => d == null ? "Sin fecha" : d < 0 ? `Vencido hace ${-d} día${d === -1 ? "" : "s"}` : d === 0 ? "Vence hoy" : d === 1 ? "Vence mañana" : `${d <= 3 ? "Vence" : "Programado"} en ${d} días`;
+    const cls = d => d == null ? "s" : d < 0 ? "v" : d === 0 ? "h" : d <= 3 ? "p" : "g";
     const fd = v => v.split("-").reverse().join("-");
-    return `<section class="ral ${nV ? "ral--v" : "ral--p"}">
-      <div class="ral__h"><span class="ral__ic">${nV ? "⏰" : "🔔"}</span><div><b>Seguimientos de rondas clínicas</b>
-        <span>${[nV ? nV + " vencido" + (nV > 1 ? "s" : "") : "", nH ? nH + " para hoy" : "", nP ? nP + " en los próximos 3 días" : ""].filter(Boolean).join(" · ")}</span></div></div>
+    const tono = nV ? "v" : nH || nP ? "p" : "g";
+    return `<section class="ral ral--${tono}">
+      <div class="ral__h"><span class="ral__ic">${nV ? "⏰" : nH || nP ? "🔔" : "📅"}</span><div><b>Seguimientos de rondas clínicas</b>
+        <span>${[nV ? nV + " vencido" + (nV > 1 ? "s" : "") : "", nH ? nH + " para hoy" : "", nP ? nP + " en los próximos 3 días" : "", nProg ? nProg + " programado" + (nProg > 1 ? "s" : "") : "", nSF ? nSF + " sin fecha" : ""].filter(Boolean).join(" · ")}</span></div></div>
       <ul class="ral__l">${items.slice(0, 4).map(x => `<li><a href="${x.bp ? "#/coord/m3?tab=rondas" : "#/coord/m1?tab=nt234&sub=rondas"}">
-        <em class="ral__d ral__d--${x.dias < 0 ? "v" : x.dias === 0 ? "h" : "p"}">${cuando(x.dias)}</em>
+        <em class="ral__d ral__d--${cls(x.dias)}">${cuando(x.dias)}</em>
         <span class="ral__t"><b>${u.esc(x.r.unidad || "—")}</b> · ${x.bp ? "BPSO" + (x.r.guia ? " · " + u.esc(x.r.guia) : "") : "NT 234"}<small>${u.esc(x.c.accion || x.c.barrera || "Compromiso de seguimiento")}${x.c.responsable ? " · Resp.: " + u.esc(x.c.responsable) : ""}</small></span>
-        <span class="ral__f">${fd(x.c.fechaSeg)}</span></a></li>`).join("")}</ul>
+        <span class="ral__f">${x.c.fechaSeg ? fd(x.c.fechaSeg.slice(0, 10)) : "—"}</span></a></li>`).join("")}</ul>
       ${items.length > 4 ? `<a class="ral__mas" href="#/coord/guia?tab=agenda&focus=vencidos">Ver los ${items.length} seguimientos en la agenda →</a>` : ""}
     </section>`;
   }

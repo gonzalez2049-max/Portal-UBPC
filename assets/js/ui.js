@@ -318,6 +318,9 @@
     download(filename.replace(/\.\w+$/, "") + ".xls", "﻿" + html, "application/vnd.ms-excel");
   }
 
+  // Regla institucional: todo informe impreso, PDF o Word lleva los párrafos justificados.
+  const JUST_CSS = "p,li,dd,blockquote,.just,.rep-concl,.rep-p{text-align:justify;text-justify:inter-word;-webkit-hyphens:auto;hyphens:auto}";
+  const JUST = `<style>${JUST_CSS}</style>`;
   // Exporta contenido HTML a Word (.doc que abre en Word)
   function exportWord(filename, title, innerHTML, extraCSS) {
     // Tamaño de página A4 con márgenes, para que el Word se vea como el PDF.
@@ -327,13 +330,14 @@
       th{background:#0f8f83;color:#fff;text-align:center;padding:6px;border:1px solid #0f8f83}
       td{padding:5px;border:1px solid #ddd;text-align:center;vertical-align:middle} .muted{color:#5a6b84}</style>`;
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title || "")}</title>${page}${styles}${extraCSS || ""}</head>
+      xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title || "")}</title>${page}${styles}${JUST}${extraCSS || ""}</head>
       <body><div class="WordSection1">${innerHTML}</div></body></html>`;
     download(filename.replace(/\.\w+$/, "") + ".doc", "﻿" + html, "application/msword");
   }
 
   window.UBPC = window.UBPC || {};
   window.UBPC.ui = {
+    JUST, JUST_CSS,
     fechaCL, fechaHoraCL, isoDay, hoyISO, diasHasta,
     esc, initials, estadoBadge, empty, toast, modal, closeModal,
     confirmDelete, formHTML, readForm, download, exportCSV, exportExcel, exportWord, printSection, printPaged, printDash, printBar

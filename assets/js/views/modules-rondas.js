@@ -450,7 +450,7 @@
     const lista = x => x.length ? `<ul>${x.map(v => `<li>${esc(v)}</li>`).join("")}</ul>` : `<p class="sd">No registrado.</p>`;
     const cel = (l, v) => `<td class="k">${l}</td><td>${v || "—"}</td>`;
     const cs = arr(r.compromisos), e = EST_R[estadoRonda(r)][0], bp = progDe(r) === "BPSO", compr = comprDe(r);
-    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Registro de ronda clínica ${esc(r.codigo || "")}</title><style>
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Registro de ronda clínica ${esc(r.codigo || "")}</title><style>
       @page{size:A4;margin:14mm 15mm}*{box-sizing:border-box}body{margin:0;font-family:Calibri,'Segoe UI',Arial,sans-serif;color:#1e2b3a;font-size:10.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       .hd{display:flex;align-items:center;gap:10pt}.hd img{width:50px;height:50px}.hd b{display:block;color:#0d5044;font-size:11.5pt}.hd span{color:#5b6b7c;font-size:9.5pt}
       .ln{height:2px;background:#0f8f83;margin:8pt 0 9pt}h1{font-family:Georgia,serif;color:#0d5044;font-size:16pt;margin:0 0 7pt}
@@ -554,7 +554,7 @@
     const td = v => `<td style="padding:5px;border:1px solid #ddd;vertical-align:top">${esc(v == null ? "" : v)}</td>`;
     const tabla = (t, hs, rows) => `<h3 style="color:#17324d">${esc(t)}</h3><table><thead><tr>${hs.map(th).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(td).join("")}</tr>`).join("")}</tbody></table><br>`;
     const freq = (t, campo, ex) => tabla(t, ["Categoría", "N° de rondas"], contar(list, campo, ex).map(x => [x.l, x.v]));
-    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>
+    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}</head><body>
       <h2 style="color:#0f8f83">Rondas Clínicas UBPC · Reporte ${esc(P.tipo.toLowerCase())} · ${esc(P.label)}</h2><p>Unidad de Buenas Prácticas Clínicas · HUAP · Emitido ${esc(ui().fechaCL(new Date()))}</p>
       ${tabla("Indicadores", ["Indicador", "Valor"], [["Rondas realizadas", E.n], ...(P.tipo === "Anual" ? [["Meta anual", metaAnual()], ["Cumplimiento de la meta (%)", pct(E.n, metaAnual())]] : []), ["Funcionarios abordados", E.func], ["Unidades intervenidas", E.unis], ["Barreras identificadas", E.nBar], ["Barreras resueltas", E.res], ["Barreras evaluadas", E.ev], ["Resolución de barreras evaluadas (%)", E.pRes == null ? "" : E.pRes], ["Compromisos pendientes", E.pend], ["Seguimientos vencidos", E.venc]])}
       ${tabla("Detalle de rondas", ["Código", "Fecha y hora", "Unidad", "Profesional", "Funcionarios", "Motivo", "Temas", "Barreras", "Facilitadores", "Intervenciones", "Observaciones", "Requiere seguimiento", "Registrado por"],
@@ -605,7 +605,7 @@
       const MM = 96 / 25.4, mx = 14, mt = 16, mb = 14, W = Math.round((210 - mx * 2) * MM), pageH = Math.floor((297 - mt - mb) * MM);
       fr = document.createElement("iframe"); fr.setAttribute("aria-hidden", "true");
       fr.style.cssText = `position:fixed;left:-12000px;top:0;width:${W}px;height:1200px;border:0;visibility:hidden`; document.body.appendChild(fr);
-      const d = fr.contentDocument; d.open(); d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}${REP_CSS}</style></head><body><div id="rp" style="width:${W}px">${repHTML(D)}</div></body></html>`); d.close();
+      const d = fr.contentDocument; d.open(); d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<style>html,body{margin:0;background:#fff}${REP_CSS}</style></head><body><div id="rp" style="width:${W}px">${repHTML(D)}</div></body></html>`); d.close();
       await new Promise(r => setTimeout(r, 120));
       const rep = d.getElementById("rp");
       const cuts = eng.cortes(rep, pageH, fr.contentWindow);

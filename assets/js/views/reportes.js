@@ -1685,7 +1685,7 @@
       html = `<${t}${el.id ? ` id="${el.id}"` : ""}${el.className && typeof el.className === "string" ? ` class="${el.className}"` : ""}>${html}</${t}>`;
     }
     d.open();
-    d.write(`<!doctype html><html lang="es" class="${document.documentElement.className}"${document.documentElement.dataset.theme ? ` data-theme="${document.documentElement.dataset.theme}"` : ""}><head><meta charset="utf-8"><base href="${document.baseURI}"><style>${css}</style><style>[data-pdf-hide]{display:none !important}</style></head>
+    d.write(`<!doctype html><html lang="es" class="${document.documentElement.className}"${document.documentElement.dataset.theme ? ` data-theme="${document.documentElement.dataset.theme}"` : ""}><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<base href="${document.baseURI}"><style>${css}</style><style>[data-pdf-hide]{display:none !important}</style></head>
       <body class="${document.body.className}${multi ? " rep-multi" : ""}">${html}</body></html>`);
     d.close();
     await new Promise(r => { if (d.readyState === "complete") r(); else fr.onload = () => r(); setTimeout(r, 3000); });

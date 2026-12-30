@@ -145,7 +145,7 @@
   }
   function imprimir(p) {
     const w = window.open("", "_blank"); if (!w) { ui().toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Plan operativo ${esc(p.codigo || "")}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{page-break-inside:avoid}</style></head><body>${docHTML(p)}</body></html>`);
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Plan operativo ${esc(p.codigo || "")}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:'Segoe UI',Arial,sans-serif;color:#17263d;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{page-break-inside:avoid}</style></head><body>${docHTML(p)}</body></html>`);
     w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 600);
   }
   function word(p) { ui().exportWord("plan-operativo-" + (p.codigo || "ubpc"), "Plan operativo " + (p.codigo || ""), docHTML(p, true), `<style>@page WordSection1{size:29.7cm 21cm;mso-page-orientation:landscape;margin:1.4cm}</style>`); }

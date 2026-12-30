@@ -685,7 +685,7 @@
           catch (er) { const d = document.createElement("div"); d.contentEditable = "true"; d.innerHTML = html; document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy"); d.remove(); u.toast("Boletín copiado: pégalo en el correo", "ok"); }
         };
         m.querySelector("[data-print-b]").onclick = () => { const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes", "danger"); return; }
-          w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${u.esc(tituloDoc)}</title><style>@page{size:A4;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}</style></head><body>${html}</body></html>`);
+          w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>${u.esc(tituloDoc)}</title><style>@page{size:A4;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}</style></head><body>${html}</body></html>`);
           w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (x) {} }, 400); };
       } });
   }
@@ -869,7 +869,7 @@
         <div class="cert__f"><div><span></span>Enfermero Coordinador<br>Unidad de Buenas Prácticas Clínicas</div></div>
       </div></section>`; };
     const w = window.open("", "_blank"); if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Certificados NT 234 · ${u.esc(periodoLabel(p))}</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Certificados NT 234 · ${u.esc(periodoLabel(p))}</title><style>
       @page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#34465a}
       .cert{width:297mm;height:210mm;padding:12mm;page-break-after:always;break-after:page}.cert:last-child{page-break-after:auto}
       .cert__in{height:100%;border:3px solid var(--cc);outline:1px solid var(--cc);outline-offset:-9px;padding:14mm 22mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}

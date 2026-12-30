@@ -1653,7 +1653,7 @@
     const pageSize = PAGE[sheet] || "A4";
     // Cuerpo unificado (mismo que Word) con estilos en línea → PDF y Word idénticos
     const body = buildExportBody(titulo, html, me, rec, label);
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${u.esc(titulo || "Documento")}</title>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>${u.esc(titulo || "Documento")}</title>
       <style>
         /* margin:0 en la página → el navegador NO imprime fecha/URL/nº de página
            en los bordes; el margen real lo da el padding de .sheet */

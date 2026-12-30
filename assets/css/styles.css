@@ -3705,3 +3705,9 @@ details.ico-just__txt>summary{list-style:none;cursor:pointer}details.ico-just__t
 .ral__f{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--text-muted)}
 .ral__mas{display:inline-block;margin-top:.4rem;font-size:12px;font-weight:700;color:#b86e12}
 @media (max-width:700px){.ral__l a{grid-template-columns:1fr}}
+
+/* Regla institucional: informes y documentos con párrafos justificados (pantalla, impresión y PDF) */
+.reporte p,.reporte li,.reporte dd,.rep-concl,.rep-p,.doc-print p,.doc-print li{text-align:justify;text-justify:inter-word;-webkit-hyphens:auto;hyphens:auto}
+@media print{p,li,dd,blockquote{text-align:justify;text-justify:inter-word;-webkit-hyphens:auto;hyphens:auto}}
+.ral--g{border-color:#bfd8f0;background:#f3f8fe}.ral--g .ral__h b{color:#17457a}
+.ral__d--g{background:#1e6fd0}.ral__d--s{background:#8a94a6}

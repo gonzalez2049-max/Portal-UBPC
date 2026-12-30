@@ -831,7 +831,7 @@
     if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     const fr = new URL("assets/fonts/fraunces.woff2", document.baseURI).href;
     const ns = new URL("assets/fonts/nunitosans.woff2", document.baseURI).href;
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe · Índice de Capacidad Operativa UBPC</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Informe · Índice de Capacidad Operativa UBPC</title><style>
       @font-face{font-family:'Fraunces';src:url('${fr}') format('woff2');font-weight:100 900;font-display:swap}
       @font-face{font-family:'Nunito Sans';src:url('${ns}') format('woff2');font-weight:200 900;font-display:swap}
       @page{size:A4;margin:0}
@@ -1534,7 +1534,7 @@
   function imprimirFichas(list) {
     const u = ui(); const w = window.open("", "_blank");
     if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fichas técnicas · Indicadores UBPC</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Fichas técnicas · Indicadores UBPC</title><style>
       @page{size:A4;margin:0} *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact} body{margin:0;padding:0 14mm;font-family:Arial,system-ui,sans-serif;color:#22303a;font-size:11px}
       .fp{break-after:page;page-break-after:always} .fp:last-child{break-after:auto}
       .fp-h{border-bottom:3px solid #0f8f83;padding-bottom:6px;margin-bottom:8px} .fp-eb{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#0f8f83;font-weight:800}
@@ -1629,7 +1629,7 @@
       return `<tr><td><b>${u.esc(i.nombre)}</b><br><small>${u.esc(i.tipo || "")} · ${u.esc(i.programa || "Sin programa")}</small></td><td class="c">${fmtV(currentValue(i, o), i)}</td><td class="c">${u.esc(perLabel(i, ultimoPeriodo(i, o)) || "—")}</td><td class="c">${u.esc(metaTxt(i))}</td>
         <td class="c"><span class="b b-${k}">${SEM[k].l}</span></td><td class="c">${t.d == null ? "—" : u.esc(t.txt) + (t.fav == null ? "" : t.fav ? " ▲" : " ▼")}</td></tr>`; }).join("");
     const con = conectados().filter(c => !c.oficial);
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de indicadores · UBPC</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Informe de indicadores · UBPC</title><style>
       @page{size:A4;margin:0} *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact} body{margin:0;padding:0 14mm;font-family:Arial,system-ui,sans-serif;color:#22303a;font-size:11px}
       h1{font-size:18px;color:#0d5044;margin:0} h2{font-size:13px;color:#0f8f83;border-bottom:2px solid #cfe8e1;padding-bottom:3px;margin:14px 0 6px}
       .eb{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#0f8f83;font-weight:800} .m{color:#5a6b84;font-size:10px;margin-top:2px}

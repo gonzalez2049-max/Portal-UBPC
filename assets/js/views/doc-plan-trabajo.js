@@ -336,7 +336,7 @@
     document.body.appendChild(fr);
     const d = fr.contentDocument;
     const fonts = [...document.querySelectorAll('link[rel="stylesheet"]')].filter(l => /fonts\.googleapis/.test(l.href)).map(l => `<link rel="stylesheet" href="${l.href}">`).join("");
-    d.open(); d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><base href="${document.baseURI}">${fonts}<style>html,body{margin:0;padding:0;background:#fff}${E().IA_CSS}${PT_CSS()}</style></head><body><div class="ia-doc ia-doc--pdf pt-doc" style="width:${W}px">${html}</div></body></html>`); d.close();
+    d.open(); d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<base href="${document.baseURI}">${fonts}<style>html,body{margin:0;padding:0;background:#fff}${E().IA_CSS}${PT_CSS()}</style></head><body><div class="ia-doc ia-doc--pdf pt-doc" style="width:${W}px">${html}</div></body></html>`); d.close();
     await new Promise(r => { if (d.readyState === "complete") r(); else fr.onload = () => r(); setTimeout(r, 3000); });
     if (d.fonts && d.fonts.ready) { try { await d.fonts.ready; } catch (e) {} }
     await Promise.all([...d.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
@@ -573,7 +573,7 @@
           css += pageCSS(i + 1, t.land);
           secs.push(`<div class="Section${i + 1}">${i === 0 ? HF(M) + pre + (pre && inner ? BR : "") : ""}${inner}</div>`);
         });
-        const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(M.titulo)}</title>
+        const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>${esc(M.titulo)}</title>
           <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${WORD_CSS_ED}${css}</style></head><body>${secs.join(SEC)}</body></html>`;
         const B = "----=_NextPart_UBPC_PAT";
         const b64 = s => { const bytes = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin).replace(/.{76}/g, "$&\r\n"); };

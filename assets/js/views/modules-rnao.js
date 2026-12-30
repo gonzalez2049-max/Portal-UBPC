@@ -997,7 +997,7 @@
         </div>`).join("")}</div>`
       : (rec.comiteImplementador ? `<h4 class="gd-h">Comité implementador</h4><p class="narrativo">${u.esc(rec.comiteImplementador).replace(/\r?\n/g, "<br>")}</p>` : "");
     const partBlock = rec.participantes ? `<h4 class="gd-h">Participantes</h4><p class="narrativo">${u.esc(rec.participantes).replace(/\r?\n/g, "<br>")}</p>` : "";
-    const css = `<style>
+    const css = `<style>${(window.UBPC.ui && window.UBPC.ui.JUST_CSS) || ""}
       .gd{font-size:13.5px}
       .gd-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-bottom:.9rem}
       .gd-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .65rem;border-radius:999px;background:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--text)}
@@ -1366,7 +1366,7 @@
     const val = v => (v && String(v).trim()) ? u.esc(v) : "—";
     const compromiso = rec.compromiso === "Sí" ? "✅ Sí" : (rec.compromiso === "No" ? "⛔ No" : "—");
     const kv = (label, v) => `<div class="cd-row"><span>${label}</span><b>${v}</b></div>`;
-    const css = `<style>
+    const css = `<style>${(window.UBPC.ui && window.UBPC.ui.JUST_CSS) || ""}
       .cd{font-size:13.5px}
       .cd-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-bottom:.9rem}
       .cd-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .65rem;border-radius:999px;background:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--text)}

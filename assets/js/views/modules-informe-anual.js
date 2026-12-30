@@ -1262,7 +1262,7 @@
     const d = fr.contentDocument;
     const fonts = [...document.querySelectorAll('link[rel="stylesheet"]')].filter(l => /fonts\.googleapis/.test(l.href)).map(l => `<link rel="stylesheet" href="${l.href}">`).join("");
     d.open();
-    d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><base href="${document.baseURI}">${fonts}<style>html,body{margin:0;padding:0;background:#fff}${IA_CSS}</style></head><body><div id="ia-pdf-root" style="width:${W}px">${renderDoc(rec, D, "pdf", true)}</div></body></html>`);
+    d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<base href="${document.baseURI}">${fonts}<style>html,body{margin:0;padding:0;background:#fff}${IA_CSS}</style></head><body><div id="ia-pdf-root" style="width:${W}px">${renderDoc(rec, D, "pdf", true)}</div></body></html>`);
     d.close();
     await new Promise(r => { if (d.readyState === "complete") r(); else fr.onload = () => r(); setTimeout(r, 3000); });
     if (d.fonts && d.fonts.ready) { try { await d.fonts.ready; } catch (e) {} }
@@ -1519,7 +1519,7 @@
           <div style="mso-element:header" id="h1"><p class="MsoHeader" style="border-bottom:1px solid #0b6e6e;padding-bottom:2pt"><b style="color:#17324d">Informe Anual de Gestión ${esc(rec.anio)} · UBPC</b> — Unidad de Buenas Prácticas Clínicas · Hospital de Urgencia Asistencia Pública</p></div>
           <div style="mso-element:footer" id="f1"><p class="MsoFooter">${esc(rec.codigo || "")} · v${esc(rec.version || 1)} · Datos al ${corte}<span style="mso-tab-count:3"></span> Página <!--[if supportFields]><span style='mso-element:field-begin'></span> PAGE <span style='mso-element:field-separator'></span><![endif]-->1<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]--> de <!--[if supportFields]><span style='mso-element:field-begin'></span> NUMPAGES <span style='mso-element:field-separator'></span><![endif]-->1<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]--></p></div>
           </td></tr></table></div>`;
-        const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Informe Anual de Gestión ${esc(rec.anio)}</title>
+        const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Informe Anual de Gestión ${esc(rec.anio)}</title>
           <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${WORD_CSS}</style></head><body>${body}</body></html>`;
         const B = "----=_NextPart_UBPC_IAG";
         const b64 = s => { const bytes = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin).replace(/.{76}/g, "$&\r\n"); };

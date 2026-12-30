@@ -1113,7 +1113,7 @@
     if (!w) { u.toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
     const fr = new URL("assets/fonts/fraunces.woff2", document.baseURI).href;
     const ns = new URL("assets/fonts/nunitosans.woff2", document.baseURI).href;
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe NT 234</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">${(window.UBPC && window.UBPC.ui && window.UBPC.ui.JUST) || ""}<title>Informe NT 234</title><style>
       @font-face{font-family:'Fraunces';src:url('${fr}') format('woff2');font-weight:100 900;font-display:swap}
       @font-face{font-family:'Nunito Sans';src:url('${ns}') format('woff2');font-weight:200 900;font-display:swap}
       @page{size:A4;margin:0}
