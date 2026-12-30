@@ -359,29 +359,40 @@
     const uniq = k => [...new Set(all.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
     const rec = recurrentes(list);
     const now = new Date(); if (!st.rep.mes) st.rep.mes = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`; if (!st.rep.anio) st.rep.anio = String(now.getFullYear());
-    body.innerHTML = `<div class="card rcx-filt no-print">
-        <div class="rcx-g4">
-          <div class="field"><label>Desde</label><input class="input" type="date" data-f="desde" value="${esc(F.desde)}"></div>
-          <div class="field"><label>Hasta</label><input class="input" type="date" data-f="hasta" value="${esc(F.hasta)}"></div>
-          <div class="field"><label>Unidad</label><select class="select" data-f="unidad">${opt(uniq("unidad"), F.unidad, "Todas")}</select></div>
-          <div class="field"><label>Profesional</label><select class="select" data-f="prof">${opt(uniq("profesional"), F.prof, "Todos")}</select></div>
-          <div class="field"><label>Tema</label><select class="select" data-f="tema">${opt(TEMAS, F.tema, "Todos")}</select></div>
-          <div class="field"><label>Barrera</label><select class="select" data-f="barrera">${opt(BARRERAS, F.barrera, "Todas")}</select></div>
-          <div class="field"><label>Estado de seguimiento</label><select class="select" data-f="estado"><option value="">Todos</option>${Object.entries(EST_R).map(([k, v]) => `<option value="${k}"${k === F.estado ? " selected" : ""}>${v[0]}</option>`).join("")}</select></div>
-          <div class="field rcx-filt__b"><button class="btn btn--ghost btn--sm" id="rcx-clear">Limpiar filtros</button></div>
+    const nMas = ["tema", "barrera", "estado"].filter(k => F[k]).length, nAct = ["desde", "hasta", "unidad", "prof", "tema", "barrera", "estado"].filter(k => F[k]).length;
+    const sm = (k, html) => `<select class="select rcx-fs" data-f="${k}">${html}</select>`;
+    body.innerHTML = `<div class="card rcx-bar no-print">
+        <div class="rcx-bar__f">
+          <span class="rcx-bar__t">🔎 Filtrar</span>
+          ${sm("unidad", opt(uniq("unidad"), F.unidad, "Unidad: todas"))}
+          ${sm("prof", opt(uniq("profesional"), F.prof, "Profesional: todos"))}
+          <label class="rcx-fd">Desde <input class="input rcx-fs" type="date" data-f="desde" value="${esc(F.desde)}"></label>
+          <label class="rcx-fd">Hasta <input class="input rcx-fs" type="date" data-f="hasta" value="${esc(F.hasta)}"></label>
+          <button class="btn btn--ghost btn--sm" id="rcx-mas">${st.masF ? "▴" : "▾"} Más filtros${nMas ? ` (${nMas})` : ""}</button>
+          ${nAct ? `<button class="btn btn--ghost btn--sm" id="rcx-clear">✕ Limpiar (${nAct})</button>` : ""}
+        </div>
+        ${st.masF || nMas ? `<div class="rcx-bar__f rcx-bar__f--2">
+          ${sm("tema", opt(TEMAS, F.tema, "Tema: todos"))}
+          ${sm("barrera", opt(BARRERAS, F.barrera, "Barrera: todas"))}
+          <select class="select rcx-fs" data-f="estado"><option value="">Seguimiento: todos</option>${Object.entries(EST_R).map(([k, v]) => `<option value="${k}"${k === F.estado ? " selected" : ""}>${v[0]}</option>`).join("")}</select>
+        </div>` : ""}
+        <div class="rcx-bar__r">
+          <span class="rcx-bar__t">📤 Reporte del período</span>
+          <div class="lpx-seg"><button class="lpx-seg__b${st.rep.tipo === "mes" ? " is-on" : ""}" data-rep-t="mes">Mensual</button><button class="lpx-seg__b${st.rep.tipo === "anio" ? " is-on" : ""}" data-rep-t="anio">Anual</button></div>
+          ${st.rep.tipo === "mes" ? `<input class="input rcx-fs" type="month" id="rcx-rep-m" value="${esc(st.rep.mes)}">` : `<select class="select rcx-fs" id="rcx-rep-a">${anios().map(y => `<option${y === st.rep.anio ? " selected" : ""}>${y}</option>`).join("")}</select>`}
+          <button class="btn btn--ghost btn--sm" id="rcx-xls">⬇️ Excel</button><button class="btn btn--primary btn--sm" id="rcx-pdf">⬇️ PDF</button>
         </div></div>
-      <div class="card rcx-exp no-print"><b>📤 Reportes</b>
-        <div class="lpx-seg"><button class="lpx-seg__b${st.rep.tipo === "mes" ? " is-on" : ""}" data-rep-t="mes">Mensual</button><button class="lpx-seg__b${st.rep.tipo === "anio" ? " is-on" : ""}" data-rep-t="anio">Anual</button></div>
-        ${st.rep.tipo === "mes" ? `<input class="input lpx-sel" type="month" id="rcx-rep-m" value="${esc(st.rep.mes)}">` : `<select class="select lpx-sel" id="rcx-rep-a">${anios().map(y => `<option${y === st.rep.anio ? " selected" : ""}>${y}</option>`).join("")}</select>`}
-        <button class="btn btn--ghost btn--sm" id="rcx-xls">⬇️ Excel</button><button class="btn btn--primary btn--sm" id="rcx-pdf">⬇️ PDF</button>
-        <span class="lpx-note">Incluye indicadores, barreras, compromisos y detalle de rondas del período.</span></div>
       ${alertaVencidos(box, list)}
       <div class="rcx-hh"><h3>${nf(list.length)} ronda(s)${list.length !== all.length ? ` <span class="lpx-note">de ${nf(all.length)}</span>` : ""}</h3><button class="btn btn--primary btn--sm no-print" data-go-new>＋ Nueva ronda</button></div>
-      ${list.length ? `<div class="table-wrap"><table class="tbl rcx-tbl"><thead><tr><th>Fecha</th><th>Unidad</th><th>Profesional</th><th>Func.</th><th>Motivo</th><th>Temas</th><th>Barreras</th><th>Intervención</th><th>Seguimiento</th><th>Acciones</th></tr></thead><tbody>
-        ${list.map(r => { const e = EST_R[estadoRonda(r)]; return `<tr><td class="mono">${fh(r.fecha)}<br><span class="lpx-note">${esc(r.codigo || "")}</span></td><td><b>${esc(r.unidad)}</b><br><span class="rcx-ptag rcx-ptag--${progDe(r) === "BPSO" ? "b" : "n"}">${progDe(r) === "BPSO" ? "BPSO" + (r.guia ? " · " + esc(r.guia) : "") : "NT 234"}</span></td><td>${esc(r.profesional)}</td><td class="num">${nf(r.funcionarios)}</td><td>${esc(conOtro([r.motivo], r.motivoOtro)[0] || "—")}</td>
-          <td>${tagList(r.temas, r.temasOtro)}</td><td>${tagList(r.barreras, r.barrerasOtro)}</td><td>${tagList(r.intervenciones, r.intervencionesOtro)}</td>
-          <td><span class="badge badge--${e[1]}">${e[0]}</span>${arr(r.compromisos).length ? `<br><span class="lpx-note">${arr(r.compromisos).length} compromiso(s)</span>` : ""}</td>
-          <td class="acciones"><button class="btn-icon" data-ver="${r.id}" title="Ver">👁️</button><button class="btn-icon" data-edit="${r.id}" title="Editar">✏️</button><button class="btn-icon" data-del="${r.id}" title="Eliminar">🗑️</button></td></tr>`; }).join("")}
+      ${list.length ? `<div class="table-wrap"><table class="tbl rcx-tbl rcx-tbl2"><colgroup><col style="width:11%"><col style="width:15%"><col style="width:20%"><col style="width:19%"><col style="width:16%"><col style="width:11%"><col style="width:8%"></colgroup>
+        <thead><tr><th>Fecha</th><th>Unidad · profesional</th><th>Motivo y temas</th><th>Barreras</th><th>Intervención</th><th>Seguimiento</th><th></th></tr></thead><tbody>
+        ${list.map(r => { const e = EST_R[estadoRonda(r)], bp = progDe(r) === "BPSO"; return `<tr>
+          <td><b>${fd(r.fecha)}</b><div class="lpx-note">${esc((fh(r.fecha).split(" ")[1]) || "")}</div><div class="rcx-cod">${esc(r.codigo || "")}</div></td>
+          <td><b>${esc(r.unidad)}</b><div><span class="rcx-ptag rcx-ptag--${bp ? "b" : "n"}">${bp ? "BPSO" + (r.guia ? " · " + esc(r.guia) : "") : "NT 234"}</span></div><div class="lpx-note">${esc(r.profesional || "—")} · ${nf(r.funcionarios)} func.</div></td>
+          <td><b>${esc(conOtro([r.motivo], r.motivoOtro)[0] || "—")}</b><div class="lpx-note">${tagList(r.temas, r.temasOtro, 3)}</div></td>
+          <td>${tagList(r.barreras, r.barrerasOtro)}</td><td>${tagList(r.intervenciones, r.intervencionesOtro)}</td>
+          <td><span class="badge badge--${e[1]}">${e[0]}</span>${arr(r.compromisos).length ? `<div class="lpx-note">${arr(r.compromisos).length} compromiso(s)</div>` : ""}</td>
+          <td class="acciones"><div class="rcx-acc"><button class="btn-icon" data-ver="${r.id}" title="Ver detalle">👁️</button><button class="btn-icon" data-print="${r.id}" title="Imprimir registro de la ronda">🖨️</button><button class="btn-icon" data-edit="${r.id}" title="Editar">✏️</button><button class="btn-icon" data-del="${r.id}" title="Eliminar">🗑️</button></div></td></tr>`; }).join("")}
         </tbody></table></div>` : ui().empty(all.length ? "Ninguna ronda coincide con los filtros." : "Aún no hay rondas registradas.", all.length ? "Ajusta o limpia los filtros." : "Registra la primera ronda en «Nueva ronda».", "🩺")}
       <div class="lpx-grid rcx-hist2">
         <div class="card lpx-ch"><div class="lpx-ch__h"><h3>Barreras recurrentes</h3><span>Misma barrera en 2 o más rondas de una unidad</span></div>
@@ -390,7 +401,9 @@
           ${F.unidad ? lineaUnidad(list) : porUnidad(list)}</div>
       </div>`;
     body.querySelectorAll("[data-f]").forEach(i => i.onchange = () => { st.f[i.dataset.f] = i.value; render(box); });
-    body.querySelector("#rcx-clear").onclick = () => { Object.keys(st.f).forEach(k => st.f[k] = ""); render(box); };
+    const clr = body.querySelector("#rcx-clear"); if (clr) clr.onclick = () => { Object.keys(st.f).forEach(k => st.f[k] = ""); render(box); };
+    body.querySelector("#rcx-mas").onclick = () => { st.masF = !st.masF; render(box); };
+    body.querySelectorAll("[data-print]").forEach(b => b.onclick = () => imprimirRonda(b.dataset.print));
     body.querySelectorAll("[data-rep-t]").forEach(b => b.onclick = () => { st.rep.tipo = b.dataset.repT; render(box); });
     const rm = body.querySelector("#rcx-rep-m"), ra = body.querySelector("#rcx-rep-a");
     if (rm) rm.onchange = () => st.rep.mes = rm.value; if (ra) ra.onchange = () => st.rep.anio = ra.value;
@@ -425,8 +438,48 @@
       ${row("Requiere seguimiento", r.requiereSeguimiento ? "Sí" : "No")}</tbody></table>
       ${arr(r.compromisos).map((c, i) => `<div class="rcx-comp"><b>Compromiso ${i + 1}: ${esc(c.barrera)}</b><p>${esc(c.accion)} · Responsable: ${esc(c.responsable)} · Seguimiento: ${fd(c.fechaSeg)} · <span class="badge badge--${EST_B[c.estado] || "neutral"}">${esc(c.estado)}</span> ${esc(c.resultado)}</p>${histHTML(c)}</div>`).join("")}
       <p class="lpx-note">Creado por ${esc(r.creadoPor || "—")} el ${fh((r.fechaCreacion || "").slice(0, 16))} · Última modificación: ${esc(r.modificadoPor || "—")}, ${fh((r.fechaModificacion || "").slice(0, 16))}</p>`,
-      footer: `<button class="btn btn--ghost" data-close>Cerrar</button><button class="btn btn--primary" data-ed>✏️ Editar</button>`,
-      onMount(m) { m.querySelector("[data-ed]").onclick = () => { ui().closeModal(); st.editId = id; st.tab = "nueva"; render(box); }; } });
+      footer: `<button class="btn btn--ghost" data-close>Cerrar</button><button class="btn btn--ghost" data-pr>🖨️ Imprimir</button><button class="btn btn--primary" data-ed>✏️ Editar</button>`,
+      onMount(m) { m.querySelector("[data-pr]").onclick = () => imprimirRonda(id); m.querySelector("[data-ed]").onclick = () => { ui().closeModal(); st.editId = id; st.tab = "nueva"; render(box); }; } });
+  }
+  /* ---------- Registro formal de una ronda (A4, imprimible / PDF) ---------- */
+  function imprimirRonda(id) {
+    const r = S().get(COL, id); if (!r) return;
+    const w = window.open("", "_blank"); if (!w) { ui().toast("Permite las ventanas emergentes para imprimir", "danger"); return; }
+    const logo = new URL("assets/img/huap-logo.png", location.href).href;
+    const L = (l, o) => conOtro(l, o);
+    const lista = x => x.length ? `<ul>${x.map(v => `<li>${esc(v)}</li>`).join("")}</ul>` : `<p class="sd">No registrado.</p>`;
+    const cel = (l, v) => `<td class="k">${l}</td><td>${v || "—"}</td>`;
+    const cs = arr(r.compromisos), e = EST_R[estadoRonda(r)][0], bp = progDe(r) === "BPSO", compr = comprDe(r);
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Registro de ronda clínica ${esc(r.codigo || "")}</title><style>
+      @page{size:A4;margin:14mm 15mm}*{box-sizing:border-box}body{margin:0;font-family:Calibri,'Segoe UI',Arial,sans-serif;color:#1e2b3a;font-size:10.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .hd{display:flex;align-items:center;gap:10pt}.hd img{width:50px;height:50px}.hd b{display:block;color:#0d5044;font-size:11.5pt}.hd span{color:#5b6b7c;font-size:9.5pt}
+      .ln{height:2px;background:#0f8f83;margin:8pt 0 9pt}h1{font-family:Georgia,serif;color:#0d5044;font-size:16pt;margin:0 0 7pt}
+      .ficha{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:6pt}.ficha td{border:1px solid #d7e3ec;padding:4pt 7pt;vertical-align:top}
+      .ficha .k{background:#eef6f4;color:#0d5044;font-weight:700;font-size:9pt;width:19%}
+      h2{font-size:11pt;color:#0d5044;border-bottom:1px solid #cfe3df;padding-bottom:2pt;margin:11pt 0 4pt;text-transform:uppercase;letter-spacing:.03em}
+      .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 14pt}ul{margin:2pt 0 0 14pt;padding:0}li{margin:1pt 0}p{margin:2pt 0;text-align:justify;line-height:1.45}.sd{color:#8a94a6}
+      table.c{width:100%;border-collapse:collapse;margin-top:3pt}table.c th{background:#0f8f83;color:#fff;font-size:9pt;padding:4pt 6pt;text-align:left}table.c td{border:1px solid #d7e3ec;padding:4pt 6pt;font-size:9.5pt;vertical-align:top}
+      .firma{display:flex;justify-content:flex-end;margin-top:38pt}.firma div{width:46%;border-top:1px solid #34465a;text-align:center;padding-top:4pt;font-size:9.5pt}
+      .pie{margin-top:14pt;font-size:8pt;color:#8a94a6;text-align:justify}tr,li{page-break-inside:avoid}
+    </style></head><body>
+      <div class="hd"><img src="${logo}" alt="HUAP"><div><b>Unidad de Buenas Prácticas Clínicas · UBPC</b><span>Hospital de Urgencia Asistencia Pública · Subdirección de Gestión del Cuidado</span></div></div>
+      <div class="ln"></div>
+      <h1>Registro de Ronda Clínica${bp ? " · Programa BPSO" : " · NT 234"}</h1>
+      <table class="ficha"><tr>${cel("Código", esc(r.codigo))}${cel("Fecha y hora", esc(fh(r.fecha)))}</tr>
+        <tr>${cel("Unidad clínica", esc(r.unidad))}${cel("Buena práctica", esc(practicaDe(r)))}</tr>
+        <tr>${cel("Profesional UBPC", esc(r.profesional))}${cel("Funcionarios abordados", nf(r.funcionarios))}</tr>
+        <tr>${cel("Motivo", esc(L([r.motivo], r.motivoOtro)[0]))}${cel("Comprensión del personal", esc(compr))}</tr></table>
+      <div class="g2"><div><h2>Temas abordados</h2>${lista(L(r.temas, r.temasOtro))}</div><div><h2>Intervención realizada</h2>${lista(L(r.intervenciones, r.intervencionesOtro))}</div></div>
+      <div class="g2"><div><h2>Barreras identificadas</h2>${lista(L(r.barreras, r.barrerasOtro))}</div><div><h2>Facilitadores</h2>${lista(L(r.facilitadores, r.facilitadoresOtro))}</div></div>
+      <h2>Observaciones</h2>${r.observaciones ? `<p>${esc(r.observaciones)}</p>` : `<p class="sd">Sin observaciones.</p>`}
+      <h2>Compromisos de mejora y seguimiento</h2>
+      ${cs.length ? `<table class="c"><thead><tr><th style="width:5%">N°</th><th style="width:22%">Barrera</th><th>Acción comprometida</th><th style="width:17%">Responsable</th><th style="width:12%">Seguimiento</th><th style="width:12%">Estado</th></tr></thead><tbody>
+        ${cs.map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.barrera)}</td><td>${esc(c.accion)}${c.resultado ? `<br><i style="color:#5b6b7c">Resultado: ${esc(c.resultado)}</i>` : ""}</td><td>${esc(c.responsable)}</td><td>${fd(c.fechaSeg)}</td><td>${esc(c.estado)}</td></tr>`).join("")}</tbody></table>
+        <p style="margin-top:4pt">Estado del seguimiento de la ronda: <b>${esc(e)}</b>.</p>` : `<p class="sd">La ronda no registra compromisos de seguimiento.</p>`}
+      <div class="firma"><div>Enfermero Coordinador<br>Unidad de Buenas Prácticas Clínicas</div></div>
+      <p class="pie">Documento generado desde el Portal UBPC el ${fd(new Date().toISOString())}. No contiene datos identificables de pacientes.</p>
+    </body></html>`;
+    w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (er) {} }, 600);
   }
   function histHTML(c) {
     const h = arr(c.historial); if (!h.length) return "";
@@ -596,6 +649,14 @@
     .rcx-yn .rcx-chip{min-width:70px;justify-content:center}.rcx-otro{margin-top:.45rem;max-width:420px}
     .rcx-comp{border:1px solid var(--border);border-left:4px solid #e0912f;border-radius:10px;padding:.6rem .75rem;margin:.6rem 0;background:var(--surface-2)}.rcx-comp__h{display:flex;align-items:center;gap:.6rem;margin-bottom:.35rem}.rcx-comp__h .btn{margin-left:auto}
     .rcx-form__f{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border-top:1px solid var(--border);padding-top:.75rem;margin-top:.4rem}.rcx-form__f>div{display:flex;gap:.5rem}
+    .rcx-bar{padding:.55rem .8rem;margin-bottom:.7rem;display:flex;flex-direction:column;gap:.45rem}
+    .rcx-bar__f,.rcx-bar__r{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem}
+    .rcx-bar__r{border-top:1px dashed #dbe6ee;padding-top:.45rem}
+    .rcx-bar__t{font-size:12.5px;font-weight:800;color:#0d5044;margin-right:.2rem}
+    .rcx-fs{width:auto !important;min-width:0;max-width:210px;padding:.3rem .55rem !important;font-size:12.5px !important;height:auto !important}
+    .rcx-fd{display:inline-flex;align-items:center;gap:.3rem;font-size:12px;color:var(--text-muted)}
+    .rcx-tbl2 td{vertical-align:top;font-size:12.5px}.rcx-cod{font-family:ui-monospace,monospace;font-size:10.5px;color:#0f8f83;margin-top:.15rem}
+    .rcx-acc{display:grid;grid-template-columns:repeat(2,auto);gap:.25rem;justify-content:center}
     .rcx-filt{padding:.7rem .9rem .2rem;margin-bottom:.6rem}.rcx-filt__b{display:flex;align-items:flex-end}.rcx-exp{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.6rem .9rem;margin-bottom:.75rem}
     .rcx-hh{display:flex;justify-content:space-between;align-items:center;margin:.2rem 0 .5rem}.rcx-hh h3{margin:0}.rcx-tbl td{font-size:13px}.rcx-hist2{margin-top:.9rem}
     .rcx-tl{display:flex;flex-direction:column;gap:.55rem;max-height:420px;overflow:auto}.rcx-tl__i{display:grid;grid-template-columns:82px 1fr;gap:.5rem;font-size:13px;border-left:3px solid #0f8f83;padding-left:.55rem}.rcx-tl__d{font-weight:800;color:#17324d}.rcx-tl__c{font-size:12.5px;margin-top:.15rem}
